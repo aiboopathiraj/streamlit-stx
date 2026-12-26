@@ -5,10 +5,30 @@ All notable changes to `streamlit-stx` are documented here. The format follows
 to follow [Semantic Versioning](https://semver.org/) from 1.0 onward. Pre-1.0
 releases may change APIs.
 
+## [0.1.1] — 2026-12-26
+
+Patch release: PyPI publication and documentation sync; no component or API
+behavior changes.
+
+### Changed
+
+- Published `streamlit-stx` 0.1.1 on PyPI (`pip install streamlit-stx`);
+  README and docs now point to PyPI and record the PyPI install smoke test.
+- Documented the Streamlit 1.60–1.68 compatibility split: `stx.App("app.py")`
+  works on 1.60+, while callable `stx.App(page)` requires Streamlit 1.69+
+  (upstream `st.App` added callable entrypoints in 1.69) and raises a guided
+  `TypeError` on older versions. `streamlit run`'s AST discovery does not
+  recognise `stx.App(...)` on 1.60.0 or 1.69.0.
+- Removed the `Framework :: Streamlit` classifier, which PyPI rejects as an
+  invalid classifier.
+- Removed the GitHub Actions workflow: tests and PyPI uploads are run
+  manually (no CI/CD).
+- Bumped package/frontend version strings to 0.1.1 and rebuilt the runtime
+  bundle so `window.stx.version` and `/healthz` report `"0.1.1"`.
+
 ## [0.1.0] — 2026-12-26
 
-First beta release. Distributed from GitHub / source; **not published to
-PyPI**.
+First beta release; published to PyPI and installable from GitHub / source.
 
 ### Added
 
@@ -99,9 +119,10 @@ PyPI**.
   Screen-reader and non-Chromium browser testing were not performed.
 - Verified locally on macOS 12.7.6 on Python 3.13.5 / Streamlit 1.69.0 (full
   suite + E2E) and Python 3.11.9 / Streamlit 1.60.0 (pytest suite; path-form
-  `stx.App` only). Other Python/Streamlit versions and Linux/Windows are
-  covered by the CI workflow once pushed.
+  `stx.App` only). Other Python/Streamlit versions and Linux/Windows were not
+  run locally.
 - No public custom-theme registration API, native chrome does not follow
   client-side switching, no `prefers-color-scheme` auto-switching.
 
+[0.1.1]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v0.1.1
 [0.1.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v0.1.0

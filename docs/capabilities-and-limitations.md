@@ -1,6 +1,6 @@
 # Capabilities and limitations
 
-This page is the honest inventory: what `streamlit-stx` 0.1.0 does, how it was
+This page is the honest inventory: what `streamlit-stx` 0.1.x does, how it was
 verified, and what it deliberately does **not** do.
 
 ## Capabilities
@@ -73,6 +73,8 @@ console errors and zero kit error-boundary hits. See
 ### Packaging and tooling
 
 - One wheel/sdist with prebuilt frontend assets; users need no Node.js.
+- Published on PyPI as `streamlit-stx` (0.1.0 and 0.1.1). Releases are uploaded
+  manually with `twine`; the repository includes no CI/CD workflow.
 - `stx` console script and `python -m stx`; `import streamlit_stx` works as
   an alias of `import stx`.
 - 191 Python tests (pytest; 189 pass + 2 callable-entrypoint tests skipped on
@@ -88,7 +90,7 @@ fragment) whenever Python state changes. Every committed value or trigger in
 `stx` follows that model. "0 reruns" only applies to the local-only
 interactions listed above. A `stx` component inside `st.fragment` should scope
 the rerun the way any Streamlit element does, but fragments combined with
-`stx` components are **not** covered by the E2E suite in 0.1.0; the
+`stx` components are **not** covered by the E2E suite in 0.1.x; the
 `loading=` parameter on `filter_bar` exists for that style of use and was
 verified only at the unit level.
 
@@ -179,7 +181,7 @@ stores per-run state as attributes on that context object, keyed by a token of
 
 ### Theming limits
 
-- No public custom-theme registration API in 0.1.0 — themes are compiled into
+- No public custom-theme registration API in 0.1.x — themes are compiled into
   the bundle at build time (extend `scripts/generate_themes.py` and rebuild).
 - Native Streamlit chrome (sidebar, headings, native widgets) is governed by
   Streamlit's own theme. `stx theme export` writes a static `[theme]` config
@@ -228,11 +230,9 @@ stores per-run state as attributes on that context object, keyed by a token of
   upstream `st.App` lacks callables before 1.69). Node 24.22.3, pnpm 11.0.9 and
   Chromium via Playwright were used for the frontend/E2E checks.
 - Python 3.12, 3.14, Streamlit 1.61–1.68 and versions other than 1.60.0/1.69.0
-  are covered by the CI matrix definition but were **not run locally**; see
-  the GitHub Actions tab for CI results.
-- Firefox, Safari, mobile browsers, Linux and Windows desktops were not tested
-  locally; CI runs the E2E suite on Linux with system Chrome.
-- The E2E script includes Linux Chrome paths/config for CI.
+  were **not run locally**; there is no CI/CD workflow in the repository.
+- Firefox, Safari, mobile browsers, Linux and Windows were not tested locally.
+- The E2E script includes Linux Chrome paths, but only macOS was exercised.
 
 ### Out of scope for v1
 
@@ -241,4 +241,5 @@ stores per-run state as attributes on that context object, keyed by a token of
 - A Streamlit multipage navigation helper, authentication, chat streaming
   transport, or an actual LLM client (the AI example uses an offline local
   responder).
-- Publishing to PyPI. Version 0.1.0 is pre-1.0: APIs may change before 1.0.
+- CI/CD automation: tests and PyPI uploads are run manually.
+- Version 0.1.1 is pre-1.0: APIs may change before 1.0.

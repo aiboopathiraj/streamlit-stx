@@ -4,27 +4,26 @@
 
 | Component | Supported | Verified locally in this repo | Notes |
 | --- | --- | --- | --- |
-| Python | ≥ 3.11 (3.11, 3.12, 3.13, 3.14) | 3.13.5 and 3.11.9 | `requires-python = ">=3.11"`. 3.13.5 (full suite + E2E) and 3.11.9 (pytest suite) were executed locally; CI runs 3.11–3.14 with the latest Streamlit once pushed. |
+| Python | ≥ 3.11 (3.11, 3.12, 3.13, 3.14) | 3.13.5 and 3.11.9 | `requires-python = ">=3.11"`. 3.13.5 (full suite + E2E) and 3.11.9 (pytest suite) were executed locally. Python 3.12/3.14 were not run; the repo has no CI workflow. |
 | Streamlit | ≥ 1.60 (`dependencies = ["streamlit>=1.60"]`) | 1.69.0 (Py 3.13.5) and 1.60.0 (Py 3.11.9) | Components V2 (`st.components.v2.component`) and `st.App` are required. `stx` components work on both versions. `stx.App` accepts a script path on 1.60+; callable entrypoints (`stx.App(page)`) need **1.69+** (upstream `st.App` only added callables in 1.69). |
 | Node.js (frontend dev only) | 24.x used | 24.22.3 | Not needed to use the kit — prebuilt assets ship in the wheel. |
 | pnpm (frontend dev only) | 11.x used | 11.0.9 | Only for rebuilding `src/stx/frontend/dist/`. |
 | Browser | Modern Chromium | Chromium (Playwright "Chrome for Testing" build 1228, macOS) | Firefox, Safari, mobile browsers were not verified locally. |
 | OS | OS Independent | macOS 12.7.6 (x86_64) | Linux and Windows endpoints were not run locally. |
 
-The CI workflow (`.github/workflows/ci.yml`) defines:
+There is **no CI/CD workflow** in this repository. Verification is manual on
+macOS 12.7.6 (see `docs/development.md` for the commands); the "Verified
+locally" column records what was actually executed while building 0.1.x:
 
-- a Python job on 3.11, 3.12, 3.13 and 3.14 with the latest Streamlit, plus a
-  job pinned to `streamlit==1.60.0` on Python 3.11 to exercise the declared
-  minimum (where the two callable-entrypoint live tests skip because upstream
-  `st.App` lacks callables before 1.69), and a `ruff` lint check;
-- a frontend job (`pnpm install --frozen-lockfile`, `pnpm typecheck`,
-  `pnpm test`, `pnpm build`, and a check that the build reproduces the
-  committed `dist/` assets);
-- an E2E job on Linux with system Chrome/Chromium (`STX_CHROME_PATH=/usr/bin/google-chrome`).
-
-CI results only exist once the repository is pushed to GitHub; see the
-Actions tab for the current status. The "Verified locally" column is what was
-actually executed while building 0.1.0.
+- Python 3.13.5 + Streamlit 1.69.0: `ruff`, `pytest -q` (191 passed), frontend
+  `pnpm typecheck`, `pnpm test` (192 passed), reproducible `pnpm build`,
+  `node tests/e2e/run.mjs` (18/18 scenarios), `python -m build`, `twine check`,
+  and clean-venv installs from wheel, sdist and PyPI.
+- Python 3.11.9 + Streamlit 1.60.0: `pytest -q` (189 passed, 2 skipped — the
+  two callable-entrypoint live tests, because upstream `st.App` lacks
+  callables before 1.69; the script-path `stx.App` live tests pass).
+- Python 3.12/3.14, other Streamlit versions, Linux and Windows were not run
+  locally.
 
 ## Runtime mode compatibility
 
@@ -105,7 +104,8 @@ but possible if you use the same prefix.
 ## Packaging compatibility
 
 - Built with `setuptools>=77` and `wheel`; verified with `python -m build`
-  (sdist + wheel) and `twine check`. Not published to PyPI in 0.1.0.
+  (sdist + wheel) and `twine check`. Published to PyPI as `streamlit-stx`
+  (0.1.0 and 0.1.1), uploaded manually with `twine`.
 - `src/streamlit_stx.py` is installed as a top-level module shim, and
   `src/stx` is the package. The console script is `stx` (`stx.cli:main`);
   `python -m stx` works too.

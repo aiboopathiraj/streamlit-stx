@@ -8,9 +8,10 @@ built with React 19, Radix UI, shadcn/ui-style primitives, Tailwind CSS 4 and
 DaisyUI 5, a tiny client runtime that **auto-mounts on the first `stx.*` call**,
 and a minimal-rerun interaction model — all using Streamlit's public APIs.
 
-> Status: **v0.1.0, beta, not published on PyPI.** Install from GitHub or from a
-> local clone (see [Install](#install)). Everything below was verified by the
-> test suites in this repository; see [Verified vs. not verified](#verified-vs-not-verified).
+> Status: **v0.1.1, beta, available on PyPI as [`streamlit-stx`](https://pypi.org/project/streamlit-stx/).**
+> Install with `pip install streamlit-stx` (or from GitHub / a local clone; see
+> [Install](#install)). Everything below was verified by the test suites in
+> this repository; see [Verified vs. not verified](#verified-vs-not-verified).
 
 ## Highlights
 
@@ -36,7 +37,15 @@ and a minimal-rerun interaction model — all using Streamlit's public APIs.
 
 ## Install
 
-Not on PyPI yet. Install from GitHub:
+From PyPI:
+
+```bash
+pip install streamlit-stx
+# optional FastAPI extra (for the API mounting example):
+pip install "streamlit-stx[app]"
+```
+
+Or from GitHub:
 
 ```bash
 pip install "streamlit-stx @ git+https://github.com/aiboopathiraj/streamlit-stx.git"
@@ -259,7 +268,7 @@ if __name__ == "__main__":
 > Streamlit raises a `TypeError` explaining the 1.69 requirement.
 > `examples/api_app.py` uses the callable form, so it needs Streamlit 1.69+.
 
-- `GET /healthz` → `{"status":"ok","service":"streamlit-stx","version":"0.1.0","streamlit":"…","uptime_seconds":…}`
+- `GET /healthz` → `{"status":"ok","service":"streamlit-stx","version":"0.1.1","streamlit":"…","uptime_seconds":…}`
   with `Cache-Control: no-store`. Configure with `healthz=False` or
   `healthz_path="/livez"`. A user route with the same path wins.
 - Adds security headers when missing: `x-content-type-options: nosniff`,
@@ -300,18 +309,20 @@ Verified locally (macOS 12.7.6, Intel i7-4770HQ, Node 24.22.3, pnpm 11.0.9):
   axe-core structural scan (with `color-contrast` and `region` disabled — see
   limitations), `stx.App` health and headers, zero console/kit errors and all
   prebuilt assets HTTP 200.
-- **Packaging**: wheel + sdist build, contents inspected, `twine check` passes;
-  both were installed into clean Python 3.13.5 / Streamlit 1.69.0 environments
-  and checked for import, manifest resolution (`stx info`, `AppTest` mount),
-  E2E against the wheel and an sdist `AppTest` smoke run.
+- **Packaging & PyPI**: wheel + sdist build, contents inspected, `twine check`
+  passes; both were installed into clean Python 3.13.5 / Streamlit 1.69.0
+  environments and checked for import, manifest resolution (`stx info`,
+  `AppTest` mount), E2E against the wheel and an sdist `AppTest` smoke run.
+  Releases are uploaded manually with `twine` (no CI/CD workflow is included);
+  the published PyPI release was installed from PyPI in a clean venv and
+  smoke-tested (`stx info`, `AppTest` auto-mount).
 
 Not verified yet (be honest):
 
 - Python 3.12 and 3.14, and Streamlit versions other than 1.60.0 and 1.69.0
-  (a CI matrix for Python 3.11–3.14 + latest Streamlit and pinned 1.60.0 is
-  configured in `.github/workflows/ci.yml`; see the Actions tab for results).
-- Windows and Linux desktops (the E2E script includes Linux Chrome paths for
-  CI; only macOS was run locally).
+  (there is no CI matrix; only macOS 12.7.6 was used locally).
+- Windows and Linux desktops (the E2E script includes Linux Chrome paths, but
+  only macOS was run locally).
 - Screen-reader testing and full WCAG conformance: the axe scan is a
   structural scan; `color-contrast` is disabled because some muted theme tokens
   fall below 4.5:1 (e.g. Nord `#6d727c` ≈ 3.96–4.19:1). See
@@ -346,8 +357,8 @@ node tests/e2e/run.mjs
 ```
 
 See [`docs/development.md`](docs/development.md) for the full workflow,
-architecture and release checks. Do **not** publish to PyPI without an explicit
-decision.
+architecture and release checks. There is no CI/CD workflow; tests and
+`twine upload` are run manually.
 
 ## License
 

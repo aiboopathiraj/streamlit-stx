@@ -49,7 +49,7 @@ describe("theme runtime (runtime.ts)", () => {
     const cleanup = run({ theme: "nord", persist: true, storageKey: "stx-theme" })
     expect(typeof cleanup).toBe("function")
     const api = (window as unknown as RuntimeWindow).stx!
-    expect(api.version).toBe("0.1.0")
+    expect(api.version).toBe("0.1.1")
     expect(api.getTheme()).toBe("nord")
     expect(window.localStorage.getItem("stx-theme")).toBe("nord")
     expect(window.localStorage.getItem("stx-theme:setup")).toBe("nord")

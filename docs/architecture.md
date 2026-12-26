@@ -44,7 +44,6 @@ scripts/
   vendor/pydataui_theme.py     vendored palette definitions (build-time only, MIT)
 tests/                         pytest suite + tests/e2e/ Playwright suite
 docs/                          this documentation
-.github/workflows/ci.yml       CI matrix (Python unit tests, frontend tests, E2E)
 ```
 
 ## Python package
@@ -396,4 +395,6 @@ script-path model.
   native `config.toml` export.
 - No multi-page navigation helper, auth, database/admin tooling, tunnelling,
   mobile/desktop packaging, or scheduled jobs.
-- Not published to PyPI; no public custom-theme registration API in 0.1.0.
+- Published to PyPI as `streamlit-stx` (0.1.0, 0.1.1; uploaded manually with
+  `twine`); no public custom-theme registration API in 0.1.x. No CI/CD
+  workflow is included.

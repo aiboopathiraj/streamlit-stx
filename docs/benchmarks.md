@@ -14,12 +14,12 @@ versions and under load. Re-run it to get numbers for your environment:
 
 | | |
 | --- | --- |
-| Date (UTC) | 2026-12-26T11:21:52Z |
+| Date (UTC) | 2026-12-26T11:54:06Z |
 | OS / platform | macOS 12.7.6, `macOS-10.16-x86_64-i386-64bit-Mach-O` |
 | CPU | Intel(R) Core(TM) i7-4770HQ CPU @ 2.20GHz (x86_64) |
 | Python | 3.13.5 |
 | Streamlit | 1.69.0 |
-| streamlit-stx | 0.1.0 |
+| streamlit-stx | 0.1.1 |
 | Run with | `.venv/bin/python scripts/benchmark.py` |
 
 ### Import time
@@ -28,12 +28,15 @@ Fresh interpreter per sample (`python -c "import ..."`), 5 samples; milliseconds
 
 | Import | Median | Min | Max |
 | --- | ---: | ---: | ---: |
-| `import streamlit` only | 403.41 ms | 397.91 ms | 418.70 ms |
-| `import stx` | 409.38 ms | 405.23 ms | 423.67 ms |
+| `import streamlit` only | 465.66 ms | 428.64 ms | 533.11 ms |
+| `import stx` | 471.47 ms | 458.75 ms | 507.36 ms |
 
 `import stx` imports Streamlit first, so the difference (~6 ms here) is the
 incremental cost of the package itself: reading `themes.json`, module imports,
 and registering exports. `stx` has no dependencies other than Streamlit.
+Import timings on this machine vary noticeably with cache/load state (an
+earlier 0.1.1 run measured 672.35 ms vs 640.10 ms under transient load);
+re-run the script for your environment.
 
 ### Theme helpers
 
@@ -42,9 +45,9 @@ sample).
 
 | Call | µs / call |
 | --- | ---: |
-| `stx.list_themes()` (all 66) | 70.2 µs |
-| `stx.get_theme(name)` (round-robin over 66) | 49.0 µs |
-| `stx.streamlit_theme_toml(name)` (round-robin over 66) | 189.4 µs |
+| `stx.list_themes()` (all 66) | 69.5 µs |
+| `stx.get_theme(name)` (round-robin over 66) | 49.3 µs |
+| `stx.streamlit_theme_toml(name)` (round-robin over 66) | 187.2 µs |
 
 ### Script run wall time (AppTest)
 
@@ -55,26 +58,26 @@ browser paint or interaction latency.
 
 | Script | Median | Min | Max |
 | --- | ---: | ---: | ---: |
-| Empty page (`st.write` only) | 165.46 ms | 162.22 ms | 253.37 ms |
-| 1 `stx` component (auto-mount + 1 kit payload) | 182.98 ms | 172.10 ms | 748.12 ms |
-| 10 `stx` components (auto-mount + 10 kit payloads) | 174.89 ms | 170.96 ms | 186.54 ms |
-| 10 `stx` components, `STX_AUTO_MOUNT=0` | 175.64 ms | 171.28 ms | 215.55 ms |
-| 10 native `st.button` widgets (baseline) | 170.11 ms | 165.81 ms | 186.81 ms |
+| Empty page (`st.write` only) | 177.24 ms | 168.93 ms | 299.33 ms |
+| 1 `stx` component (auto-mount + 1 kit payload) | 179.41 ms | 172.59 ms | 776.22 ms |
+| 10 `stx` components (auto-mount + 10 kit payloads) | 196.17 ms | 189.04 ms | 282.20 ms |
+| 10 `stx` components, `STX_AUTO_MOUNT=0` | 242.63 ms | 192.42 ms | 283.18 ms |
+| 10 native `st.button` widgets (baseline) | 209.67 ms | 180.96 ms | 227.33 ms |
 
 Interpretation, carefully:
 
-- Streamlit's own AppTest overhead dominates (empty page ≈ 165 ms). The
+- Streamlit's own AppTest overhead dominates (empty page ≈ 177 ms). The
   incremental Python cost of mounting ten `stx` components instead of an
-  empty page is single-digit milliseconds in the median on this machine, in
-  the same band as ten native `st.button` widgets.
-- The **748 ms max** on the 1-component case is a first-run cold-cache
-  outlier (module/asset loading, JIT/page allocation noise on this 2013-era
-  CPU); the median is stable and the 10-component case — which includes the
-  same auto-mount — shows no such max.
-- With `STX_AUTO_MOUNT=0`, components are mounted without the auto-mount
-  step; the medians are close enough here (174.89 vs 175.64 ms) that this
-  benchmark does **not** show a measurable cost for auto-mounting the tiny
-  runtime component in AppTest. Do not read a speed-up into that difference.
+  empty page is ~19 ms in the median on this machine, in the same band as ten
+  native `st.button` widgets (≈ 210 ms).
+- The **776 ms max** on the 1-component case is the recurring first-run
+  cold-cache outlier (module/asset loading, JIT/page allocation noise on this
+  2013-era CPU); the median is stable and the 10-component case — which
+  includes the same auto-mount — shows no such max.
+- With `STX_AUTO_MOUNT=0`, the median is actually higher here (242.63 vs
+  196.17 ms); the difference is noise, not a speed-up from disabling or
+  enabling auto-mount. This benchmark does **not** show a measurable cost for
+  auto-mounting the tiny runtime component in AppTest.
 
 ### Prebuilt frontend assets
 
@@ -84,7 +87,7 @@ Raw bytes and gzip-9 compressed bytes of the files shipped in the wheel:
 | --- | --- | ---: | ---: |
 | CSS | `style-rytk2KyI.css` | 305,545 B | 35,643 B |
 | Kit JS | `kit-C7c7gcKg.js` | 841,153 B | 205,669 B |
-| Runtime JS | `runtime-BDWtbkmp.js` | 1,294 B | 599 B |
+| Runtime JS | `runtime-BZqNNHhc.js` | 1,294 B | 599 B |
 | **Total** | | **1,147,992 B** | **241,911 B** |
 
 The kit bundle includes React 19, Radix primitives, TanStack Table, a

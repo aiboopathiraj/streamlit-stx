@@ -13,11 +13,11 @@ Everything needed to set up, test, change and package `streamlit-stx`.
 - [Real-browser E2E suite](#real-browser-e2e-suite)
 - [Benchmarks](#benchmarks)
 - [Packaging a release](#packaging-a-release)
-- [Continuous integration](#continuous-integration)
+- [Manual verification (no CI/CD)](#manual-verification-no-cicd)
 
 ## Prerequisites
 
-- Python 3.11+ (3.13.5 was used for 0.1.0).
+- Python 3.11+ (3.13.5 was used for 0.1.1).
 - Node.js 24 + pnpm 11 — **only** if you change the frontend. Users never need
   Node: compiled assets live in `src/stx/frontend/dist/` and ship in the wheel.
 - Google Chrome / Chromium — only for the Playwright E2E suite.
@@ -130,8 +130,9 @@ Vite builds:
 
 Python never hard-codes hashes: `_renderer.py` resolves `style-*.css`,
 `kit-*.js`, `runtime-*.js` by glob inside the manifest's `asset_dir`. Commit
-the rebuilt `dist/` files together with the source change (CI fails if the
-committed `dist/` differs from a fresh `pnpm build`).
+the rebuilt `dist/` files together with the source change; confirm that a
+second `pnpm build` leaves `git status` clean (`source(none)` below makes the
+build independent of whether `dist/` already exists).
 
 `src/styles.css` imports Tailwind with `@import "tailwindcss" source(none);`
 and explicitly scans only `./**/*.{ts,tsx}`. Keep `source(none)`: Tailwind's
@@ -302,16 +303,16 @@ node tests/e2e/run.mjs
 .venv/bin/python -m twine check dist/*
 
 # 3. inspect the wheel contents
-unzip -l dist/streamlit_stx-0.1.0-py3-none-any.whl
+unzip -l dist/streamlit_stx-0.1.1-py3-none-any.whl
 # expect: stx/frontend/dist/{kit-*.js,runtime-*.js,style-*.css},
 #         stx/themes.json, stx/pyproject.toml, stx/*.py,
-#         streamlit_stx.py, streamlit_stx-0.1.0.dist-info/*
+#         streamlit_stx.py, streamlit_stx-0.1.1.dist-info/*
 #         and a separate pyproject.toml entry for V2 plugin discovery;
 #         no tests/ or examples/
 
 # 4. smoke-test the wheel in a throwaway venv (not the dev venv)
 python3 -m venv /tmp/stx-wheel-venv
-/tmp/stx-wheel-venv/bin/pip install dist/streamlit_stx-0.1.0-py3-none-any.whl
+/tmp/stx-wheel-venv/bin/pip install dist/streamlit_stx-0.1.1-py3-none-any.whl
 /tmp/stx-wheel-venv/bin/python -c "import stx, streamlit_stx; print(stx.__version__, stx.theme_count())"
 /tmp/stx-wheel-venv/bin/stx info
 ```
@@ -321,30 +322,39 @@ component through `streamlit.testing.v1.AppTest` (the E2E suite can be run
 against the venv with `STX_PYTHON=/tmp/stx-wheel-venv/bin/python node
 tests/e2e/run.mjs` if the frontend dev dependencies remain installed).
 
-**Do not publish to PyPI without explicit confirmation.** The repository is
-the distribution channel for 0.1.0 (`pip install "git+https://github.com/aiboopathiraj/streamlit-stx.git"`).
-If publishing later: `twine upload dist/*`, then create a GitHub release.
+PyPI releases are uploaded manually with `twine`; there is no CI/CD workflow.
+Use the API token from the environment (`TWINE_PASSWORD`, username
+`__token__`) or `~/.pypirc`:
+
+```bash
+.venv/bin/python -m twine upload dist/streamlit_stx-0.1.1-py3-none-any.whl dist/streamlit_stx-0.1.1.tar.gz \
+  --username __token__
+pip install "streamlit-stx==0.1.1"   # then smoke-test in a clean venv
+```
+
 Also verify the sdist installs and renders without Node (the sdist ships
-`dist/` too).
+`dist/` too). `streamlit-stx` 0.1.0 and 0.1.1 are published on PyPI; GitHub
+installs (`pip install "git+https://github.com/aiboopathiraj/streamlit-stx.git"`)
+work too.
 
-## Continuous integration
+## Manual verification (no CI/CD)
 
-`.github/workflows/ci.yml` runs on pushes to `main` and pull requests:
+This repository intentionally includes no CI/CD workflow. Run the checks
+above locally before every push and release. Results recorded while releasing
+0.1.1 on macOS 12.7.6 (x86_64), Node 24.22.3, pnpm 11.0.9:
 
-- **python**: 3.11, 3.12, 3.13, 3.14 with the latest Streamlit, plus a
-  `streamlit==1.60.0` minimum-version job on 3.11. Installs `.[dev]`, runs
-  `ruff` (3.13 job), `pytest -q` (on 1.60.0 the two callable-entrypoint live
-  tests skip because upstream `st.App` only supports callables from 1.69), and
-  builds + `twine check`s the wheel and sdist.
-- **frontend**: pnpm 11 + Node 24, `pnpm install --frozen-lockfile`,
-  `pnpm typecheck`, `pnpm test`, `pnpm build`, and a check that the committed
-  `src/stx/frontend/dist/` matches a fresh build.
-- **e2e**: after `frontend`, runs `node tests/e2e/run.mjs` on Linux with
-  `/usr/bin/google-chrome` and uploads `tests/e2e/artifacts/` on failure.
-
-Check the Actions tab for actual results; the "Verified locally" column is
-what was actually executed while building 0.1.0 on macOS (Python 3.13.5 /
-Streamlit 1.69.0 and Python 3.11.9 / Streamlit 1.60.0).
+- **Python 3.13.5 / Streamlit 1.69.0**: `ruff` clean; `pytest -q` → 191
+  passed; frontend `pnpm typecheck` clean, `pnpm test` → 192 passed across 11
+  files, `pnpm build` reproducible; `node tests/e2e/run.mjs` → 18/18
+  scenarios; `python -m build` + `twine check` passed.
+- **Python 3.11.9 / Streamlit 1.60.0**: `pytest -q` → 189 passed, 2 skipped
+  (the two callable-entrypoint live tests, because upstream `st.App` lacks
+  callables before 1.69; script-path `stx.App` live tests pass).
+- **Packaging**: wheel, sdist and PyPI installs smoke-tested in clean Python
+  3.13.5 / Streamlit 1.69.0 venvs (`stx info`, `AppTest` auto-mount, E2E
+  against the wheel).
+- **Not run locally**: Python 3.12/3.14, Linux, Windows, Firefox, Safari,
+  mobile browsers and Streamlit versions other than 1.60.0/1.69.0.
 
 ### `stx.App` entrypoint tests
 

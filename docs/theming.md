@@ -87,7 +87,7 @@ With the default `storage_key="stx-theme"`:
 - Global helper installed by the runtime:
 
   ```js
-  window.stx.version            // "0.1.0"
+  window.stx.version            // "0.1.1"
   window.stx.getTheme()         // current stored theme name or null
   window.stx.setTheme("dracula")              // client-side switch, 0 reruns
   window.stx.setTheme("dracula", {force: true}) // also pins <storageKey>:setup
@@ -304,7 +304,7 @@ CLI equivalents: `stx theme list [--source ...] [--mode ...] [--search ...]
 
 ## Limitations and accessibility notes
 
-- **No public custom-theme registration API in 0.1.0.** Themes are compiled
+- **No public custom-theme registration API in 0.1.x.** Themes are compiled
   into the bundle at build time. To add one, extend `scripts/generate_themes.py`
   (curated tokens) or DaisyUI inputs and rebuild (`python
   scripts/generate_themes.py && pnpm build`). See
