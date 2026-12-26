@@ -17,7 +17,7 @@ Everything needed to set up, test, change and package `streamlit-stx`.
 
 ## Prerequisites
 
-- Python 3.11+ (3.13.5 was used for 0.1.2).
+- Python 3.11+ (3.13.5 was used for 0.1.3).
 - Node.js 24 + pnpm 11 — **only** if you change the frontend. Users never need
   Node: compiled assets live in `src/stx/frontend/dist/` and ship in the wheel.
 - Google Chrome / Chromium — only for the Playwright E2E suite.
@@ -311,16 +311,16 @@ node tests/e2e/run.mjs
 .venv/bin/python -m twine check dist/*
 
 # 3. inspect the wheel contents
-unzip -l dist/streamlit_stx-0.1.2-py3-none-any.whl
+unzip -l dist/streamlit_stx-0.1.3-py3-none-any.whl
 # expect: stx/frontend/dist/{kit-*.js,runtime-*.js,style-*.css},
 #         stx/themes.json, stx/pyproject.toml, stx/*.py,
-#         streamlit_stx.py, streamlit_stx-0.1.2.dist-info/*
+#         streamlit_stx.py, streamlit_stx-0.1.3.dist-info/*
 #         and a separate pyproject.toml entry for V2 plugin discovery;
 #         no tests/ or examples/
 
 # 4. smoke-test the wheel in a throwaway venv (not the dev venv)
 python3 -m venv /tmp/stx-wheel-venv
-/tmp/stx-wheel-venv/bin/pip install dist/streamlit_stx-0.1.2-py3-none-any.whl
+/tmp/stx-wheel-venv/bin/pip install dist/streamlit_stx-0.1.3-py3-none-any.whl
 /tmp/stx-wheel-venv/bin/python -c "import stx, streamlit_stx; print(stx.__version__, stx.theme_count())"
 /tmp/stx-wheel-venv/bin/stx info
 ```
@@ -335,14 +335,14 @@ Use the API token from the environment (`TWINE_PASSWORD`, username
 `__token__`) or `~/.pypirc`:
 
 ```bash
-.venv/bin/python -m twine upload dist/streamlit_stx-0.1.2-py3-none-any.whl dist/streamlit_stx-0.1.2.tar.gz \
+.venv/bin/python -m twine upload dist/streamlit_stx-0.1.3-py3-none-any.whl dist/streamlit_stx-0.1.3.tar.gz \
   --username __token__
-pip install "streamlit-stx==0.1.2"   # then smoke-test in a clean venv
+pip install "streamlit-stx==0.1.3"   # then smoke-test in a clean venv
 ```
 
 Also verify the sdist installs and renders without Node (the sdist ships
-`dist/` too). `streamlit-stx` 0.1.0, 0.1.1 and 0.1.2 are published on PyPI;
-GitHub installs
+`dist/` too). `streamlit-stx` 0.1.0, 0.1.1, 0.1.2 and 0.1.3 are published on
+PyPI; GitHub installs
 (`pip install "git+https://github.com/aiboopathiraj/streamlit-stx.git"`) work
 too.
 
@@ -350,7 +350,7 @@ too.
 
 This repository intentionally includes no CI/CD workflow. Run the checks
 above locally before every push and release. Results recorded while releasing
-0.1.2 on macOS 12.7.6 (x86_64), Node 24.22.3, pnpm 11.0.9:
+0.1.3 on macOS 12.7.6 (x86_64), Node 24.22.3, pnpm 11.0.9:
 
 - **Python 3.13.5 / Streamlit 1.69.0**: `ruff` clean; `pytest -q` → 195
   passed; frontend `pnpm typecheck` clean, `pnpm test` → 192 passed across 11

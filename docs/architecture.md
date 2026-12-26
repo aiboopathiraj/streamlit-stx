@@ -419,6 +419,6 @@ storage across page changes, and `st.session_state` is shared by all pages.
   `st.navigation`/`st.Page` multipage works and is shown in
   `examples/multipage/`), auth, database/admin tooling, tunnelling,
   mobile/desktop packaging, or scheduled jobs.
-- Published to PyPI as `streamlit-stx` (0.1.0, 0.1.1, 0.1.2; uploaded manually
-  with `twine`); no public custom-theme registration API in 0.1.x. No CI/CD
-  workflow is included.
+- Published to PyPI as `streamlit-stx` (0.1.0, 0.1.1, 0.1.2, 0.1.3; uploaded
+  manually with `twine`); no public custom-theme registration API in 0.1.x. No
+  CI/CD workflow is included.

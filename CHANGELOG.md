@@ -5,6 +5,28 @@ All notable changes to `streamlit-stx` are documented here. The format follows
 to follow [Semantic Versioning](https://semver.org/) from 1.0 onward. Pre-1.0
 releases may change APIs.
 
+## [0.1.3] — 2026-12-26
+
+README demo-video link and PyPI metadata release; no component or API
+behavior changes.
+
+### Added
+
+- Published the walkthrough video link in the README **Demo video** section:
+  https://youtu.be/y-g38hxzCmk (with YouTube thumbnail and direct link), and
+  refreshed the PyPI long description with it.
+- Kept the native multipage example in `examples/multipage/` (also shipped in
+  the sdist): `app.py`, `app_pages/{home,analytics,settings}.py` and
+  `api.py`, covered by AppTest, live uvicorn and Playwright E2E tests, and
+  documented in the README and docs for developers.
+
+### Changed
+
+- Published `streamlit-stx` 0.1.3 on PyPI.
+- Bumped package/frontend version strings to 0.1.3 and rebuilt the runtime
+  bundle; `window.stx.version` and `/healthz` report `"0.1.3"`.
+- Refreshed the recorded benchmark run and prebuilt-asset sizes for 0.1.3.
+
 ## [0.1.2] — 2026-12-26
 
 Examples, docs and PyPI metadata release; no component or API behavior changes.
@@ -158,6 +180,7 @@ First beta release; published to PyPI and installable from GitHub / source.
 - No public custom-theme registration API, native chrome does not follow
   client-side switching, no `prefers-color-scheme` auto-switching.
 
+[0.1.3]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v0.1.3
 [0.1.2]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v0.1.2
 [0.1.1]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v0.1.1
 [0.1.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v0.1.0

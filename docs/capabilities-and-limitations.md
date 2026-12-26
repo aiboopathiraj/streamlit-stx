@@ -78,8 +78,9 @@ console errors and zero kit error-boundary hits. See
 ### Packaging and tooling
 
 - One wheel/sdist with prebuilt frontend assets; users need no Node.js.
-- Published on PyPI as `streamlit-stx` (0.1.0, 0.1.1 and 0.1.2). Releases are
-  uploaded manually with `twine`; the repository includes no CI/CD workflow.
+- Published on PyPI as `streamlit-stx` (0.1.0, 0.1.1, 0.1.2 and 0.1.3).
+  Releases are uploaded manually with `twine`; the repository includes no
+  CI/CD workflow.
 - `stx` console script and `python -m stx`; `import streamlit_stx` works as
   an alias of `import stx`.
 - 195 Python tests (pytest; 192 pass + 3 callable-entrypoint tests skipped on
@@ -254,4 +255,4 @@ stores per-run state as attributes on that context object, keyed by a token of
   authentication, chat streaming transport, or an actual LLM client (the AI
   example uses an offline local responder).
 - CI/CD automation: tests and PyPI uploads are run manually.
-- Version 0.1.2 is pre-1.0: APIs may change before 1.0.
+- Version 0.1.3 is pre-1.0: APIs may change before 1.0.

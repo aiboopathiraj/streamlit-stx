@@ -122,7 +122,7 @@ but possible if you use the same prefix.
 
 - Built with `setuptools>=77` and `wheel`; verified with `python -m build`
   (sdist + wheel) and `twine check`. Published to PyPI as `streamlit-stx`
-  (0.1.0, 0.1.1 and 0.1.2), uploaded manually with `twine`.
+  (0.1.0, 0.1.1, 0.1.2 and 0.1.3), uploaded manually with `twine`.
 - `src/streamlit_stx.py` is installed as a top-level module shim, and
   `src/stx` is the package. The console script is `stx` (`stx.cli:main`);
   `python -m stx` works too.

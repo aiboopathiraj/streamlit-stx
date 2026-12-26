@@ -8,20 +8,16 @@ built with React 19, Radix UI, shadcn/ui-style primitives, Tailwind CSS 4 and
 DaisyUI 5, a tiny client runtime that **auto-mounts on the first `stx.*` call**,
 and a minimal-rerun interaction model — all using Streamlit's public APIs.
 
-> Status: **v0.1.2, beta, available on PyPI as [`streamlit-stx`](https://pypi.org/project/streamlit-stx/).**
+> Status: **v0.1.3, beta, available on PyPI as [`streamlit-stx`](https://pypi.org/project/streamlit-stx/).**
 > Install with `pip install streamlit-stx` (or from GitHub / a local clone; see
 > [Install](#install)). Everything below was verified by the test suites in
 > this repository; see [Verified vs. not verified](#verified-vs-not-verified).
 
 ## Demo video
 
-**YouTube walkthrough:** _URL to be added after the video is uploaded._
+[![Watch the streamlit-stx walkthrough on YouTube](https://img.youtube.com/vi/y-g38hxzCmk/hqdefault.jpg)](https://youtu.be/y-g38hxzCmk)
 
-<!--
-Replace the placeholder line above with the uploaded link, for example:
-
-[Watch the streamlit-stx walkthrough on YouTube](YOUTUBE_VIDEO_URL)
--->
+Watch the walkthrough on YouTube: https://youtu.be/y-g38hxzCmk
 
 ## Highlights
 
@@ -287,7 +283,7 @@ if __name__ == "__main__":
 > Streamlit raises a `TypeError` explaining the 1.69 requirement.
 > `examples/api_app.py` uses the callable form, so it needs Streamlit 1.69+.
 
-- `GET /healthz` → `{"status":"ok","service":"streamlit-stx","version":"0.1.2","streamlit":"…","uptime_seconds":…}`
+- `GET /healthz` → `{"status":"ok","service":"streamlit-stx","version":"0.1.3","streamlit":"…","uptime_seconds":…}`
   with `Cache-Control: no-store`. Configure with `healthz=False` or
   `healthz_path="/livez"`. A user route with the same path wins.
 - Adds security headers when missing: `x-content-type-options: nosniff`,

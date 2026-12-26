@@ -87,7 +87,7 @@ With the default `storage_key="stx-theme"`:
 - Global helper installed by the runtime:
 
   ```js
-  window.stx.version            // "0.1.2"
+  window.stx.version            // "0.1.3"
   window.stx.getTheme()         // current stored theme name or null
   window.stx.setTheme("dracula")              // client-side switch, 0 reruns
   window.stx.setTheme("dracula", {force: true}) // also pins <storageKey>:setup
