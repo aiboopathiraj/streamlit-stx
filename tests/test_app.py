@@ -1,0 +1,581 @@
+"""Tests for ``stx.App``, the health endpoint and security headers."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+import pytest
+import streamlit as st
+from starlette.middleware import Middleware
+from starlette.responses import JSONResponse, PlainTextResponse
+from starlette.routing import Route
+
+import stx
+from stx import app as app_module
+
+# ---------------------------------------------------------------------------
+# Pure helpers
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["/healthz", "/health", "/api/healthz", "/healthz.json", "/ready"],
+)
+def test_validate_health_path_accepts_clean_paths(path: str) -> None:
+    assert app_module._validate_health_path(path) == path
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        None,
+        123,
+        "",
+        "healthz",
+        "/",
+        "/healthz?probe=1",
+        "/healthz#frag",
+        "/healthz/",
+        "/_stcore/health",
+        "/_stcore",
+        "/media/file.png",
+        "/media",
+        "/component/foo",
+        "/static/app.js",
+        "/static",
+    ],
+)
+def test_validate_health_path_rejects_bad_paths(path: Any) -> None:
+    with pytest.raises(ValueError):
+        app_module._validate_health_path(path)
+
+
+def test_resolve_headers() -> None:
+    assert app_module._resolve_headers(True) == {
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "SAMEORIGIN",
+    }
+    assert app_module._resolve_headers(False) is None
+    assert app_module._resolve_headers({"X-Robots-Tag": "noindex", "A": 1}) == {
+        "X-Robots-Tag": "noindex",
+        "A": "1",
+    }
+    with pytest.raises(TypeError):
+        app_module._resolve_headers("yes")  # type: ignore[arg-type]
+
+
+def test_health_payload_shape() -> None:
+    started = time.monotonic() - 2.5
+    payload = app_module.health_payload(started)
+    assert set(payload) == {
+        "status",
+        "service",
+        "version",
+        "streamlit",
+        "uptime_seconds",
+    }
+    assert payload["status"] == "ok"
+    assert payload["service"] == "streamlit-stx"
+    assert payload["version"] == stx.__version__
+    assert payload["streamlit"] == st.__version__
+    assert payload["uptime_seconds"] >= 2.5
+    assert app_module.health_payload()["uptime_seconds"] >= 0
+
+
+def test_health_payload_does_not_expose_configuration() -> None:
+    body = json.dumps(app_module.health_payload())
+    assert "secret" not in body.lower()
+    assert "password" not in body.lower()
+    assert "token" not in body.lower()
+
+
+def test_health_route_is_get_only_and_serves_json() -> None:
+    route = app_module.health_route()
+    assert isinstance(route, Route)
+    assert route.path == "/healthz"
+    assert route.methods == {"GET", "HEAD"}
+    assert route.name == "stx_healthz"
+
+    async def call() -> JSONResponse:
+        return await route.endpoint(None)
+
+    response = asyncio.run(call())
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert json.loads(response.body)["status"] == "ok"
+
+    with pytest.raises(ValueError):
+        app_module.health_route("/_stcore/health")
+
+
+# ---------------------------------------------------------------------------
+# Pure-ASGI middleware
+# ---------------------------------------------------------------------------
+
+
+def _run_middleware(
+    headers: dict[str, str] | None,
+    scope: dict[str, Any],
+    start: dict[str, Any],
+    inner: Any = None,
+) -> list[dict[str, Any]]:
+    sent: list[dict[str, Any]] = []
+
+    async def default_app(inner_scope: dict[str, Any], receive: Any, send: Any) -> None:
+        await send(dict(start))
+        await send({"type": "http.response.body", "body": b"ok"})
+
+    async def receive() -> dict[str, Any]:
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message: dict[str, Any]) -> None:
+        sent.append(message)
+
+    middleware = app_module.SecurityHeadersMiddleware(inner or default_app, headers=headers)
+    asyncio.run(middleware(scope, receive, send))
+    return sent
+
+
+def test_middleware_adds_headers_on_http() -> None:
+    sent = _run_middleware(
+        None,
+        {"type": "http"},
+        {"type": "http.response.start", "status": 200, "headers": []},
+    )
+    start = sent[0]
+    headers = {k.decode().lower(): v.decode() for k, v in start["headers"]}
+    assert headers["x-content-type-options"] == "nosniff"
+    assert headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert headers["x-frame-options"] == "SAMEORIGIN"
+    # The body message is untouched.
+    assert sent[1] == {"type": "http.response.body", "body": b"ok"}
+
+
+def test_middleware_never_overwrites_existing_headers() -> None:
+    start = {
+        "type": "http.response.start",
+        "status": 200,
+        "headers": [
+            (b"x-frame-options", b"DENY"),
+            (b"content-type", b"application/json"),
+        ],
+    }
+    sent = _run_middleware(
+        {"X-Frame-Options": "SAMEORIGIN", "X-Custom": "1"},
+        {"type": "http"},
+        start,
+    )
+    raw_headers = sent[0]["headers"]
+    values = [(k.decode().lower(), v.decode()) for k, v in raw_headers]
+    assert values.count(("x-frame-options", "DENY")) == 1
+    assert ("x-frame-options", "SAMEORIGIN") not in values
+    assert ("x-custom", "1") in values
+    assert ("content-type", "application/json") in values
+
+
+def test_middleware_passes_websockets_and_lifespan_through() -> None:
+    seen: list[str] = []
+
+    async def passthrough(scope: dict[str, Any], receive: Any, send: Any) -> None:
+        seen.append(scope["type"])
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.accept"})
+        else:
+            await send({"type": "lifespan.startup.complete"})
+
+    ws_sent = _run_middleware(None, {"type": "websocket"}, {}, inner=passthrough)
+    lifespan_sent = _run_middleware(None, {"type": "lifespan"}, {}, inner=passthrough)
+
+    assert seen == ["websocket", "lifespan"]
+    assert ws_sent == [{"type": "websocket.accept"}]
+    assert lifespan_sent == [{"type": "lifespan.startup.complete"}]
+
+
+# ---------------------------------------------------------------------------
+# stx.App configuration (unit, without starting Streamlit's runtime)
+# ---------------------------------------------------------------------------
+
+
+def test_app_subclasses_streamlit_app() -> None:
+    assert issubclass(app_module.App, st.App)
+    assert app_module.App.__module__ == "stx.app"
+
+
+def test_app_injects_health_route_and_middleware_and_forwards_arguments(monkeypatch: pytest.MonkeyPatch) -> None:
+    recorded: dict[str, Any] = {}
+
+    def fake_init(self: Any, script_path: Any, **kwargs: Any) -> None:
+        recorded["script_path"] = script_path
+        recorded.update(kwargs)
+
+    monkeypatch.setattr(app_module._StreamlitApp, "__init__", fake_init)
+
+    async def custom(request: Any) -> PlainTextResponse:
+        return PlainTextResponse("ok")
+
+    user_route = Route("/ready-check", custom, methods=["GET"])
+    user_middleware = Middleware(lambda app: app)  # type: ignore[arg-type]
+    secrets = {"api": {"token": "x"}}
+
+    async def lifespan(app: Any) -> Any:  # pragma: no cover - not invoked
+        yield
+
+    def on_error(exc: Exception) -> bool:
+        return False
+
+    handlers = {404: custom}
+    app = app_module.App(
+        "main.py",
+        secrets=secrets,
+        lifespan=lifespan,
+        routes=[user_route],
+        middleware=[user_middleware],
+        on_script_error=on_error,
+        exception_handlers=handlers,
+        debug=True,
+    )
+
+    assert recorded["script_path"] == "main.py"
+    assert recorded["secrets"] is secrets
+    assert recorded["lifespan"] is lifespan
+    assert recorded["on_script_error"] is on_error
+    assert recorded["exception_handlers"] is handlers
+    assert recorded["debug"] is True
+
+    routes = recorded["routes"]
+    assert [r.path for r in routes] == ["/healthz", "/ready-check"]
+    # The injected health route is ours and calls this instance.
+    health_route = routes[0]
+    assert health_route.name == "stx_healthz"
+    response = asyncio.run(health_route.endpoint(None))
+    assert response.status_code == 200
+    assert json.loads(response.body)["status"] == "ok"
+    assert app.healthz_path == "/healthz"
+
+    middleware = recorded["middleware"]
+    assert len(middleware) == 2
+    assert middleware[0].cls is app_module.SecurityHeadersMiddleware
+    assert middleware[0].args == ()
+    assert middleware[0].kwargs == {"headers": dict(app_module.DEFAULT_SECURITY_HEADERS)}
+    assert middleware[1] is user_middleware
+
+
+def test_app_user_route_with_same_health_path_wins(monkeypatch: pytest.MonkeyPatch) -> None:
+    recorded: dict[str, Any] = {}
+    monkeypatch.setattr(
+        app_module._StreamlitApp,
+        "__init__",
+        lambda self, script_path, **kwargs: recorded.update(kwargs),
+    )
+
+    async def custom_health(request: Any) -> JSONResponse:
+        return JSONResponse({"status": "custom"})
+
+    route = Route("/healthz", custom_health, methods=["GET"])
+    app = app_module.App("main.py", routes=[route])
+    assert recorded["routes"] == [route]
+    assert app.healthz_path == "/healthz"
+
+
+def test_app_custom_health_path_and_disabled_options(monkeypatch: pytest.MonkeyPatch) -> None:
+    recorded: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        app_module._StreamlitApp,
+        "__init__",
+        lambda self, script_path, **kwargs: recorded.append(kwargs),
+    )
+
+    app = app_module.App("main.py", healthz_path="/api/ready", security_headers=False)
+    assert [r.path for r in recorded[0]["routes"]] == ["/api/ready"]
+    assert recorded[0]["middleware"] == []
+    assert app.healthz_path == "/api/ready"
+
+    app2 = app_module.App("main.py", healthz=False)
+    assert recorded[1]["routes"] == []
+    assert recorded[1]["middleware"][0].cls is app_module.SecurityHeadersMiddleware
+    assert app2.healthz_path is None
+
+    app3 = app_module.App("main.py", security_headers={"X-Robots-Tag": "noindex"})
+    assert recorded[2]["middleware"][0].kwargs == {"headers": {"X-Robots-Tag": "noindex"}}
+    assert app3.healthz_path == "/healthz"
+
+
+def test_app_validates_options_before_calling_streamlit(monkeypatch: pytest.MonkeyPatch) -> None:
+    called: list[bool] = []
+    monkeypatch.setattr(
+        app_module._StreamlitApp,
+        "__init__",
+        lambda self, script_path, **kwargs: called.append(True),
+    )
+
+    with pytest.raises(ValueError):
+        app_module.App("main.py", healthz_path="/_stcore/health")
+    with pytest.raises(ValueError):
+        app_module.App("main.py", healthz_path="healthz")
+    with pytest.raises(TypeError):
+        app_module.App("main.py", security_headers="strict")  # type: ignore[arg-type]
+    assert called == []
+
+    # Invalid healthz_path is ignored when healthz=False (no endpoint is added).
+    app = app_module.App("main.py", healthz=False, healthz_path="not-used")
+    assert called == [True]
+    assert app.healthz_path is None
+
+
+def test_callable_entrypoint_is_rejected_with_guidance_on_old_streamlit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    recorded: list[Any] = []
+    monkeypatch.setattr(app_module._StreamlitApp, "__init__", lambda self, script_path, **kw: recorded.append(script_path))
+    monkeypatch.setattr(app_module, "_CALLABLE_ENTRYPOINTS_SUPPORTED", False)
+
+    with pytest.raises(TypeError, match=r"require Streamlit >= 1\.69"):
+        app_module.App(lambda: None)
+    assert recorded == []
+
+    # Script paths keep working on every supported Streamlit version.
+    app_module.App("main.py")
+    assert recorded == ["main.py"]
+
+
+# ---------------------------------------------------------------------------
+# Live ASGI server test (uvicorn subprocess, real st.App runtime wiring)
+# ---------------------------------------------------------------------------
+
+
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+@contextmanager
+def _serve(
+    tmp_path: Path,
+    source: str,
+    module_name: str = "stx_live_app",
+    page_source: str | None = None,
+):
+    (tmp_path / f"{module_name}.py").write_text(source, encoding="utf-8")
+    if page_source is not None:
+        (tmp_path / "page_main.py").write_text(page_source, encoding="utf-8")
+    port = _free_port()
+    log_path = tmp_path / "server.log"
+    with log_path.open("wb") as log_file:
+        proc = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                f"{module_name}:app",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                str(port),
+                "--log-level",
+                "warning",
+            ],
+            cwd=tmp_path,
+            stdout=log_file,
+            stderr=subprocess.STDOUT,
+        )
+    base = f"http://127.0.0.1:{port}"
+    try:
+        deadline = time.monotonic() + 40
+        ready = False
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+                break
+            try:
+                with urllib.request.urlopen(base + "/healthz", timeout=1) as resp:
+                    if resp.status == 200:
+                        ready = True
+                        break
+            except (urllib.error.URLError, ConnectionError, TimeoutError):
+                time.sleep(0.15)
+        if not ready:
+            log = log_path.read_text(encoding="utf-8", errors="replace")
+            raise AssertionError(f"uvicorn server did not become ready:\n{log}")
+        yield base
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=10)
+
+
+def _get(url: str) -> tuple[int, dict[str, str], bytes]:
+    try:
+        with urllib.request.urlopen(url, timeout=5) as resp:
+            headers = {k.lower(): v for k, v in resp.headers.items()}
+            return resp.status, headers, resp.read()
+    except urllib.error.HTTPError as exc:
+        headers = {k.lower(): v for k, v in exc.headers.items()}
+        return exc.code, headers, exc.read()
+
+
+PAGE_SOURCE = """
+import streamlit as st
+
+st.title("live page")
+"""
+
+# Callable entrypoint: requires Streamlit >= 1.69 (upstream st.App feature).
+LIVE_SOURCE = """
+import streamlit as st
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+import stx
+
+
+async def ping(request):
+    return JSONResponse({"pong": True}, headers={"X-Custom": "yes"})
+
+
+def main():
+    st.title("live")
+
+
+app = stx.App(main, routes=[Route("/ping", ping)])
+"""
+
+# Script-path entrypoint: works on every supported Streamlit version (1.60+).
+PATH_LIVE_SOURCE = """
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+import stx
+
+
+async def ping(request):
+    return JSONResponse({"pong": True}, headers={"X-Custom": "yes"})
+
+
+app = stx.App("page_main.py", routes=[Route("/ping", ping)])
+"""
+
+_CALLABLE_REQUIRES_169 = pytest.mark.skipif(
+    not app_module._CALLABLE_ENTRYPOINTS_SUPPORTED,
+    reason="stx.App callable entrypoints require Streamlit >= 1.69 from upstream st.App",
+)
+
+
+@pytest.mark.parametrize(
+    ("source", "page_source"),
+    [
+        pytest.param(LIVE_SOURCE, None, id="callable", marks=_CALLABLE_REQUIRES_169),
+        pytest.param(PATH_LIVE_SOURCE, PAGE_SOURCE, id="script-path"),
+    ],
+)
+def test_live_app_serves_health_custom_route_and_security_headers(
+    tmp_path: Path, source: str, page_source: str | None
+) -> None:
+    with _serve(tmp_path, source, page_source=page_source) as base:
+        status, headers, body = _get(base + "/healthz")
+        assert status == 200
+        assert headers["content-type"].startswith("application/json")
+        assert headers["cache-control"] == "no-store"
+        payload = json.loads(body)
+        assert payload["status"] == "ok"
+        assert payload["service"] == "streamlit-stx"
+        assert payload["version"] == stx.__version__
+        assert payload["streamlit"] == st.__version__
+        assert payload["uptime_seconds"] >= 0
+        assert "secret" not in body.decode().lower()
+        for name, value in app_module.DEFAULT_SECURITY_HEADERS.items():
+            assert headers[name] == value
+
+        status, headers, body = _get(base + "/ping")
+        assert status == 200
+        assert json.loads(body) == {"pong": True}
+        # Existing response headers survive; defaults are added.
+        assert headers["x-custom"] == "yes"
+        assert headers["x-frame-options"] == "SAMEORIGIN"
+
+        # Streamlit's own index page is also wrapped by the middleware.
+        status, headers, body = _get(base + "/")
+        assert status == 200
+        assert b"<html" in body.lower()
+        assert headers["x-content-type-options"] == "nosniff"
+        assert headers["referrer-policy"] == "strict-origin-when-cross-origin"
+        assert headers["x-frame-options"] == "SAMEORIGIN"
+
+
+OVERRIDE_SOURCE = """
+import streamlit as st
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+import stx
+
+
+async def my_health(request):
+    return JSONResponse({"status": "custom"})
+
+
+def main():
+    st.title("override")
+
+
+app = stx.App(
+    main,
+    routes=[Route("/healthz", my_health)],
+    security_headers={"X-Robots-Tag": "noindex"},
+)
+"""
+
+
+OVERRIDE_PATH_SOURCE = """
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+import stx
+
+
+async def my_health(request):
+    return JSONResponse({"status": "custom"})
+
+
+app = stx.App(
+    "page_main.py",
+    routes=[Route("/healthz", my_health)],
+    security_headers={"X-Robots-Tag": "noindex"},
+)
+"""
+
+
+@pytest.mark.parametrize(
+    ("source", "page_source"),
+    [
+        pytest.param(OVERRIDE_SOURCE, None, id="callable", marks=_CALLABLE_REQUIRES_169),
+        pytest.param(OVERRIDE_PATH_SOURCE, PAGE_SOURCE, id="script-path"),
+    ],
+)
+def test_live_app_user_route_overrides_health_and_custom_headers(
+    tmp_path: Path, source: str, page_source: str | None
+) -> None:
+    with _serve(
+        tmp_path, source, module_name="stx_live_override", page_source=page_source
+    ) as base:
+        status, headers, body = _get(base + "/healthz")
+        assert status == 200
+        assert json.loads(body) == {"status": "custom"}
+        # Custom mapping replaces the defaults rather than merging with them.
+        assert headers["x-robots-tag"] == "noindex"
+        assert "x-frame-options" not in headers
+        assert "x-content-type-options" not in headers

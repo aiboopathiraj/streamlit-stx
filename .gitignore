@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+/dist/
+*.whl
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.venv/
+venv/
+
+# Node
+node_modules/
+src/stx/frontend/.vite/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+
+# Local test artefacts
+tests/e2e/artifacts/
+scripts/benchmark-results.json

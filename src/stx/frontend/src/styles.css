@@ -1,0 +1,288 @@
+/* Auto source detection is disabled so Tailwind never scans built assets in
+   dist/ (or repo docs/tests); only the frontend TypeScript sources are scanned,
+   which keeps the CSS bundle reproducible no matter what is already in dist/. */
+@import "tailwindcss" source(none);
+@source "./**/*.{ts,tsx}";
+@import "./generated/themes.css";
+@plugin "daisyui" {
+  themes: false;
+  logs: false;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 10px);
+  --font-sans: var(--font-body);
+  --font-heading: var(--font-heading);
+}
+
+.stx-root {
+  --success: var(--color-success);
+  --success-foreground: var(--color-success-content);
+  --warning: var(--color-warning);
+  --warning-foreground: var(--color-warning-content);
+  --info: var(--color-info);
+  --info-foreground: var(--color-info-content);
+  font-family: var(--font-body);
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.stx-root .stx-heading {
+  font-family: var(--font-heading);
+  letter-spacing: var(--heading-tracking);
+}
+
+.stx-portal {
+  position: relative;
+  z-index: 2147483000;
+}
+
+/* ---------- Animations ---------- */
+@keyframes stx-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes stx-zoom-in {
+  from { opacity: 0; transform: translate(-50%, -48%) scale(0.96); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes stx-slide-in-right {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@keyframes stx-slide-in-left {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+@keyframes stx-slide-in-bottom {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes stx-slide-in-top {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(0); }
+}
+@keyframes stx-toast-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes stx-pulse-dot {
+  0%, 100% { opacity: 0.25; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1); }
+}
+@keyframes stx-shimmer {
+  100% { transform: translateX(100%); }
+}
+@keyframes stx-enter-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.stx-animate-in { animation: stx-fade-in 150ms ease-out; }
+.stx-animate-zoom { animation: stx-zoom-in 180ms cubic-bezier(0.16, 1, 0.3, 1); }
+.stx-animate-slide-right { animation: stx-slide-in-right 240ms cubic-bezier(0.16, 1, 0.3, 1); }
+.stx-animate-slide-left { animation: stx-slide-in-left 240ms cubic-bezier(0.16, 1, 0.3, 1); }
+.stx-animate-slide-bottom { animation: stx-slide-in-bottom 240ms cubic-bezier(0.16, 1, 0.3, 1); }
+.stx-animate-slide-top { animation: stx-slide-in-top 240ms cubic-bezier(0.16, 1, 0.3, 1); }
+.stx-animate-toast { animation: stx-toast-in 220ms cubic-bezier(0.16, 1, 0.3, 1); }
+.stx-animate-enter { animation: stx-enter-up 200ms ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .stx-root *, .stx-root *::before, .stx-root *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- Radix / shared state helpers ---------- */
+.stx-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  background: color-mix(in oklab, var(--foreground) 42%, transparent);
+  backdrop-filter: blur(2px);
+}
+.stx-dialog-content {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 2147483001;
+  transform: translate(-50%, -50%);
+  width: min(calc(100vw - 2rem), var(--stx-dialog-width, 32rem));
+  max-height: min(85vh, 48rem);
+  overflow: auto;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 24px 60px -12px rgb(0 0 0 / 0.35);
+  padding: 1.5rem;
+}
+.stx-dialog-content[data-state="open"] { animation: stx-zoom-in 180ms cubic-bezier(0.16, 1, 0.3, 1); }
+.stx-sheet-content {
+  position: fixed;
+  z-index: 2147483001;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 60px -12px rgb(0 0 0 / 0.35);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.stx-sheet-right { top: 0; right: 0; height: 100vh; width: min(100vw, var(--stx-sheet-width, 26rem)); border-radius: var(--radius) 0 0 var(--radius); border-right: 0; }
+.stx-sheet-left { top: 0; left: 0; height: 100vh; width: min(100vw, var(--stx-sheet-width, 26rem)); border-radius: 0 var(--radius) var(--radius) 0; border-left: 0; }
+.stx-sheet-top { top: 0; left: 0; right: 0; max-height: 85vh; border-radius: 0 0 var(--radius) var(--radius); border-top: 0; }
+.stx-sheet-bottom { bottom: 0; left: 0; right: 0; max-height: 85vh; border-radius: var(--radius) var(--radius) 0 0; border-bottom: 0; }
+
+.stx-focus-ring:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Sparkline + scrollbars */
+.stx-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--foreground) 25%, transparent) transparent;
+}
+.stx-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.stx-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--foreground) 22%, transparent);
+  border-radius: 999px;
+}
+.stx-scroll::-webkit-scrollbar-track { background: transparent; }
+
+/* DaisyUI inputs inside the kit inherit theme fonts cleanly */
+.stx-root .input,
+.stx-root .textarea,
+.stx-root .select {
+  font-family: var(--font-body);
+}
+
+
+/* ---------- Extra component animations & layout ---------- */
+@keyframes stx-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes stx-progress-indeterminate {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(420%); }
+}
+@keyframes stx-thinking-bounce {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-2px); }
+}
+
+.stx-progress-indeterminate {
+  animation: stx-progress-indeterminate 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.stx-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklab, var(--foreground) 8%, transparent),
+    transparent
+  );
+  animation: stx-shimmer 1.6s ease-in-out infinite;
+}
+
+.stx-thinking-dot {
+  display: inline-block;
+  animation: stx-thinking-bounce 1.2s ease-in-out infinite;
+}
+.stx-thinking-dot-2 { animation-delay: 0.15s; }
+.stx-thinking-dot-3 { animation-delay: 0.3s; }
+
+/* Command palette */
+.stx-command-content {
+  position: fixed;
+  top: 14vh;
+  left: 50%;
+  z-index: 2147483001;
+  width: min(calc(100vw - 2rem), 40rem);
+  overflow: hidden;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 28px 70px -16px rgb(0 0 0 / 0.45);
+  transform: translateX(-50%);
+}
+
+/* Dialog / alert dialog ensure focus outline behavior */
+.stx-dialog-content:focus,
+.stx-command-content:focus {
+  outline: none;
+}
+
+.stx-root [role="dialog"] {
+  outline: none;
+}
+
+.stx-root a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Keep buttons from inheriting host text-transform */
+.stx-root button {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/* Toast stacking should not reserve layout space */
+.stx-root [data-stx-toaster] {
+  position: fixed;
+}

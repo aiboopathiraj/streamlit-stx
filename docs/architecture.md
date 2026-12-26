@@ -1,0 +1,399 @@
+# Architecture
+
+`streamlit-stx` is a thin Python layer over Streamlit's **public**
+Components V2 API plus two small prebuilt browser bundles. This document
+explains how the pieces fit together, how the zero-call runtime auto-mount
+works, and where the seams with Streamlit are.
+
+- [Repository layout](#repository-layout)
+- [Python package](#python-package)
+- [How Streamlit finds the frontend assets](#how-streamlit-finds-the-frontend-assets)
+- [Frontend bundles](#frontend-bundles)
+- [The mount payload and V2 bridge](#the-mount-payload-and-v2-bridge)
+- [Zero-call runtime auto-mount](#zero-call-runtime-auto-mount)
+- [Client-side state, triggers and the minimal-rerun model](#client-side-state-triggers-and-the-minimal-rerun-model)
+- [Theme flow](#theme-flow)
+- [DataGrid and FilterBar](#datagrid-and-filterbar)
+- [`stx.App`](#stxapp)
+- [What is not done](#what-is-not-done)
+
+## Repository layout
+
+```text
+pyproject.toml                 package metadata + V2 component manifest for the repo
+src/streamlit_stx.py           compatibility shim (manifest scanner + `import streamlit_stx`)
+src/stx/
+  __init__.py                  public API (42 component functions + runtime helpers + theme API)
+  components.py                42 component wrappers, validation, normalisation
+  _renderer.py                 component registration, V2 payloads, auto-mount, asset lookup
+  runtime.py                   setup(), setup_state(), toast(), rerun_badge(), debug(), theme_names()
+  theme.py                     66-theme registry + native Streamlit TOML export
+  themes.json                  generated theme registry (shipped in the wheel)
+  app.py                       stx.App, health_route(), SecurityHeadersMiddleware
+  cli.py                       `stx` command line
+  pyproject.toml               copy of the component manifest, shipped inside the package
+  frontend/
+    package.json, pnpm-lock.yaml, vite.config.ts, vitest.config.ts, tsconfig.json
+    scripts/build.mjs          builds kit + runtime bundles into dist/
+    src/                       TypeScript/React source and tests
+    dist/                      prebuilt assets (checked in, shipped in the wheel)
+examples/                      six runnable example apps (not shipped in the wheel)
+scripts/
+  generate_themes.py           regenerates themes.json + generated theme CSS/TS
+  benchmark.py                 real, dated benchmarks
+  vendor/pydataui_theme.py     vendored palette definitions (build-time only, MIT)
+tests/                         pytest suite + tests/e2e/ Playwright suite
+docs/                          this documentation
+.github/workflows/ci.yml       CI matrix (Python unit tests, frontend tests, E2E)
+```
+
+## Python package
+
+- **`import stx`** is the public namespace.
+- **`components.py`** validates arguments eagerly, normalises options, and calls
+  `_renderer.mount(kind, props=..., state=..., triggers=..., state_callbacks=...)`.
+  Each wrapper reads its return value from the raw result dict
+  (`result[state_key]` for stateful controls, `result[trigger_name]` for
+  click/select/confirm events).
+- **`_renderer.py`** turns one wrapper call into one Streamlit Components V2
+  mount of the shared `streamlit-stx.kit` component and owns the per-run
+  auto-mount state.
+- **`runtime.py`** exposes `setup()`, `setup_state()`, `toast()`,
+  `rerun_badge()`, `debug()`, `theme_names()`.
+- **`theme.py`** reads `themes.json` (66 records) and converts tokens to hex
+  for native Streamlit `[theme]` config export.
+- **`app.py`** subclasses Streamlit's public `st.App` (added in Streamlit
+  1.60). If `st.App` is missing, `stx.App(...)` raises a `RuntimeError`
+  explaining the version requirement; the rest of the package stays importable.
+  Streamlit 1.60–1.68 `st.App` only accepts a script path; callable
+  entrypoints (`stx.App(page)`) arrived in Streamlit 1.69. The module detects
+  support from the `st.App.__init__` signature annotation with a version
+  fallback, rejects callables with a clear `TypeError` on older versions, and
+  passes script paths through on every supported version.
+- **`src/streamlit_stx.py`** exists only so Streamlit's manifest scanner and
+  `import streamlit_stx` both work. Normal code uses `import stx`.
+
+## How Streamlit finds the frontend assets
+
+Streamlit Components V2 discovers component manifests from installed
+distributions:
+
+1. Distribution name `streamlit-stx` → importable module `streamlit_stx`.
+2. Streamlit reads `pyproject.toml` next to that module (or the distribution
+   metadata) and looks for `[[tool.streamlit.component.components]]` entries.
+3. `streamlit-stx` declares two entries, `kit` and `runtime`, both with
+   `asset_dir = "stx/frontend/dist"`, resolved inside the installed package.
+4. At mount time `_renderer.py` calls:
+
+   ```python
+   st.components.v2.component(
+       "streamlit-stx.kit",
+       html='<div data-stx-kit-anchor></div>',
+       css="style-*.css",
+       js="kit-*.js",
+       isolate_styles=True,
+   )
+   ```
+
+   and analogously `streamlit-stx.runtime` with `js="runtime-*.js"` (no CSS).
+   Streamlit resolves the glob patterns inside the declared asset directory.
+   The resulting renderer callable is cached per component manager in a
+   `WeakKeyDictionary`.
+
+The same manifest is included twice for resilience: at the repository root
+(`pyproject.toml`) and inside the package (`src/stx/pyproject.toml`), which is
+declared as package data and included in `MANIFEST.in`. The wheel ships
+`stx/frontend/dist/`, `stx/themes.json`, and `stx/pyproject.toml`.
+
+If the assets are missing or ambiguous (for example a broken manual copy),
+`_renderer.py` raises a `RuntimeError` naming the expected file pattern, and
+`stx info` reports the problem with a non-zero exit code.
+
+## Frontend bundles
+
+The frontend under `src/stx/frontend` is a Vite library build:
+
+- **`kit-[hash].js`** — one ES module containing React 19, Radix UI
+  primitives (via the unified `radix-ui` package), a small tree-shaken subset
+  of Lucide icons, TanStack Table, and all 44 component kinds in a single
+  `KIT_REGISTRY`. `payload.kind` selects the React component at runtime.
+- **`style-[hash].css`** — Tailwind CSS 4 output compiled through
+  `@tailwindcss/vite`, with DaisyUI 5 registered as a Tailwind plugin
+  (`themes: false`) and the generated theme CSS (`[data-stx-theme="…"]`
+  variable blocks) imported in `src/styles.css`.
+- **`runtime-[hash].js`** — a dependency-free, CSS-free client runtime
+  (≈ 1.3 kB) that syncs the Python-requested theme with browser storage and
+  installs `window.stx`.
+
+`scripts/build.mjs` builds the kit first (config in `vite.config.ts`) and
+then the runtime with a second inline Vite config. Both builds define
+`process.env.NODE_ENV` as `"production"`. The build is deterministic enough
+for normal use; content hashes change when source changes, and
+`_renderer.py` locates files by glob, so no Python code names a hash.
+
+Every component call renders through the **same** `streamlit-stx.kit`
+component — there is no per-component iframe or per-component bundle. Each
+mount renders a `div.stx-root[data-stx-root][data-stx-kind][data-stx-key]`
+carrying `data-stx-theme`, wrapped by:
+
+1. `KitErrorBoundary` — a render failure shows an inline alert and logs to the
+   console instead of blanking the app.
+2. `ThemeProvider` — per-root theme context (no React context is shared across
+   separate Streamlit mount roots).
+3. `PortalContext` — a portal container inside the component root, so Radix
+   overlays (dialogs, popovers, menus, tooltips) open without clipping and
+   stay within the component's own DOM.
+4. `TooltipProvider` and `StxProvider` (the bridge context).
+
+`isolate_styles=True` keeps the kit stylesheet from being injected as a global
+reset into Streamlit's page.
+
+## The mount payload and V2 bridge
+
+Each `stx.*` call builds this JSON payload for the frontend:
+
+```json
+{
+  "kind": "input",
+  "key": "_stx_input_name",
+  "props": { "label": "Name", "placeholder": "Type…" },
+  "state": { "value": "Ada" },
+  "events": ["value"],
+  "theme": { "defaultTheme": "nord", "persist": true, "storageKey": "stx-theme" }
+}
+```
+
+- `props` drops `None` values so the frontend's own defaults apply.
+- `state` holds the current value for every state key the wrapper declares
+  (from `st.session_state[mount_key]` if present, otherwise the default).
+- `events` lists trigger names whose callbacks Python registered.
+- `theme` comes from `st.session_state["__stx_setup__"]` when present,
+  otherwise `{defaultTheme: "light", persist: true, storageKey: "stx-theme"}`.
+
+**Streamlit side.** `_renderer.mount()` passes `data=payload` and
+`default=dict(state)` to the V2 renderer. Components V2 calls a callback named
+`on_<key>_change` whenever a state value named `<key>` changes, and calls
+`on_<event>_change` when the frontend fires trigger `<event>`. The bridge
+registers both kinds of callback for every declared state key and trigger,
+even when the user passed no Python callback, so interactions still rerun the
+script and persist state the way native Streamlit widgets do.
+
+**Callback invocation.** Trigger callbacks and state callbacks read the flat
+value from `st.session_state[mount_key]` (`_make_callback`) and call the
+user's function through `invoke_callback`, which inspects the callable's
+signature: a callable that accepts a positional argument receives the
+value/payload; a zero-argument callable is called with no arguments.
+
+**Frontend side.** `useStxState(name, fallback)` (in `lib/bridge.tsx`) keeps an
+instant local React copy and calls Streamlit's `setStateValue(name, value)`
+only when the value actually changed; values pushed from Python (for example
+session-state resets) flow back into the local copy. `useStxLocal` is
+in-memory local state for UI details that never need Python. `useTrigger()`
+returns a function that calls `setTriggerValue(name, value)` **only if Python
+advertised that event name** in `events`.
+
+**Raw state.** State is stored flat in `st.session_state[mount_key]`, e.g.
+`st.session_state["_stx_input_name"] == {"value": "Ada"}`. Mount keys are
+`_stx_<kind>_<key>` for explicit keys and
+`_stx_<kind>_<sha1[:12]>` for auto keys, where the hash covers the callsite
+(`relative path:line:function` of the first frame outside `stx`), kind, sorted
+state keys, sorted trigger names, width, and height — deliberately not props.
+
+`_renderer.py` also records `mount_key → kind` in
+`st.session_state["__stx_components__"]`, which `stx.debug()` reads.
+
+### Known Components V2 quirk
+
+Streamlit Components V2 skips `on_<key>_change` callbacks for a state key
+named `value` when its value is a **dict**. `filter_bar` therefore stores its
+applied filters under the state key `filters` (and Python exposes the return
+value, not the raw key). `data_grid` keeps the page under `page` and uses
+triggers for row clicks and selection. Don't name a dict-valued state key
+`value` in new wrappers.
+
+## Zero-call runtime auto-mount
+
+The client runtime is only needed for theme synchronisation and
+`window.stx`. Users should not have to call anything to get it, so the first
+`stx.*` call in a script run mounts it automatically before the kit component.
+
+```text
+mount(kind, …)
+  ├─ compute mount key + payload
+  ├─ if STX_AUTO_MOUNT enabled
+  │    and active ScriptRunContext exists
+  │    and this run has no runtime state yet:
+  │        mount_runtime(theme/persist/storage_key from stored setup, or defaults)
+  ├─ mount kit component
+```
+
+How per-run state is tracked:
+
+- Streamlit's script run context is fetched through `get_script_run_ctx()`
+  (imported from `streamlit.runtime.scriptrunner_utils.script_run_context`,
+  with a fallback import from `streamlit.runtime.scriptrunner`; any failure
+  returns `None`).
+- The context object is **not hashable**, so state cannot live in a
+  `WeakKeyDictionary`. Instead two attributes are stored on the per-run
+  context: `_stx_runtime_state` (`"mounted"` or `"suppressed"`) and
+  `_stx_runtime_token = (id(ctx), id(cursors))`. When a new run starts,
+  Streamlit provides a fresh `cursors` mapping; the token no longer matches
+  and the state reads as `None`. If a Streamlit version ever reuses the
+  context object *and* the cursors mapping identity, the state would look
+  "already mounted" for that run; this is an accepted heuristic, not a
+  documented Streamlit guarantee.
+- `mount_runtime()` returns immediately if any state is already set for this
+  run. Otherwise it mounts `streamlit-stx.runtime` (`height=0`) with
+  `{theme, force, persist, storageKey}` and marks the run `"mounted"`.
+- `suppress_runtime()` — called by `stx.setup(mount=False)` — marks an
+  otherwise-unset run `"suppressed"`, which makes both explicit mounting and
+  auto-mount no-ops for the rest of that run.
+- `auto_mount_enabled()` reads `STX_AUTO_MOUNT` (default on; `0`, `false`,
+  `no`, `off` case-insensitively disable it).
+- In bare mode (outside a Streamlit script run, e.g. unit tests calling
+  wrappers directly) there is no context, so auto-mount is skipped.
+
+Consequences worth knowing:
+
+- `stx.setup()` **before** components mounts the runtime itself; the later
+  auto-mount check sees `"mounted"` and does nothing.
+- `stx.setup()` **after** a component runs too late to affect that run's
+  already-mounted runtime. The configuration is stored in session state and
+  the next run's auto-mount (or explicit `setup()`) uses it. Call `setup()`
+  first.
+- With auto-mounting disabled (`STX_AUTO_MOUNT=0`), only an explicit
+  `stx.setup()` mounts the runtime. Components still render, but client-side
+  theme syncing from Python (`theme=`, `persist=`, `storage_key=`) is only
+  applied after `setup()` mounts the runtime.
+
+This is the only place the package reaches into a non-top-level Streamlit
+module path (`streamlit.runtime.scriptrunner_utils.script_run_context`), and
+the import is defensive: if the path moves, auto-mount simply does not happen
+and explicit `stx.setup()` (whose runtime mount passes through the same
+`mount_runtime()` code) still works. Nothing in Streamlit is patched.
+
+## Client-side state, triggers and the minimal-rerun model
+
+The promise is **minimal reruns**, not zero reruns:
+
+- **Local-only UI state** (React state or `useStxLocal`): opening/closing
+  dialogs, sheets, popovers, dropdowns and command palettes; typing in inputs
+  before blur/Enter; FilterBar drafts; DataGrid sort/filter/page in client
+  mode; theme selection; accordion/thinking-block expansion. These never call
+  `setStateValue` or `setTriggerValue`, so Python does not run.
+- **Committed state** (`useStxState`): a control calls `setStateValue` only
+  when its value actually changes. Streamlit reruns once per commit. State
+  echoes from Python are ignored client-side (compared with `sameValue`), so
+  a rerun does not bounce back as another change.
+- **Triggers**: buttons, row clicks, Apply selection, command selection,
+  prompt chips and dialog confirm/cancel call `setTriggerValue`; Python
+  registers `on_<event>_change` only for the events the wrapper declares.
+  Trigger-enabled components advertise only supported event names, so
+  `useTrigger()` never fires an unregistered event.
+- **FilterBar Apply**: the draft lives in React state; Apply writes the whole
+  dict as one state change under key `filters`, producing exactly one rerun
+  regardless of how many fields changed.
+- **Toasts**: `stx.toast()` mounts a `toaster` component kind carrying the
+  toast payload on the current run. The toast is rendered in the kit's own
+  layer; its auto-dismiss timer is client-side, and on the next rerun it is
+  gone unless the script mounts it again.
+
+`stx.rerun_badge()` counts *script runs* in
+`st.session_state["__stx_run_count__"]`; the E2E suite uses it to assert
+rerun counts for each interaction.
+
+## Theme flow
+
+1. Python sends `theme: {defaultTheme, persist, storageKey}` in every kit
+   payload and mounts the runtime with `{theme, force, persist, storageKey}`.
+2. The runtime writes `localStorage[<key>]` (or `sessionStorage` when
+   `persist=False`), records `<key>:setup` when Python applies a theme, and
+   dispatches `stx:theme-change` on `window`.
+3. Each `ThemeProvider` resolves the stored value (else the payload's
+   `defaultTheme`) and sets `data-stx-theme` on its root; CSS variables scoped
+   to `[data-stx-theme="name"]` restyle the component instantly.
+4. `theme_picker` / `theme_toggle` / `window.stx.setTheme()` write storage
+   and dispatch the same event. No rerun, no network request.
+
+The runtime only overrides a client-side choice when the Python `theme`
+argument changed since the last setup-applied value (`<key>:setup`) or when
+`force=True`. See [theming.md](theming.md) for the full rules and storage
+keys.
+
+## DataGrid and FilterBar
+
+- **Client DataGrid**: TanStack Table handles sorting, global filtering and
+  pagination in React (`useReactTable` with `getPaginationRowModel`,
+  `getFilteredRowModel`, `getSortedRowModel`). The page indicator derives from
+  the filtered row count (`Page X of max(1, pageCount)`). Selection checks are
+  local React state, persisted in the component mount for the lifetime of the
+  key; clicking "Apply selection" fires the `selection_change` trigger with
+  the selected row dicts, and clicking a row fires `row_click` with
+  `{index, row}`. Both rerun once.
+- **Server DataGrid** (`server_side=True`): the grid keeps exactly one V2
+  state key, `page` (1-based). Changing page commits `page`, reruns once, and
+  calls `on_page_change`. Python reads the page **before** rendering via
+  `stx.data_grid_page(key, default=1)` and fetches that slice.
+- **FilterBar**: fields (text, select, date, toggle, chips, number) draft
+  locally; Apply commits the dict once under `filters`; Reset restores
+  defaults; `loading=True` disables controls.
+
+## `stx.App`
+
+`stx.App` subclasses `st.App` and only adds two things before delegating:
+
+1. **Health route** — a `GET` route at `/healthz` (or `healthz_path=`),
+   inserted at the front of the route list unless the user passed a route
+   with the same path (the user's route wins). Disable with `healthz=False`.
+   The response is `JSONResponse(health_payload(started_at), headers={"Cache-Control": "no-store"})`
+   with `{status, service, version, streamlit, uptime_seconds}` — no
+   configuration or secrets. `health_route(path)` returns the same endpoint
+   as a standalone Starlette `Route` for use with a plain `st.App`.
+2. **Security headers** — `SecurityHeadersMiddleware` is prepended to the
+   user's middleware list. It is a raw ASGI middleware (not
+   `BaseHTTPMiddleware`) so streaming, WebSockets, lifespan and background
+   tasks pass through untouched. On `http.response.start` it appends each
+   configured header that is not already present; existing headers are never
+   overwritten. Defaults are `x-content-type-options: nosniff`,
+   `referrer-policy: strict-origin-when-cross-origin`,
+   `x-frame-options: SAMEORIGIN`. No CSP header is added. Pass
+   `security_headers=False` or a `{name: value}` mapping to customise.
+
+`secrets`, `lifespan`, `routes`, `middleware`, `on_script_error`,
+`exception_handlers` and `debug` are forwarded unchanged to `st.App`.
+`healthz_path` is validated up front (absolute, not `/`, no query, fragment
+or trailing slash, and not under Streamlit's reserved prefixes `/_stcore/`,
+`/media/`, `/component/`, `/static/`).
+
+**Entrypoints.** `stx.App` accepts the same first argument as `st.App`:
+a script path on Streamlit 1.60+, and additionally a zero-argument callable
+(`stx.App(page)`) on Streamlit 1.69+ (when upstream `st.App` gained callable
+entrypoints). On 1.60–1.68 a callable raises a `TypeError` explaining the
+1.69 requirement before any state is changed; pass `stx.App("app.py")`
+instead. Both forms are tested live with uvicorn on 1.69; the script-path form
+is tested live on 1.60.0.
+
+**Running it.** `streamlit run` (tested on 1.60.0 and 1.69.0) discovers
+top-level assignments of `st.App(...)`, `FastAPI(...)` and `Starlette(...)`
+via AST + import mapping, but it does **not** recognise `stx.App(...)`. A
+module whose only ASGI object is `stx.App(...)` is therefore executed as a
+plain Streamlit script (the app object is ignored and the page is never
+served). Run `python app.py` (`app.run()`) or `uvicorn module:app`, or mount
+the instance on FastAPI/Starlette with `app.mount("/", stx.App(...))`. Plain
+`st.App("main.py", ...)` scripts served by `streamlit run` work on 1.60+ and
+can add `stx.health_route()` to their `routes`; `examples/api_app.py` uses
+the callable form (needs Streamlit 1.69+) and also works with `streamlit run`
+on 1.69 because of its `api = FastAPI(...)` assignment. Normal
+`streamlit run script.py` apps keep working with every `stx.*` component. Only
+one `stx.App` per process is supported, matching `st.App`'s process-global
+script-path model.
+
+## What is not done
+
+- No Streamlit internals are patched, no private attributes are read, and no
+  Python-side proxy intercepts reruns.
+- No server-side theme switching beyond `setup(theme=...)` delivery and
+  native `config.toml` export.
+- No multi-page navigation helper, auth, database/admin tooling, tunnelling,
+  mobile/desktop packaging, or scheduled jobs.
+- Not published to PyPI; no public custom-theme registration API in 0.1.0.

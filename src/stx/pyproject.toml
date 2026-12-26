@@ -1,0 +1,11 @@
+[project]
+name = "streamlit-stx"
+version = "0.1.0"
+
+[[tool.streamlit.component.components]]
+name = "kit"
+asset_dir = "stx/frontend/dist"
+
+[[tool.streamlit.component.components]]
+name = "runtime"
+asset_dir = "stx/frontend/dist"

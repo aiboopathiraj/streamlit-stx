@@ -1,0 +1,900 @@
+#!/usr/bin/env node
+/**
+ * Real-browser end-to-end checks for streamlit-stx.
+ *
+ * What it does:
+ *   1. Starts the plain Streamlit fixture (`tests/e2e/app.py`) with
+ *      `python -m streamlit run` on a free port.
+ *   2. Starts the `stx.App` fixture (`tests/e2e/app_stx.py`) with uvicorn
+ *      because `streamlit run` does not auto-detect `stx.App` subclasses.
+ *   3. Drives both with Playwright (cached "Chrome for Testing" or
+ *      STX_CHROME_PATH) and asserts behaviour, rerun counts, theming,
+ *      DataGrid modes, FilterBar commits, toasts, accessibility (axe-core)
+ *      and zero console/page errors.
+ *
+ * Usage (from the repo root, with the dev venv installed):
+ *   node tests/e2e/run.mjs
+ *
+ * Optional environment:
+ *   STX_CHROME_PATH   path to a Chromium/Chrome executable
+ *   STX_PYTHON        Python interpreter (default: .venv/bin/python)
+ *   STX_E2E_HEADFUL=1 show the browser
+ */
+import { spawn } from "node:child_process"
+import fs from "node:fs"
+import net from "node:net"
+import path from "node:path"
+import { createRequire } from "node:module"
+import { fileURLToPath } from "node:url"
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const repoRoot = path.resolve(__dirname, "../..")
+const frontendDir = path.join(repoRoot, "src/stx/frontend")
+const requireFrontend = createRequire(path.join(frontendDir, "package.json"))
+const { chromium } = requireFrontend("playwright-core")
+const axeSource = fs.readFileSync(
+  path.join(frontendDir, "node_modules/axe-core/axe.min.js"),
+  "utf8",
+)
+
+const python =
+  process.env.STX_PYTHON ||
+  (fs.existsSync(path.join(repoRoot, ".venv/bin/python"))
+    ? path.join(repoRoot, ".venv/bin/python")
+    : "python3")
+
+const CHROME_CANDIDATES = [
+  process.env.STX_CHROME_PATH,
+  "/Users/boopathiraj/Library/Caches/ms-playwright/chromium-1228/chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "/Applications/Chromium.app/Contents/MacOS/Chromium",
+  "/usr/bin/google-chrome",
+  "/usr/bin/google-chrome-stable",
+  "/opt/google/chrome/chrome",
+  "/usr/bin/chromium",
+  "/usr/bin/chromium-browser",
+].filter(Boolean)
+
+const EXPECTED_KINDS = [
+  "accordion",
+  "alert",
+  "alert_dialog",
+  "avatar",
+  "badge",
+  "bento_card",
+  "bento_grid",
+  "button",
+  "card",
+  "checkbox",
+  "checkbox_group",
+  "combobox",
+  "command_palette",
+  "data_grid",
+  "date_picker",
+  "dialog",
+  "dropdown_menu",
+  "empty_state",
+  "filter_bar",
+  "input",
+  "json_viewer",
+  "kbd",
+  "link_button",
+  "metric_card",
+  "number_input",
+  "popover",
+  "progress",
+  "prompt_chips",
+  "radio_group",
+  "rerun_badge",
+  "select",
+  "separator",
+  "sheet",
+  "skeleton",
+  "slider",
+  "switch",
+  "tabs",
+  "textarea",
+  "theme_picker",
+  "theme_toggle",
+  "thinking_block",
+  "toaster",
+  "toggle_group",
+  "tooltip",
+]
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+function expect(cond, message) {
+  if (!cond) throw new Error(message)
+}
+
+const results = []
+
+async function scenario(name, fn) {
+  try {
+    await fn()
+    results.push({ name, ok: true })
+    console.log(`  \u2713 ${name}`)
+  } catch (error) {
+    results.push({ name, ok: false, error: error.message })
+    console.error(`  \u2717 ${name}\n      ${String(error.message).split("\n").join("\n      ")}`)
+  }
+}
+
+async function waitUntil(fn, desc, timeout = 15000, interval = 120) {
+  const started = Date.now()
+  let lastError = null
+  while (Date.now() - started < timeout) {
+    try {
+      const value = await fn()
+      if (value) return value
+    } catch (error) {
+      lastError = error
+    }
+    await sleep(interval)
+  }
+  throw new Error(
+    `Timed out after ${timeout}ms waiting for ${desc}${lastError ? ` (last error: ${lastError.message})` : ""}`,
+  )
+}
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer()
+    srv.once("error", reject)
+    srv.listen(0, "127.0.0.1", () => {
+      const { port } = srv.address()
+      srv.close(() => resolve(port))
+    })
+  })
+}
+
+const children = []
+const serverLogs = new Map()
+
+function startProcess(name, args) {
+  const child = spawn(python, args, {
+    cwd: repoRoot,
+    env: { ...process.env, PYTHONUNBUFFERED: "1", STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false" },
+    stdio: ["ignore", "pipe", "pipe"],
+  })
+  let log = ""
+  const append = (chunk) => {
+    log += chunk.toString()
+    if (log.length > 30000) log = log.slice(-30000)
+  }
+  child.stdout.on("data", append)
+  child.stderr.on("data", append)
+  child.on("exit", (code, signal) => {
+    append(`\n[${name}] exited code=${code} signal=${signal}\n`)
+  })
+  children.push({ name, child })
+  serverLogs.set(name, () => log)
+  return child
+}
+
+async function stopProcess(name) {
+  const entry = children.find((c) => c.name === name)
+  if (!entry || entry.child.exitCode !== null) return
+  entry.child.kill("SIGTERM")
+  await Promise.race([
+    new Promise((resolve) => entry.child.once("exit", resolve)),
+    sleep(2000),
+  ])
+  if (entry.child.exitCode === null) entry.child.kill("SIGKILL")
+}
+
+async function waitForHttp(url, timeout = 40000) {
+  await waitUntil(
+    async () => {
+      try {
+        const res = await fetch(url)
+        return res.ok
+      } catch {
+        return false
+      }
+    },
+    `HTTP ${url}`,
+    timeout,
+    200,
+  )
+}
+
+function watchPage(page, label) {
+  const errors = []
+  page.setDefaultTimeout(8000)
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(`[${label}] console.error: ${msg.text().slice(0, 400)}`)
+  })
+  page.on("pageerror", (error) => errors.push(`[${label}] pageerror: ${error.message}`))
+  return errors
+}
+
+async function readState(page) {
+  return page.evaluate(() => {
+    const el = document.querySelector("[data-e2e-state]")
+    if (!el) return null
+    try {
+      return JSON.parse(el.textContent || "")
+    } catch {
+      return null
+    }
+  })
+}
+
+async function waitState(page, predicate, desc, timeout = 15000) {
+  return waitUntil(
+    async () => {
+      const state = await readState(page)
+      return state && predicate(state) ? state : false
+    },
+    desc,
+    timeout,
+  )
+}
+
+async function rootThemes(page) {
+  return page
+    .locator("[data-stx-root]")
+    .evaluateAll((els) => [...new Set(els.map((el) => el.getAttribute("data-stx-theme") || ""))].sort())
+}
+
+async function waitThemes(page, expected, desc) {
+  return waitUntil(async () => {
+    const themes = await rootThemes(page)
+    return themes.length === 1 && themes[0] === expected
+  }, desc || `all kit roots to use theme ${expected}`)
+}
+
+const sameState = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+
+function chromeExecutable() {
+  for (const candidate of CHROME_CANDIDATES) {
+    if (candidate && fs.existsSync(candidate)) return candidate
+  }
+  const bundled = chromium.executablePath()
+  if (bundled && fs.existsSync(bundled)) return bundled
+  throw new Error(
+    "No Chromium/Chrome executable found. Set STX_CHROME_PATH or run `pnpm exec playwright install chromium` in src/stx/frontend.",
+  )
+}
+
+async function runAxe(page, { colorContrast = false } = {}) {
+  if (!(await page.evaluate(() => Boolean(window.axe)))) {
+    await page.addScriptTag({ content: axeSource })
+  }
+  return page.evaluate(async (enableContrast) => {
+    const result = await window.axe.run(document, {
+      rules: {
+        "color-contrast": { enabled: enableContrast },
+        // Streamlit's own skip link/headers live outside component shadow roots;
+        // page-level landmark rules are framework chrome, not kit markup.
+        region: { enabled: false },
+      },
+    })
+    return {
+      violations: result.violations.map((v) => ({
+        id: v.id,
+        impact: v.impact,
+        nodes: v.nodes.slice(0, 6).map((n) => `${JSON.stringify(n.target)} :: ${n.html.slice(0, 140)}`),
+      })),
+    }
+  }, colorContrast)
+}
+
+// ---------------------------------------------------------------------------
+// Main
+// ---------------------------------------------------------------------------
+
+const artifactsDir = path.join(__dirname, "artifacts")
+fs.mkdirSync(artifactsDir, { recursive: true })
+
+const streamlitPort = await freePort()
+const appPort = await freePort()
+const base = `http://127.0.0.1:${streamlitPort}`
+const appBase = `http://127.0.0.1:${appPort}`
+let browser
+
+try {
+  console.log(`Starting Streamlit fixture on ${base} ...`)
+  startProcess("streamlit", [
+    "-m",
+    "streamlit",
+    "run",
+    "tests/e2e/app.py",
+    "--server.port",
+    String(streamlitPort),
+    "--server.address",
+    "127.0.0.1",
+    "--server.headless",
+    "true",
+    "--browser.gatherUsageStats",
+    "false",
+  ])
+  console.log(`Starting stx.App fixture on ${appBase} ...`)
+  startProcess("uvicorn", [
+    "-m",
+    "uvicorn",
+    "app_stx:app",
+    "--app-dir",
+    "tests/e2e",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    String(appPort),
+    "--log-level",
+    "warning",
+  ])
+
+  await waitForHttp(`${base}/_stcore/health`)
+  await waitForHttp(`${appBase}/healthz`)
+  console.log("Servers ready. Launching browser ...\n")
+
+  browser = await chromium.launch({
+    executablePath: chromeExecutable(),
+    headless: process.env.STX_E2E_HEADFUL !== "1",
+  })
+
+  // -------------------------------------------------------------------------
+  // Scenario: every bundled component kind mounts (?suite=all)
+  // -------------------------------------------------------------------------
+  await scenario("all 44 component kinds render without errors (?suite=all)", async () => {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1100 } })
+    const page = await context.newPage()
+    const errors = watchPage(page, "all")
+    await page.goto(`${base}/?suite=all`, { waitUntil: "domcontentloaded" })
+    await waitUntil(
+      async () => (await page.locator("[data-stx-kind]").count()) >= EXPECTED_KINDS.length,
+      `all ${EXPECTED_KINDS.length} kit roots to mount`,
+      30000,
+    )
+    const kinds = await page
+      .locator("[data-stx-kind]")
+      .evaluateAll((els) => els.map((el) => el.getAttribute("data-stx-kind")))
+    const unique = [...new Set(kinds)].sort()
+    expect(
+      kinds.length === EXPECTED_KINDS.length,
+      `expected ${EXPECTED_KINDS.length} roots, got ${kinds.length}: ${unique.join(", ")}`,
+    )
+    const missing = EXPECTED_KINDS.filter((kind) => !unique.includes(kind))
+    const extra = unique.filter((kind) => !EXPECTED_KINDS.includes(kind))
+    expect(missing.length === 0 && extra.length === 0, `kind mismatch missing=[${missing}] extra=[${extra}]`)
+    expect((await page.locator("[data-stx-error]").count()) === 0, "a component rendered the error boundary")
+    expect(
+      (await page.locator('[role="alert"]').filter({ hasText: "Unknown streamlit-stx" }).count()) === 0,
+      "an unknown-kind alert was rendered",
+    )
+    await waitThemes(page, "nord")
+    const toast = page.locator("[data-stx-toast]").first()
+    await toast.waitFor({ state: "visible", timeout: 5000 })
+    expect((await toast.textContent()).includes("All kinds rendered"), "toast description missing in all suite")
+    expect(
+      (await page.locator('[data-stx-key="_stx_card_all_card"]').textContent()).includes("Card"),
+      "card content missing",
+    )
+    expect(
+      (await page.locator('[data-stx-key="_stx_tabs_all_tabs"]').textContent()).includes("One"),
+      "tabs content missing",
+    )
+    await sleep(400)
+    expect(errors.length === 0, errors.join("\n"))
+    await page.screenshot({ path: path.join(artifactsDir, "all-kinds.png"), fullPage: false })
+    await context.close()
+  })
+
+  // -------------------------------------------------------------------------
+  // Interact suite (one page, shared Streamlit session)
+  // -------------------------------------------------------------------------
+  const interactContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+  const page = await interactContext.newPage()
+  const interactErrors = watchPage(page, "interact")
+  const assetResponses = []
+  page.on("response", (response) => {
+    const url = response.url()
+    if (url.includes("/_stcore/bidi-components/")) {
+      assetResponses.push({ url, status: response.status() })
+    }
+  })
+  let loaded = false
+
+  await scenario("interact page loads with setup(theme='nord') and 16 mounted roots", async () => {
+    await page.goto(`${base}/?suite=interact`, { waitUntil: "domcontentloaded" })
+    await page.locator("[data-stx-theme-picker-trigger]").waitFor({ state: "visible", timeout: 25000 })
+    await waitUntil(
+      async () => (await page.locator("[data-stx-root]").count()) >= 16,
+      "16 interact roots to mount",
+      20000,
+    )
+    await waitThemes(page, "nord")
+    const state = await waitState(page, (s) => s.runs === 1, "initial state with runs == 1")
+    expect(state.name === "Ada" && state.fruit === "apple" && state.srv_page === 1, `unexpected initial state: ${JSON.stringify(state)}`)
+    loaded = true
+    await page.screenshot({ path: path.join(artifactsDir, "interact-initial.png"), fullPage: false })
+  })
+
+  await scenario("theme picker switches 66 themes client-side with exactly 0 reruns", async () => {
+    expect(loaded, "page did not load")
+    const before = await readState(page)
+    const bgBefore = await page
+      .locator('[data-stx-key="_stx_button_go"] [data-stx-button]')
+      .evaluate((el) => getComputedStyle(el).backgroundColor)
+    const initialStorage = await page.evaluate(() => ({
+      theme: localStorage.getItem("stx-theme"),
+      setup: localStorage.getItem("stx-theme:setup"),
+    }))
+    expect(initialStorage.theme === "nord" && initialStorage.setup === "nord", `runtime did not seed storage: ${JSON.stringify(initialStorage)}`)
+
+    await page.locator("[data-stx-theme-picker-trigger]").click()
+    await page.locator("[data-stx-theme-picker]").waitFor({ state: "visible", timeout: 5000 })
+    const optionCount = await page.locator("[data-stx-theme-option]").count()
+    expect(optionCount === 66, `expected 66 theme options, got ${optionCount}`)
+    await page.locator("[data-stx-theme-search]").fill("dracula")
+    await waitUntil(async () => (await page.locator("[data-stx-theme-option]").count()) === 1, "theme search to filter to 1 option")
+    await page.locator('[data-stx-theme-option="dracula"]').click()
+    await waitThemes(page, "dracula")
+    await waitUntil(async () => (await page.locator("[data-stx-theme-picker]").count()) === 0, "theme popover to close")
+    const storage = await page.evaluate(() => ({
+      theme: localStorage.getItem("stx-theme"),
+      setup: localStorage.getItem("stx-theme:setup"),
+    }))
+    expect(storage.theme === "dracula" && storage.setup === "nord", `unexpected storage after pick: ${JSON.stringify(storage)}`)
+    const bgAfter = await page
+      .locator('[data-stx-key="_stx_button_go"] [data-stx-button]')
+      .evaluate((el) => getComputedStyle(el).backgroundColor)
+    expect(bgBefore !== bgAfter, `button background did not change (${bgBefore})`)
+    await sleep(800)
+    const after = await readState(page)
+    expect(sameState(before, after), `theme switch caused a rerun/state change:\nbefore=${JSON.stringify(before)}\nafter=${JSON.stringify(after)}`)
+  })
+
+  await scenario("theme toggle switches dark/light client-side with 0 reruns", async () => {
+    const before = await readState(page)
+    await page.locator("[data-stx-theme-toggle]").click()
+    await waitThemes(page, "light")
+    await sleep(600)
+    expect(sameState(before, await readState(page)), "toggle (to light) caused a rerun")
+    expect((await page.evaluate(() => localStorage.getItem("stx-theme"))) === "light", "storage not updated to light")
+    await page.locator("[data-stx-theme-toggle]").click()
+    await waitThemes(page, "dracula")
+    await sleep(600)
+    expect(sameState(before, await readState(page)), "toggle (back to remembered dark) caused a rerun")
+    expect((await page.evaluate(() => localStorage.getItem("stx-theme"))) === "dracula", "storage did not restore dracula")
+  })
+
+  await scenario("client theme survives a browser reload despite setup(theme='nord')", async () => {
+    await page.reload({ waitUntil: "domcontentloaded" })
+    await page.locator("[data-stx-theme-picker-trigger]").waitFor({ state: "visible", timeout: 25000 })
+    await waitUntil(async () => (await page.locator("[data-stx-root]").count()) >= 16, "16 roots after reload", 20000)
+    await waitThemes(page, "dracula", "theme dracula to persist across reload")
+    await waitState(page, (s) => s.runs === 1, "fresh state after reload")
+    const storage = await page.evaluate(() => ({
+      theme: localStorage.getItem("stx-theme"),
+      setup: localStorage.getItem("stx-theme:setup"),
+    }))
+    expect(storage.theme === "dracula" && storage.setup === "nord", `setup overrode the stored pick: ${JSON.stringify(storage)}`)
+  })
+
+  await scenario("command palette filters items and commits one selection rerun", async () => {
+    const before = await readState(page)
+    await page.locator("[data-stx-command-trigger]").click()
+    await page.locator("[data-stx-command-input]").waitFor({ state: "visible", timeout: 5000 })
+    await page.locator("[data-stx-command-input]").fill("report")
+    await waitUntil(
+      async () => (await page.locator("[data-stx-command-item]").count()) === 1,
+      "command palette to filter to Create report",
+    )
+    await page.locator('[data-stx-command-item="report"]').click()
+    await waitState(
+      page,
+      (s) => s.cmd_selected === "report" && s.runs === before.runs + 1,
+      "cmd_selected=report with runs+1",
+    )
+    await waitUntil(async () => (await page.locator("[data-stx-command-input]").count()) === 0, "command palette to close")
+  })
+
+  await scenario("dialog opens client-side (0 reruns), confirm and cancel each rerun once", async () => {
+    const before = await readState(page)
+    await page.locator('[data-stx-key="_stx_dialog_dlg"] [data-stx-dialog-trigger]').click()
+    await page.locator("[data-stx-dialog-content]").waitFor({ state: "visible", timeout: 5000 })
+    expect((await page.locator("[data-stx-dialog-content]").textContent()).includes("Publish release?"), "dialog title missing")
+    await sleep(500)
+    expect(sameState(before, await readState(page)), "opening the dialog triggered a rerun")
+    await page.locator("[data-stx-dialog-confirm]").click()
+    await waitState(
+      page,
+      (s) => s.dialog_result === "confirm" && s.runs === before.runs + 1,
+      "dialog_result=confirm with runs+1",
+    )
+    await waitUntil(async () => (await page.locator("[data-stx-dialog-content]").count()) === 0, "dialog to close")
+
+    await page.locator('[data-stx-key="_stx_dialog_dlg"] [data-stx-dialog-trigger]').click()
+    await page.locator("[data-stx-dialog-cancel]").waitFor({ state: "visible", timeout: 5000 })
+    await page.locator("[data-stx-dialog-cancel]").click()
+    await waitState(
+      page,
+      (s) => s.dialog_result === "cancel" && s.runs === before.runs + 2,
+      "dialog_result=cancel with runs+2",
+    )
+    await waitUntil(async () => (await page.locator("[data-stx-dialog-content]").count()) === 0, "dialog to close after cancel")
+  })
+
+  await scenario("input commit-on-Enter (typing alone does not rerun)", async () => {
+    const before = await readState(page)
+    const input = page.locator('[data-stx-key="_stx_input_name"] [data-stx-input]')
+    expect((await input.inputValue()) === "Ada", `expected initial input value Ada, got ${await input.inputValue()}`)
+    await input.fill("Grace")
+    await sleep(600)
+    const mid = await readState(page)
+    expect(mid.runs === before.runs && mid.name === "Ada", `typing before Enter committed/reran: ${JSON.stringify(mid)}`)
+    await input.press("Enter")
+    await waitState(page, (s) => s.name === "Grace" && s.runs === before.runs + 1, "name=Grace with runs+1")
+    expect((await input.inputValue()) === "Grace", "input did not keep committed value after rerun")
+  })
+
+  await scenario("select and combobox choose options and commit via callbacks", async () => {
+    let before = await readState(page)
+    await page.locator('[data-stx-key="_stx_select_fruit"] [data-stx-select-trigger]').click()
+    const fruitOption = page.locator('[role="option"]').filter({ hasText: /banana/ })
+    await fruitOption.waitFor({ state: "visible", timeout: 5000 })
+    await fruitOption.click()
+    await waitState(page, (s) => s.fruit === "banana" && s.runs === before.runs + 1, "fruit=banana with runs+1")
+    expect(
+      (await page.locator('[data-stx-key="_stx_select_fruit"] [data-stx-select-trigger]').textContent()).includes("banana"),
+      "select trigger did not show banana",
+    )
+
+    before = await readState(page)
+    await page.locator('[data-stx-key="_stx_combobox_country"] [data-stx-combobox-trigger]').click()
+    await page.locator("[data-stx-combobox-input]").waitFor({ state: "visible", timeout: 5000 })
+    await page.locator("[data-stx-combobox-input]").fill("ire")
+    const countryOption = page.locator('button[role="option"]').filter({ hasText: "Ireland" })
+    await countryOption.waitFor({ state: "visible", timeout: 5000 })
+    await countryOption.click()
+    await waitState(page, (s) => s.country === "ie" && s.runs === before.runs + 1, "country=ie with runs+1")
+    expect(
+      (await page.locator('[data-stx-key="_stx_combobox_country"] [data-stx-combobox-trigger]').textContent()).includes("Ireland"),
+      "combobox trigger did not show Ireland",
+    )
+  })
+
+  await scenario("prompt chips emit select once per click", async () => {
+    const before = await readState(page)
+    await page.locator('[data-stx-key="_stx_prompt_chips_prompts"] [data-stx-prompt-chip="extract"]').click()
+    await waitState(page, (s) => s.prompt_pick === "extract" && s.runs === before.runs + 1, "prompt_pick=extract with runs+1")
+  })
+
+  await scenario("filter bar drafts locally (0 reruns) and applies all fields in exactly 1 rerun", async () => {
+    const before = await readState(page)
+    const fb = page.locator('[data-stx-key="_stx_filter_bar_filters"]')
+    await fb.locator('[data-stx-filter-field="q"]').fill("Needle")
+    await fb.locator("[data-stx-select-trigger]").click()
+    const euOption = page.locator('[role="option"]').filter({ hasText: /^\s*EU\s*$/ })
+    await euOption.waitFor({ state: "visible", timeout: 5000 })
+    await euOption.click()
+    await fb.locator('[data-stx-filter-chip="alpha"]').click()
+    expect((await fb.locator("[data-stx-filterbar-status]").textContent()).trim() === "Unapplied changes", "status did not show Unapplied changes")
+    expect(await fb.locator("[data-stx-filter-apply]").isEnabled(), "apply button stayed disabled with dirty drafts")
+    await sleep(900)
+    const mid = await readState(page)
+    expect(sameState(before, mid), `drafting filters triggered a rerun/callback: ${JSON.stringify(mid)}`)
+
+    await fb.locator("[data-stx-filter-apply]").click()
+    const applied = await waitState(
+      page,
+      (s) => s.filter_commits === 1 && s.runs === before.runs + 1,
+      "filter_commits=1 with runs+1",
+    )
+    expect(
+      JSON.stringify(applied.applied_filters) === JSON.stringify({ q: "Needle", region: "eu", tags: ["alpha"] }),
+      `unexpected applied_filters: ${JSON.stringify(applied.applied_filters)}`,
+    )
+    await waitUntil(
+      async () => (await fb.locator("[data-stx-filterbar-status]").textContent()).trim() === "Up to date",
+      "filter bar to show Up to date after apply",
+    )
+    expect((await fb.locator('[data-stx-filter-field="q"]').inputValue()) === "Needle", "q draft lost after apply")
+    expect((await fb.locator("[data-stx-select-trigger]").textContent()).includes("EU"), "region draft lost after apply")
+    expect((await fb.locator('[data-stx-filter-chip="alpha"]').getAttribute("aria-pressed")) === "true", "chip draft lost after apply")
+    const activeBadge = await fb.locator("[data-stx-filterbar-active]").textContent()
+    expect(activeBadge.includes("3 active"), `expected 3 active badge, got ${activeBadge}`)
+  })
+
+  await scenario("client DataGrid: row_click and selection each rerun once; sort/filter/page are 0-rerun", async () => {
+    let state = await readState(page)
+    const grid = page.locator('[data-stx-key="_stx_data_grid_client_grid"]')
+    const summary = grid.locator("[data-stx-datagrid-summary]")
+    const firstRowName = () => grid.locator("tbody tr").first().locator("td").nth(1).textContent()
+    const bodyText = async () => (await grid.textContent()) || ""
+    expect((await summary.textContent()).includes("Showing 1\u201310 of 23 rows"), `unexpected initial summary: ${await summary.textContent()}`)
+    expect((await bodyText()).includes("Page 1 of 3"), "missing Page 1 of 3")
+
+    // Row click -> callback + 1 rerun.
+    expect((await firstRowName()) === "client-01", `unexpected first row: ${await firstRowName()}`)
+    await grid.locator("tbody tr").first().locator("td").nth(1).click()
+    state = await waitState(
+      page,
+      (s) =>
+        s.client_clicked &&
+        s.client_clicked.index === 0 &&
+        s.client_clicked.name === "client-01" &&
+        s.runs === state.runs + 1,
+      "client_clicked={index:0,name:client-01} with runs+1",
+    )
+
+    // Selection -> apply emits selection_change + 1 rerun.
+    const row2 = grid.locator("tbody tr").filter({ hasText: "client-02" })
+    await row2.locator('input[type="checkbox"]').click()
+    const applySelection = grid.locator("[data-stx-datagrid-selection-apply]")
+    await applySelection.waitFor({ state: "visible", timeout: 5000 })
+    expect((await applySelection.textContent()).includes("Use selection (1)"), `unexpected selection apply label: ${await applySelection.textContent()}`)
+    expect((await summary.textContent()).includes("1 selected"), "summary missing selected count")
+    await applySelection.click()
+    state = await waitState(
+      page,
+      (s) =>
+        JSON.stringify(s.client_selected) === JSON.stringify(["client-02"]) && s.runs === state.runs + 1,
+      "client_selected=['client-02'] with runs+1",
+    )
+    const selectionPersisted = (await grid.locator("[data-stx-datagrid-selection-apply]").count()) > 0
+    console.log(`      note: client DataGrid selection persisted across rerun = ${selectionPersisted}`)
+    if (selectionPersisted) {
+      await grid.locator("tbody tr").filter({ hasText: "client-02" }).locator('input[type="checkbox"]').click()
+      await waitUntil(async () => (await grid.locator("[data-stx-datagrid-selection-apply]").count()) === 0, "selection to clear")
+    }
+
+    // Sorting is client-side (TanStack): first click desc, second click asc.
+    const runsBeforeLocal = (await readState(page)).runs
+    const stateBeforeLocal = JSON.stringify(await readState(page))
+    const scoreHeader = grid.locator("thead th").filter({ hasText: "Score" })
+    await grid.locator("thead button").filter({ hasText: "Score" }).click()
+    await waitUntil(async () => (await firstRowName()) === "client-09", "descending sort to put client-09 first")
+    expect((await scoreHeader.getAttribute("aria-sort")) === "descending", "aria-sort not descending after first click")
+    await grid.locator("thead button").filter({ hasText: "Score" }).click()
+    await waitUntil(async () => (await firstRowName()) === "client-01", "ascending sort to put client-01 first")
+    expect((await scoreHeader.getAttribute("aria-sort")) === "ascending", "aria-sort not ascending after second click")
+
+    // Filtering is client-side.
+    await grid.locator("[data-stx-datagrid-filter]").fill("Design")
+    await waitUntil(
+      async () => (await summary.textContent()).includes("Showing 1\u20136 of 6 rows") && (await bodyText()).includes("Page 1 of 1"),
+      "client filter to Design (6 rows, 1 page)",
+    )
+    const teamCells = await grid.locator("tbody tr td:nth-child(3)").allTextContents()
+    expect(teamCells.length === 6 && teamCells.every((t) => t.trim() === "Design"), `unexpected filtered teams: ${JSON.stringify(teamCells)}`)
+    await grid.locator("[data-stx-datagrid-filter]").fill("")
+    await waitUntil(async () => (await summary.textContent()).includes("Showing 1\u201310 of 23 rows"), "filter clear to restore 23 rows")
+
+    // Pagination is client-side; ascending sort means page 2 starts with client-21.
+    await grid.locator("[data-stx-datagrid-next]").click()
+    await waitUntil(
+      async () => (await summary.textContent()).includes("Showing 11\u201320 of 23 rows") && (await bodyText()).includes("Page 2 of 3"),
+      "client pagination to page 2",
+    )
+    expect((await firstRowName()) === "client-21", `expected client-21 first on sorted page 2, got ${await firstRowName()}`)
+    await grid.locator("[data-stx-datagrid-prev]").click()
+    await waitUntil(
+      async () => (await summary.textContent()).includes("Showing 1\u201310 of 23 rows") && (await firstRowName()) === "client-01",
+      "client pagination back to page 1",
+    )
+    await sleep(700)
+    const afterLocal = await readState(page)
+    expect(afterLocal.runs === runsBeforeLocal && JSON.stringify(afterLocal) === stateBeforeLocal, `client-side sort/filter/page caused a rerun: ${JSON.stringify(afterLocal)}`)
+  })
+
+  await scenario("server DataGrid: page changes rerun once and drive Python pages", async () => {
+    let state = await readState(page)
+    const srv = page.locator('[data-stx-key="_stx_data_grid_srv"]')
+    const summary = srv.locator("[data-stx-datagrid-summary]")
+    const firstRowName = () => srv.locator("tbody tr").first().locator("td").nth(1).textContent()
+    expect((await summary.textContent()).includes("Showing 1\u201310 of 23 (23 total) rows"), `unexpected server summary: ${await summary.textContent()}`)
+    expect((await srv.textContent()).includes("Page 1 of 3"), "missing Page 1 of 3")
+    expect((await firstRowName()) === "page-1-row-1", `unexpected server row: ${await firstRowName()}`)
+    expect((await srv.locator("thead button").count()) === 0, "server-side grid should disable sorting buttons")
+
+    await srv.locator("[data-stx-datagrid-next]").click()
+    state = await waitState(page, (s) => s.srv_page === 2 && s.runs === state.runs + 1, "srv_page=2 with runs+1")
+    await waitUntil(
+      async () =>
+        (await summary.textContent()).includes("Showing 11\u201320 of 23 (23 total) rows") &&
+        (await srv.textContent()).includes("Page 2 of 3") &&
+        (await firstRowName()) === "page-2-row-1",
+      "server page 2 rows/summary",
+    )
+
+    await srv.locator("[data-stx-datagrid-prev]").click()
+    state = await waitState(page, (s) => s.srv_page === 1 && s.runs === state.runs + 1, "srv_page=1 with runs+1")
+    await waitUntil(async () => (await firstRowName()) === "page-1-row-1", "server page 1 rows after prev")
+
+    await srv.locator("tbody tr").first().locator('input[type="checkbox"]').click()
+    const apply = srv.locator("[data-stx-datagrid-selection-apply]")
+    await apply.waitFor({ state: "visible", timeout: 5000 })
+    await apply.click()
+    await waitState(
+      page,
+      (s) => JSON.stringify(s.srv_selected) === JSON.stringify(["page-1-row-1"]) && s.runs === state.runs + 1,
+      "srv_selected=['page-1-row-1'] with runs+1",
+    )
+  })
+
+  await scenario("toast appears on the run that mounts it and disappears on the next rerun", async () => {
+    const before = await readState(page)
+    await page.locator('[data-stx-key="_stx_button_toast_trigger"] [data-stx-button]').click()
+    await page.locator('[data-stx-toast="success"]').waitFor({ state: "visible", timeout: 8000 })
+    const toastText = await page.locator('[data-stx-toast="success"]').textContent()
+    expect(toastText.includes("Saved successfully") && toastText.includes("Done"), `unexpected toast text: ${toastText}`)
+    const state = await waitState(page, (s) => s.runs === before.runs + 1, "toast trigger rerun")
+    await page.locator('[data-stx-key="_stx_button_rerun"] [data-stx-button]').click()
+    await waitState(page, (s) => s.runs === state.runs + 1, "another rerun")
+    await waitUntil(async () => (await page.locator("[data-stx-toast]").count()) === 0, "toast to be removed by the next rerun", 5000)
+  })
+
+  await scenario("no console errors, no kit errors, and all prebuilt component assets returned 200", async () => {
+    expect(interactErrors.length === 0, interactErrors.join("\n"))
+    expect((await page.locator("[data-stx-error]").count()) === 0, "kit error boundary rendered")
+    const badAssets = assetResponses.filter((r) => r.status !== 200)
+    expect(badAssets.length === 0, `bad asset responses: ${JSON.stringify(badAssets)}`)
+    const urls = [...new Set(assetResponses.map((r) => r.url))]
+    for (const pattern of ["style-", "kit-", "runtime-"]) {
+      expect(urls.some((u) => u.includes(pattern) && u.endsWith(pattern.includes("style-") ? ".css" : ".js")), `missing asset request matching ${pattern}: ${urls.join(", ")}`)
+    }
+    await page.screenshot({ path: path.join(artifactsDir, "interact-final.png"), fullPage: false })
+  })
+
+  await interactContext.close()
+
+  // -------------------------------------------------------------------------
+  // Zero-call auto-mount (no stx.setup() anywhere in the script)
+  // -------------------------------------------------------------------------
+  await scenario("zero-call auto-mount: no setup() call still mounts runtime and syncs themes with 0 reruns", async () => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+    const autoPage = await context.newPage()
+    const errors = watchPage(autoPage, "auto")
+    const assets = []
+    autoPage.on("response", (response) => {
+      if (response.url().includes("/_stcore/bidi-components/")) {
+        assets.push({ url: response.url(), status: response.status() })
+      }
+    })
+    await autoPage.goto(`${base}/?suite=auto`, { waitUntil: "domcontentloaded" })
+    await autoPage.locator("[data-stx-theme-picker-trigger]").waitFor({ state: "visible", timeout: 25000 })
+    await waitUntil(async () => (await autoPage.locator("[data-stx-root]").count()) >= 5, "5 auto roots to mount", 20000)
+    await waitThemes(autoPage, "light", "auto-mount default theme light")
+    const before = await waitState(autoPage, (s) => s.runs === 1 && s.clicks === 0, "auto suite initial state")
+    expect(
+      assets.some((a) => a.url.includes("runtime-") && a.status === 200),
+      `runtime asset was not auto-mounted/requested: ${JSON.stringify(assets)}`,
+    )
+
+    await autoPage.locator("[data-stx-theme-picker-trigger]").click()
+    await autoPage.locator("[data-stx-theme-search]").fill("dracula")
+    await autoPage.locator('[data-stx-theme-option="dracula"]').click()
+    await waitThemes(autoPage, "dracula")
+    await sleep(700)
+    expect(sameState(before, await readState(autoPage)), "theme switch in auto-mount page caused a rerun")
+
+    await autoPage.locator("[data-stx-theme-toggle]").click()
+    await waitThemes(autoPage, "light")
+    await autoPage.locator("[data-stx-theme-toggle]").click()
+    await waitThemes(autoPage, "dracula")
+    const storage = await autoPage.evaluate(() => ({
+      theme: localStorage.getItem("stx-theme"),
+      setup: localStorage.getItem("stx-theme:setup"),
+    }))
+    expect(
+      storage.theme === "dracula" && storage.setup === null,
+      `auto-mount should not write a setup marker: ${JSON.stringify(storage)}`,
+    )
+
+    await autoPage.reload({ waitUntil: "domcontentloaded" })
+    await autoPage.locator("[data-stx-theme-picker-trigger]").waitFor({ state: "visible", timeout: 25000 })
+    await waitUntil(async () => (await autoPage.locator("[data-stx-root]").count()) >= 5, "5 auto roots after reload", 20000)
+    await waitThemes(autoPage, "dracula", "auto-mount theme dracula after reload")
+    await waitState(autoPage, (s) => s.runs === 1, "auto suite fresh state after reload")
+
+    const beforeClick = await readState(autoPage)
+    await autoPage.locator('[data-stx-key="_stx_button_auto_button"] [data-stx-button]').click()
+    await waitState(
+      autoPage,
+      (s) => s.clicks === 1 && s.runs === beforeClick.runs + 1,
+      "auto suite button callback with runs+1",
+    )
+    expect(errors.length === 0, errors.join("\n"))
+    await autoPage.screenshot({ path: path.join(artifactsDir, "auto.png") })
+    await context.close()
+  })
+
+  // -------------------------------------------------------------------------
+  // Accessibility scan (axe-core in real Chromium; structural rules)
+  // -------------------------------------------------------------------------
+  await scenario("axe-core structural scan passes on interact and all-kinds pages", async () => {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1100 } })
+    const scanPage = await context.newPage()
+    const errors = watchPage(scanPage, "axe")
+    await scanPage.goto(`${base}/?suite=interact`, { waitUntil: "domcontentloaded" })
+    await scanPage.locator("[data-stx-theme-picker-trigger]").waitFor({ state: "visible", timeout: 25000 })
+    await waitUntil(async () => (await scanPage.locator("[data-stx-root]").count()) >= 16, "interact roots for axe", 20000)
+    await sleep(500)
+    const interactResult = await runAxe(scanPage)
+    expect(interactResult.violations.length === 0, `interact axe violations: ${JSON.stringify(interactResult.violations, null, 2)}`)
+    await scanPage.goto(`${base}/?suite=all`, { waitUntil: "domcontentloaded" })
+    await waitUntil(
+      async () => (await scanPage.locator("[data-stx-kind]").count()) >= EXPECTED_KINDS.length,
+      "all kinds for axe",
+      30000,
+    )
+    await sleep(500)
+    const allResult = await runAxe(scanPage)
+    expect(allResult.violations.length === 0, `all-kinds axe violations: ${JSON.stringify(allResult.violations, null, 2)}`)
+    expect(errors.length === 0, errors.join("\n"))
+    await context.close()
+  })
+
+  // -------------------------------------------------------------------------
+  // stx.App (uvicorn): health endpoint, security headers, real page
+  // -------------------------------------------------------------------------
+  await scenario("stx.App serves /healthz, security headers and a working Streamlit page", async () => {
+    const health = await fetch(`${appBase}/healthz`)
+    expect(health.status === 200, `health status ${health.status}`)
+    const body = await health.json()
+    expect(body.status === "ok" && body.service === "streamlit-stx", `unexpected health body: ${JSON.stringify(body)}`)
+    expect(body.version === "0.1.0" && typeof body.streamlit === "string" && typeof body.uptime_seconds === "number", `unexpected health fields: ${JSON.stringify(body)}`)
+    expect(health.headers.get("content-type")?.includes("application/json"), "health content-type not JSON")
+    expect(health.headers.get("cache-control") === "no-store", `cache-control=${health.headers.get("cache-control")}`)
+    expect(health.headers.get("x-content-type-options") === "nosniff", "missing nosniff on health")
+    expect(health.headers.get("referrer-policy") === "strict-origin-when-cross-origin", "missing referrer-policy on health")
+    expect(health.headers.get("x-frame-options") === "SAMEORIGIN", "missing x-frame-options on health")
+    expect(health.headers.get("content-security-policy") === null, "stx.App must not add a CSP header")
+
+    const root = await fetch(`${appBase}/`)
+    expect(root.status === 200, `root status ${root.status}`)
+    expect(root.headers.get("x-content-type-options") === "nosniff", "missing nosniff on /")
+    expect(root.headers.get("content-type")?.includes("text/html"), "root content-type is not HTML")
+    const rootHtml = await root.text()
+    expect(rootHtml.includes('id="root"') || rootHtml.includes("<html"), "root HTML is not a Streamlit page shell")
+
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+    const appPage = await context.newPage()
+    const errors = watchPage(appPage, "app")
+    await appPage.goto(`${appBase}/`, { waitUntil: "domcontentloaded" })
+    await appPage
+      .locator('[data-stx-key="_stx_button_app_button"] [data-stx-button]')
+      .waitFor({ state: "visible", timeout: 25000 })
+    await waitThemes(appPage, "nord")
+    await waitUntil(
+      async () => (await appPage.locator("[data-e2e-clicks]").textContent()) === "0",
+      "initial click count 0",
+    )
+    await appPage.locator('[data-stx-key="_stx_button_app_button"] [data-stx-button]').click()
+    await waitUntil(
+      async () => (await appPage.locator("[data-e2e-clicks]").textContent()) === "1",
+      "click count to become 1 after rerun",
+      10000,
+    )
+    await sleep(300)
+    expect(errors.length === 0, errors.join("\n"))
+    await appPage.screenshot({ path: path.join(artifactsDir, "app.png"), fullPage: false })
+    await context.close()
+  })
+} catch (error) {
+  results.push({ name: "e2e harness", ok: false, error: error.message })
+  console.error(`\nE2E harness error: ${error.stack || error.message}`)
+} finally {
+  if (browser) await browser.close().catch(() => undefined)
+  for (const { name } of [...children]) {
+    await stopProcess(name)
+  }
+  for (const [name, getLog] of serverLogs) {
+    const log = getLog()
+    if (log.trim()) fs.writeFileSync(path.join(artifactsDir, `${name}.log`), log)
+  }
+}
+
+const failed = results.filter((r) => !r.ok)
+console.log(`\nE2E summary: ${results.length - failed.length} passed, ${failed.length} failed`)
+if (failed.length > 0) {
+  for (const [name, getLog] of serverLogs) {
+    const tail = getLog().trim().split("\n").slice(-15).join("\n")
+    if (tail) console.error(`\n--- last ${name} log lines ---\n${tail}`)
+  }
+  process.exit(1)
+}
