@@ -21,7 +21,7 @@ type RuntimeData = {
 }
 
 const DEFAULT_STORAGE_KEY = "stx-theme"
-const VERSION = "0.1.1"
+const VERSION = "0.1.2"
 
 let current: { storageKey: string; persist: boolean } = {
   storageKey: DEFAULT_STORAGE_KEY,

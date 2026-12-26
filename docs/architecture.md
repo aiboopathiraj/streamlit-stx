@@ -37,7 +37,9 @@ src/stx/
     scripts/build.mjs          builds kit + runtime bundles into dist/
     src/                       TypeScript/React source and tests
     dist/                      prebuilt assets (checked in, shipped in the wheel)
-examples/                      six runnable example apps (not shipped in the wheel)
+examples/                      runnable apps (not shipped in the wheel):
+                               quickstart/showcase/dashboard/settings/ai_chat,
+                               api_app.py, showcase_api.py, multipage/
 scripts/
   generate_themes.py           regenerates themes.json + generated theme CSS/TS
   benchmark.py                 real, dated benchmarks
@@ -387,14 +389,36 @@ on 1.69 because of its `api = FastAPI(...)` assignment. Normal
 one `stx.App` per process is supported, matching `st.App`'s process-global
 script-path model.
 
+**FastAPI mounting.** `examples/showcase_api.py` and
+`examples/multipage/api.py` use script-path `stx.App(Path(__file__).with_name(...))`
+so they work on Streamlit 1.60+:
+`api = FastAPI(lifespan=streamlit_app.lifespan())`, API routes (`/api/health`,
+`/api/items`, `/api/pages`) registered first, then `api.mount("/", streamlit_app)`
+last. The parent lifespan starts/stops Streamlit once; API routes and
+`/openapi.json` keep precedence while `/`, `/<page>`, `/static/*` and `/healthz`
+reach `stx.App`. A plain `api.mount("/", stx.App(...))` without `lifespan=`
+relies on `st.App` auto-start (see `examples/api_app.py`).
+
+**Multipage.** `examples/multipage/app.py` uses native Streamlit multipage:
+`st.set_page_config`, `stx.setup(theme=...)` and shared session-state seeds run
+in the entrypoint before `st.navigation([st.Page(...), ...], position="top").run()`.
+Each page in `app_pages/` is an ordinary Streamlit script using `stx.*`.
+Auto-mount state is per script run, so the runtime mounts once on each page's
+first `stx.*` call; the user's client-side theme pick persists in browser
+storage across page changes, and `st.session_state` is shared by all pages.
+`streamlit run examples/multipage/app.py` and the FastAPI mount in
+`examples/multipage/api.py` both run the same entrypoint.
+
 ## What is not done
 
 - No Streamlit internals are patched, no private attributes are read, and no
   Python-side proxy intercepts reruns.
 - No server-side theme switching beyond `setup(theme=...)` delivery and
   native `config.toml` export.
-- No multi-page navigation helper, auth, database/admin tooling, tunnelling,
+- No custom multipage navigation helper (native Streamlit
+  `st.navigation`/`st.Page` multipage works and is shown in
+  `examples/multipage/`), auth, database/admin tooling, tunnelling,
   mobile/desktop packaging, or scheduled jobs.
-- Published to PyPI as `streamlit-stx` (0.1.0, 0.1.1; uploaded manually with
-  `twine`); no public custom-theme registration API in 0.1.x. No CI/CD
+- Published to PyPI as `streamlit-stx` (0.1.0, 0.1.1, 0.1.2; uploaded manually
+  with `twine`); no public custom-theme registration API in 0.1.x. No CI/CD
   workflow is included.

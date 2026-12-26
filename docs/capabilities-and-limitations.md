@@ -68,18 +68,23 @@ console errors and zero kit error-boundary hits. See
 - Accepts a script path on Streamlit 1.60+ and a zero-argument callable
   (`stx.App(page)`) on Streamlit 1.69+; older versions reject callables with a
   clear `TypeError`. Works standalone (`python app.py` / `uvicorn`) and mounted
-  on FastAPI/Starlette.
+  on FastAPI/Starlette (including `FastAPI(lifespan=streamlit_app.lifespan())`
+  in `examples/showcase_api.py` and `examples/multipage/api.py`).
+- Native Streamlit multipage apps work with `st.navigation` + `st.Page`
+  (`examples/multipage/`: three pages in `app_pages/`, shared session state,
+  persistent client theme, optional FastAPI mount). `stx` provides no separate
+  multipage wrapper; pages are ordinary Streamlit scripts.
 
 ### Packaging and tooling
 
 - One wheel/sdist with prebuilt frontend assets; users need no Node.js.
-- Published on PyPI as `streamlit-stx` (0.1.0 and 0.1.1). Releases are uploaded
-  manually with `twine`; the repository includes no CI/CD workflow.
+- Published on PyPI as `streamlit-stx` (0.1.0, 0.1.1 and 0.1.2). Releases are
+  uploaded manually with `twine`; the repository includes no CI/CD workflow.
 - `stx` console script and `python -m stx`; `import streamlit_stx` works as
   an alias of `import stx`.
-- 191 Python tests (pytest; 189 pass + 2 callable-entrypoint tests skipped on
+- 195 Python tests (pytest; 192 pass + 3 callable-entrypoint tests skipped on
   Streamlit 1.60.0), 192 frontend tests in 11 files (Vitest + Testing Library),
-  and an 18-scenario Playwright E2E suite.
+  and a 20-scenario Playwright E2E suite.
 
 ## Limitations
 
@@ -217,7 +222,7 @@ stores per-run state as attributes on that context object, keyed by a token of
 - All 44 component kinds ship in one `kit` bundle: 841,153 B raw / 205,669 B
   gzip-9, plus 305,545 B raw / 35,643 B gzip-9 CSS served locally by Streamlit.
   There is no per-component code splitting; the first page load fetches the
-  full bundle. The runtime bundle is 1,294 B raw / 599 B gzip-9.
+  full bundle. The runtime bundle is 1,294 B raw / 600 B gzip-9.
 - `scripts/benchmark.py` measures Python import time, theme helpers and
   AppTest script-run wall time. Browser paint, interaction latency, memory and
   multi-user load were **not** benchmarked. See [benchmarks.md](benchmarks.md).
@@ -226,9 +231,15 @@ stores per-run state as attributes on that context object, keyed by a token of
 
 - Verified locally on macOS 12.7.6 (x86_64), Python 3.13.5 with Streamlit
   1.69.0 (full suite + E2E), and Python 3.11.9 with Streamlit 1.60.0 (pytest
-  suite: path-form `stx.App`; the 2 callable-entrypoint live tests skip because
-  upstream `st.App` lacks callables before 1.69). Node 24.22.3, pnpm 11.0.9 and
-  Chromium via Playwright were used for the frontend/E2E checks.
+  suite: `stx.App` and the multipage/FastAPI examples; the 3
+  callable-entrypoint live tests skip because upstream `st.App` lacks
+  callables before 1.69). Node 24.22.3, pnpm 11.0.9 and Chromium via Playwright
+  were used for the frontend/E2E checks.
+- On a hard deep link/reload of a multipage URL (e.g. `/analytics`), Streamlit
+  1.60.0 and 1.69.0 itself logs two benign 404 console probes for relative
+  `_stcore/health` and `_stcore/host-config` requests; the page still renders
+  and keeps the stored theme (verified in Chromium on 1.69.0; client-side
+  navigation produces no such probes).
 - Python 3.12, 3.14, Streamlit 1.61–1.68 and versions other than 1.60.0/1.69.0
   were **not run locally**; there is no CI/CD workflow in the repository.
 - Firefox, Safari, mobile browsers, Linux and Windows were not tested locally.
@@ -238,8 +249,9 @@ stores per-run state as attributes on that context object, keyed by a token of
 
 - Terminal/desktop/mobile wrappers, share tunnels, RBAC, database admin and
   cron/scheduling helpers.
-- A Streamlit multipage navigation helper, authentication, chat streaming
-  transport, or an actual LLM client (the AI example uses an offline local
-  responder).
+- A custom multipage navigation helper (native Streamlit `st.navigation` +
+  `st.Page` multipage is supported and shown in `examples/multipage/`),
+  authentication, chat streaming transport, or an actual LLM client (the AI
+  example uses an offline local responder).
 - CI/CD automation: tests and PyPI uploads are run manually.
-- Version 0.1.1 is pre-1.0: APIs may change before 1.0.
+- Version 0.1.2 is pre-1.0: APIs may change before 1.0.

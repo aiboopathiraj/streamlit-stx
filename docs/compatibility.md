@@ -15,13 +15,14 @@ There is **no CI/CD workflow** in this repository. Verification is manual on
 macOS 12.7.6 (see `docs/development.md` for the commands); the "Verified
 locally" column records what was actually executed while building 0.1.x:
 
-- Python 3.13.5 + Streamlit 1.69.0: `ruff`, `pytest -q` (191 passed), frontend
-  `pnpm typecheck`, `pnpm test` (192 passed), reproducible `pnpm build`,
-  `node tests/e2e/run.mjs` (18/18 scenarios), `python -m build`, `twine check`,
+- Python 3.13.5 + Streamlit 1.69.0: `ruff`, `pytest -q` (195 passed),
+  frontend `pnpm typecheck`, `pnpm test` (192 passed), reproducible `pnpm build`,
+  `node tests/e2e/run.mjs` (20/20 scenarios), `python -m build`, `twine check`,
   and clean-venv installs from wheel, sdist and PyPI.
-- Python 3.11.9 + Streamlit 1.60.0: `pytest -q` (189 passed, 2 skipped — the
-  two callable-entrypoint live tests, because upstream `st.App` lacks
-  callables before 1.69; the script-path `stx.App` live tests pass).
+- Python 3.11.9 + Streamlit 1.60.0: `pytest -q` (192 passed, 3 skipped — the
+  three callable-entrypoint live tests, because upstream `st.App` lacks
+  callables before 1.69; the script-path `stx.App`, FastAPI-mount and
+  multipage example tests pass).
 - Python 3.12/3.14, other Streamlit versions, Linux and Windows were not run
   locally.
 
@@ -32,11 +33,21 @@ locally" column records what was actually executed while building 0.1.x:
 | `streamlit run script.py` with `stx.*` components | Yes | The standard mode. Components V2 works, and the client runtime auto-mounts on the first `stx.*` call. |
 | `streamlit run` script that embeds a plain `st.App("main.py", ...)` | Yes | Streamlit discovers top-level `st.App(...)`. `stx.health_route()` can be passed in `routes=[...]` to get the same health JSON. |
 | `python app.py` / `uvicorn module:app` / `fastapi dev` with `app = stx.App("main.py", ...)` (script path) | Yes | Verified live with uvicorn on Streamlit 1.60.0 and 1.69.0 by Python tests. `app.run()` is inherited from `st.App`; automated suites serve under uvicorn. |
-| `app = stx.App(page)` (zero-argument callable) + `uvicorn module:app` / FastAPI `app.mount("/", stx.App(page))` | Yes on Streamlit 1.69+ | Verified live in the E2E suite (1.69.0) and parameterized Python live tests. On Streamlit 1.60–1.68 callables raise a `TypeError` with guidance; pass a script path instead. See `examples/api_app.py` (callable form, so it needs 1.69+). |
+| `app = stx.App(page)` (zero-argument callable) + `uvicorn module:app` / FastAPI `app.mount("/", stx.App(page))` | Yes on Streamlit 1.69+ | Verified live in the E2E suite (1.69.0) and parameterized Python live tests. On Streamlit 1.60–1.68 callables raise a `TypeError` with guidance; pass a script path instead. See `examples/api_app.py` (callable form, so it needs 1.69+). A callable can also build a multipage `st.navigation(...)` itself (live-tested on 1.69.0). |
+| FastAPI `api.mount("/", stx.App(Path("app.py")))` with `FastAPI(lifespan=streamlit_app.lifespan())` (script path) | Yes | Verified live on 1.60.0 and 1.69.0 (`examples/showcase_api.py`, `examples/multipage/api.py`): API routes registered before the mount keep precedence; `/healthz`, the Streamlit shell and security headers come from `stx.App`. Browser-verified on 1.69.0. |
+| Native multipage `st.navigation` + `st.Page` (`streamlit run app.py` or mounted via `stx.App("app.py")`) | Yes | Verified with `AppTest` page switching + reruns on 1.60.0 and 1.69.0 (`examples/multipage/`), and in Chromium on 1.69.0 for navigation, theme persistence, shared session state and deep links. `st.Page(..., help=...)` needs a newer Streamlit than 1.60.0; the example omits it for 1.60+ compatibility. |
 | `streamlit run app.py` where `app.py` defines `app = stx.App(...)` and no other recognised ASGI assignment | **No** | `streamlit run`'s AST discovery (tested on 1.60.0 and 1.69.0) recognises top-level `st.App(...)`, `FastAPI(...)` and `Starlette(...)` assignments, but not `stx.App(...)`. The file is run as a plain Streamlit script and the app object is never served. Use `python app.py` or `uvicorn`. |
 | `streamlit run examples/api_app.py` (module with `api = FastAPI(...)` and `app = stx.App(page)`) | Yes on Streamlit 1.69+ | Detection picks the FastAPI `api` assignment and serves it via uvicorn (`api_app:api`); the example uses callable `stx.App(page)`, so 1.69+ is required. On 1.60–1.68 use a script-path `stx.App` under uvicorn instead. |
 | `AppTest.from_file(...)` / `AppTest.from_string(...)` | Yes | Used for Python-level tests (payloads, state, examples). |
 | Jupyter / bare Python with no Streamlit runtime | Imports yes, mounting no | `import stx` and validation work; component mounts are no-ops outside a script run. Auto-mount is skipped in bare mode. |
+
+Multipage deep-link note: a hard load of a page URL such as `/analytics` makes
+Streamlit 1.60.0 and 1.69.0 itself request relative `_stcore/health` and
+`_stcore/host-config` probes under the page path, which 404 and log two benign
+console errors. The page and its `stx` components still render, and the stored
+theme is kept; client-side navigation and the root URL produce no such probes.
+The E2E suite asserts only those two upstream probes are allowed after a hard
+deep link.
 
 ## Streamlit behaviour the kit depends on
 
@@ -73,6 +84,12 @@ but possible if you use the same prefix.
   server that never runs the lifespan (for example a bare `httpx.ASGITransport`
   test client without lifespan) follow `st.App`'s own auto-start behaviour;
   install uvicorn/Starlette normally in production so lifespan runs once.
+- **Choose one lifespan owner.** With
+  `FastAPI(lifespan=streamlit_app.lifespan())`, the `stx.App` instance is
+  externally managed: run the FastAPI `api` object with uvicorn (or
+  `uvicorn.run(api, ...)`), and do not also call `streamlit_app.run()` on that
+  instance (it raises `RuntimeError`). A plain `api.mount("/", stx.App(...))`
+  without `lifespan=` keeps `st.App`'s auto-start path.
 - **No CORS, auth, rate limiting or CSP.** The kit only adds the three
   conservative headers listed in the README; bring your own middleware for
   anything else (pass `middleware=[...]`; yours runs after the security
@@ -105,7 +122,7 @@ but possible if you use the same prefix.
 
 - Built with `setuptools>=77` and `wheel`; verified with `python -m build`
   (sdist + wheel) and `twine check`. Published to PyPI as `streamlit-stx`
-  (0.1.0 and 0.1.1), uploaded manually with `twine`.
+  (0.1.0, 0.1.1 and 0.1.2), uploaded manually with `twine`.
 - `src/streamlit_stx.py` is installed as a top-level module shim, and
   `src/stx` is the package. The console script is `stx` (`stx.cli:main`);
   `python -m stx` works too.

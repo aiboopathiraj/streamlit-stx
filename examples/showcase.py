@@ -311,7 +311,7 @@ with d2:
             "Open dialog",
             title="Publish release?",
             description="This notifies subscribers.",
-            body="Version 0.1.0 will be published.",
+            body="The release notes are ready to publish.",
             confirm_label="Publish",
             key="sc_dialog",
             on_confirm=_cb_confirm,
@@ -330,7 +330,7 @@ with d2:
         stx.sheet("Open panel", title="Activity", body="Panel content slides in from the side.", key="sc_sheet")
         stx.popover(
             "What's new",
-            title="Release 0.1.0",
+            title="Release highlights",
             content="66 themes, 44 component kinds, and a tiny client runtime.",
             key="sc_popover",
         )

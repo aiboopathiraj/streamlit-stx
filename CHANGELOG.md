@@ -5,6 +5,40 @@ All notable changes to `streamlit-stx` are documented here. The format follows
 to follow [Semantic Versioning](https://semver.org/) from 1.0 onward. Pre-1.0
 releases may change APIs.
 
+## [0.1.2] — 2026-12-26
+
+Examples, docs and PyPI metadata release; no component or API behavior changes.
+
+### Added
+
+- `examples/showcase_api.py`: FastAPI API (`/api/health`, `/api/items` with a
+  real `_load_items()` helper) serving the full 44-kind showcase through
+  script-path `stx.App(...)`, `FastAPI(lifespan=streamlit_app.lifespan())` and
+  `api.mount("/", streamlit_app)`. Works on Streamlit 1.60+.
+- Native multipage example in `examples/multipage/`: `app.py` uses
+  `st.navigation` + `st.Page` with `app_pages/{home,analytics,settings}.py`,
+  shared `st.session_state` and a persistent client-side theme; `api.py`
+  mounts the same app in FastAPI with `/api/pages` beside `stx.App`.
+- README: FastAPI mounting and multipage how-to, new example rows, and an
+  empty "Demo video" YouTube placeholder ready for the walkthrough URL.
+- Tests: AppTest coverage for all three multipage pages and a callable
+  multipage `stx.App(main)` live test (Streamlit 1.69+); live uvicorn tests
+  for the FastAPI-mounted showcase and multipage examples; two new browser E2E
+  scenarios (20 total) covering FastAPI routes, `/healthz`, headers,
+  navigation, theme persistence, shared session state and deep links.
+- Docs: compatibility, architecture, development and capability notes for
+  FastAPI mounting, native multipage, upstream hard-deep-link `_stcore` probe
+  404s, and refreshed 0.1.2 benchmark and asset sizes.
+
+### Changed
+
+- Published `streamlit-stx` 0.1.2 on PyPI with refreshed README metadata.
+- Bumped package/frontend version strings to 0.1.2 and rebuilt the runtime
+  bundle (`runtime-Cdo1UL3U.js`, 1,294 B raw / 600 B gzip-9);
+  `window.stx.version` and `/healthz` report `"0.1.2"`.
+- Refreshed stale release-note copy in `examples/showcase.py` and verified
+  the FastAPI-mounted examples on Streamlit 1.60.0 and 1.69.0.
+
 ## [0.1.1] — 2026-12-26
 
 Patch release: PyPI publication and documentation sync; no component or API
@@ -124,5 +158,6 @@ First beta release; published to PyPI and installable from GitHub / source.
 - No public custom-theme registration API, native chrome does not follow
   client-side switching, no `prefers-color-scheme` auto-switching.
 
+[0.1.2]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v0.1.2
 [0.1.1]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v0.1.1
 [0.1.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v0.1.0

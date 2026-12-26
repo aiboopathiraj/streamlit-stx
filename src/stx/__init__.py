@@ -17,7 +17,7 @@ and ``st.App``. See the README and docs/ for the full API.
 
 from __future__ import annotations
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 
 from . import theme as theme  # noqa: E402
 from .app import DEFAULT_SECURITY_HEADERS, App, health_payload, health_route  # noqa: E402

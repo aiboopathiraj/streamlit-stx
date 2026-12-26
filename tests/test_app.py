@@ -579,3 +579,50 @@ def test_live_app_user_route_overrides_health_and_custom_headers(
         assert headers["x-robots-tag"] == "noindex"
         assert "x-frame-options" not in headers
         assert "x-content-type-options" not in headers
+
+
+# Callable entrypoint using native Streamlit multipage (stx.App(page), 1.69+).
+MULTIPAGE_CALLABLE_SOURCE = """
+import streamlit as st
+
+import stx
+
+
+def _home():
+    st.title("home page")
+    stx.button("Home action", key="mp_home_button")
+
+
+def _settings():
+    st.title("settings page")
+    stx.alert("Settings alert", key="mp_settings_alert")
+
+
+def main():
+    st.set_page_config(page_title="callable multipage")
+    stx.setup(theme="nord")
+    page = st.navigation(
+        [
+            st.Page(_home, title="Home", url_path="home", default=True),
+            st.Page(_settings, title="Settings", url_path="settings"),
+        ]
+    )
+    page.run()
+
+
+app = stx.App(main)
+"""
+
+
+@_CALLABLE_REQUIRES_169
+def test_live_callable_entrypoint_supports_native_multipage(tmp_path: Path) -> None:
+    with _serve(tmp_path, MULTIPAGE_CALLABLE_SOURCE, module_name="stx_live_multipage") as base:
+        status, _, body = _get(base + "/healthz")
+        assert status == 200
+        assert json.loads(body)["status"] == "ok"
+        for path in ("/", "/home", "/settings"):
+            status, headers, body = _get(base + path)
+            assert status == 200, path
+            assert b"<html" in body.lower(), path
+            assert headers["x-frame-options"] == "SAMEORIGIN", path
+            assert headers["x-content-type-options"] == "nosniff", path

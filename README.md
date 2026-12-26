@@ -8,10 +8,20 @@ built with React 19, Radix UI, shadcn/ui-style primitives, Tailwind CSS 4 and
 DaisyUI 5, a tiny client runtime that **auto-mounts on the first `stx.*` call**,
 and a minimal-rerun interaction model — all using Streamlit's public APIs.
 
-> Status: **v0.1.1, beta, available on PyPI as [`streamlit-stx`](https://pypi.org/project/streamlit-stx/).**
+> Status: **v0.1.2, beta, available on PyPI as [`streamlit-stx`](https://pypi.org/project/streamlit-stx/).**
 > Install with `pip install streamlit-stx` (or from GitHub / a local clone; see
 > [Install](#install)). Everything below was verified by the test suites in
 > this repository; see [Verified vs. not verified](#verified-vs-not-verified).
+
+## Demo video
+
+**YouTube walkthrough:** _URL to be added after the video is uploaded._
+
+<!--
+Replace the placeholder line above with the uploaded link, for example:
+
+[Watch the streamlit-stx walkthrough on YouTube](YOUTUBE_VIDEO_URL)
+-->
 
 ## Highlights
 
@@ -104,7 +114,16 @@ Working examples live in [`examples/`](examples):
 | `examples/dashboard.py` | Ops dashboard: FilterBar drafts + apply once, client and server DataGrid, metric/bento cards. No `stx.setup()` call. |
 | `examples/settings.py` | Forms, confirm dialog, avatar, date/slider/number inputs, JSON viewer. |
 | `examples/ai_chat.py` | Offline AI-chat shell using `thinking_block`, `prompt_chips`, `command_palette`, `json_viewer`, toasts. |
-| `examples/api_app.py` | `stx.App` with `/healthz`, mounted in FastAPI (`uvicorn examples.api_app:api --port 8501`). |
+| `examples/api_app.py` | Callable `stx.App(page)` with `/healthz`, mounted in FastAPI (`uvicorn examples.api_app:api --port 8501`; the callable form needs Streamlit 1.69+). |
+| `examples/showcase_api.py` | FastAPI API (`/api/health`, `/api/items`) serving the complete 44-kind showcase through script-path `stx.App(Path(...))` (`uvicorn examples.showcase_api:api --port 8501`, works on Streamlit 1.60+). |
+| `examples/multipage/` | Native multipage app (`st.navigation` + `st.Page`): `app.py`, `app_pages/{home,analytics,settings}.py`, shared session state and persistent theme, plus `api.py` mounting it in FastAPI (`uvicorn examples.multipage.api:api --port 8502`). |
+
+```bash
+streamlit run examples/showcase.py                 # plain Streamlit script
+uvicorn examples.showcase_api:api --port 8501      # showcase mounted beside FastAPI routes
+streamlit run examples/multipage/app.py            # native multipage
+uvicorn examples.multipage.api:api --port 8502     # multipage mounted beside FastAPI routes
+```
 
 ## Zero-call auto-mount
 
@@ -268,7 +287,7 @@ if __name__ == "__main__":
 > Streamlit raises a `TypeError` explaining the 1.69 requirement.
 > `examples/api_app.py` uses the callable form, so it needs Streamlit 1.69+.
 
-- `GET /healthz` → `{"status":"ok","service":"streamlit-stx","version":"0.1.1","streamlit":"…","uptime_seconds":…}`
+- `GET /healthz` → `{"status":"ok","service":"streamlit-stx","version":"0.1.2","streamlit":"…","uptime_seconds":…}`
   with `Cache-Control: no-store`. Configure with `healthz=False` or
   `healthz_path="/livez"`. A user route with the same path wins.
 - Adds security headers when missing: `x-content-type-options: nosniff`,
@@ -279,8 +298,106 @@ if __name__ == "__main__":
   `exception_handlers`, `debug` are forwarded to `st.App`.
 - Standalone health route for a plain `st.App`: `stx.health_route()`.
 
-Mounting on FastAPI/Starlette works with `app.mount("/", stx.App(page))`; see
-[`examples/api_app.py`](examples/api_app.py).
+### Mounting in FastAPI
+
+Keep the Streamlit script separate from the ASGI wrapper, and register API
+routes before the catch-all mount:
+
+```python
+# app.py — a normal Streamlit script (st.set_page_config, stx.*, ...)
+# api.py
+from pathlib import Path
+
+from fastapi import FastAPI
+
+import stx
+
+streamlit_app = stx.App(Path(__file__).with_name("app.py"))  # script path works on 1.60+
+api = FastAPI(title="My API", lifespan=streamlit_app.lifespan())
+
+@api.get("/api/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+api.mount("/", streamlit_app)   # last: /api/*, /docs and /openapi.json stay on FastAPI
+```
+
+```bash
+uvicorn api:api --port 8501
+# /           -> Streamlit UI
+# /api/health -> FastAPI JSON
+# /healthz    -> stx.App health JSON + security headers
+```
+
+- `FastAPI(lifespan=streamlit_app.lifespan())` lets the parent app start and
+  stop the Streamlit runtime once. It marks that `stx.App` as externally
+  managed, so do not also call `streamlit_app.run()` on that instance; run
+  `api` with `uvicorn` (or `uvicorn.run(api, ...)`).
+- Without `lifespan=...`, `api.mount("/", stx.App(...))` still works:
+  `st.App` auto-starts the runtime on the first request (see
+  `examples/api_app.py`).
+- Do not put Streamlit calls (`st.title`, `stx.button`, …) at import time in
+  the same module as the FastAPI app. Put them in the Streamlit script or in
+  a callable passed as `stx.App(page)` (Streamlit 1.69+).
+- Complete runnable versions: `examples/showcase_api.py` (all 44 kinds plus
+  `/api/health` and `/api/items` with a real `_load_items()` helper) and
+  `examples/api_app.py`. `python examples/showcase_api.py` serves both the API
+  and the mounted app using `PORT` (default 8501); `python examples/api_app.py`
+  starts its standalone `stx.App`, while `uvicorn examples.api_app:api`
+  serves the FastAPI routes plus the mount.
+
+### Multipage apps
+
+Use Streamlit's native `st.navigation` + `st.Page`; `stx` components and
+themes work on every page:
+
+```text
+my_app/
+  app.py                  # shared setup + st.navigation(...).run()
+  app_pages/
+    home.py               # normal Streamlit script using stx.*
+    analytics.py
+    settings.py
+```
+
+```python
+# app.py
+import streamlit as st
+import stx
+
+st.set_page_config(page_title="My app", layout="wide")
+stx.setup(theme="nord")            # runs before the selected page script
+
+page = st.navigation(
+    [
+        st.Page("app_pages/home.py", title="Home", icon=":material/home:", url_path="home", default=True),
+        st.Page("app_pages/analytics.py", title="Analytics", icon=":material/bar_chart:", url_path="analytics"),
+        st.Page("app_pages/settings.py", title="Settings", icon=":material/settings:", url_path="settings"),
+    ],
+    position="top",
+)
+page.run()
+```
+
+- Run it with `streamlit run app.py`, or mount `stx.App("app.py")` in FastAPI
+  like above — see [`examples/multipage/`](examples/multipage) and
+  `examples/multipage/api.py`.
+- Name the pages directory `app_pages/`, not `pages/` (which triggers
+  Streamlit's legacy auto-discovery). Add one `st.Page(...)` per file with a
+  unique `url_path` (or filename).
+- Each page is its own script run. `st.session_state` is shared across pages;
+  the runtime auto-mounts on each page's first `stx.*` call, and a user's
+  client-side theme pick persists in browser storage while they navigate
+  (`stx.setup(theme=...)` without `force=True` does not overwrite it).
+- A callable entrypoint (`stx.App(page)`, Streamlit 1.69+) creates `st.Page`
+  objects inside the callable. Absolute `Path`s for pages are unambiguous; in
+  Streamlit 1.69 relative page paths resolve against the callable's source
+  file.
+- Hard deep links / reloads of a page URL (e.g. `/analytics`) render the page
+  and keep the stored theme. Streamlit 1.60.0 and 1.69.0 log two benign 404
+  console probes for relative `_stcore/health` and `_stcore/host-config`
+  requests on that hard load; client-side navigation does not. Verified in
+  Chromium.
 
 > **Important:** `streamlit run`'s AST discovery (tested on Streamlit 1.60.0
 > and 1.69.0) recognises top-level `st.App(...)`, `FastAPI(...)` and
@@ -295,20 +412,26 @@ Mounting on FastAPI/Starlette works with `app.mount("/", stx.App(page))`; see
 
 Verified locally (macOS 12.7.6, Intel i7-4770HQ, Node 24.22.3, pnpm 11.0.9):
 
-- **Python tests**: 191 passed on Python 3.13.5 / Streamlit 1.69.0; 189 passed
-  with 2 skipped (callable-entrypoint live tests) on Python 3.11.9 / Streamlit
+- **Python tests**: 195 passed on Python 3.13.5 / Streamlit 1.69.0; 192 passed
+  with 3 skipped (callable-entrypoint live tests) on Python 3.11.9 / Streamlit
   1.60.0 (`pytest -q`). Covers auto-mount, asset manifest resolution,
-  `stx.App` in-process and live-server tests (script-path and callable),
-  validation, CLI and example smoke tests.
+  `stx.App` in-process and live-server tests (script path and callable),
+  FastAPI-mounted showcase and multipage examples, native multipage page
+  switching (including all three pages in `examples/multipage/`), validation,
+  CLI and example smoke tests.
 - **Frontend tests**: 192 passed across 11 files (`pnpm test`), `pnpm typecheck`
   clean, production build succeeds.
-- **Real-browser E2E**: 18/18 scenarios passed in Chromium via Playwright on
+- **Real-browser E2E**: 20/20 scenarios passed in Chromium via Playwright on
   Python 3.13.5 / Streamlit 1.69.0 — all 44 kinds render, theme switching with
   0 reruns, reload persistence, dialog/command palette/select/combobox/chips/
   FilterBar/DataGrid rerun counts, toast lifecycle, zero-call auto-mount,
   axe-core structural scan (with `color-contrast` and `region` disabled — see
-  limitations), `stx.App` health and headers, zero console/kit errors and all
-  prebuilt assets HTTP 200.
+  limitations), `stx.App` health and headers, FastAPI-mounted showcase and
+  multipage routes, multipage navigation with persistent theme and shared
+  session state, deep linking, zero console/kit errors on normal flows and all
+  prebuilt assets HTTP 200. (On a hard multipage deep link, only Streamlit's
+  own two benign `_stcore` probe 404s are allowed through; see
+  [Multipage apps](#multipage-apps).)
 - **Packaging & PyPI**: wheel + sdist build, contents inspected, `twine check`
   passes; both were installed into clean Python 3.13.5 / Streamlit 1.69.0
   environments and checked for import, manifest resolution (`stx info`,
@@ -346,7 +469,7 @@ Not verified yet (be honest):
 ```bash
 # Python (uv recommended; pip works too)
 uv venv .venv && uv pip install --python .venv/bin/python -e ".[dev]"
-.venv/bin/ruff check src tests scripts
+.venv/bin/ruff check src tests scripts examples
 .venv/bin/pytest -q
 
 # Frontend (only if you change src/stx/frontend/src)

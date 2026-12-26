@@ -291,8 +291,10 @@ fs.mkdirSync(artifactsDir, { recursive: true })
 
 const streamlitPort = await freePort()
 const appPort = await freePort()
+const multipagePort = await freePort()
 const base = `http://127.0.0.1:${streamlitPort}`
 const appBase = `http://127.0.0.1:${appPort}`
+const multipageBase = `http://127.0.0.1:${multipagePort}`
 let browser
 
 try {
@@ -325,9 +327,22 @@ try {
     "--log-level",
     "warning",
   ])
+  console.log(`Starting multipage FastAPI example on ${multipageBase} ...`)
+  startProcess("multipage", [
+    "-m",
+    "uvicorn",
+    "examples.multipage.api:api",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    String(multipagePort),
+    "--log-level",
+    "warning",
+  ])
 
   await waitForHttp(`${base}/_stcore/health`)
   await waitForHttp(`${appBase}/healthz`)
+  await waitForHttp(`${multipageBase}/healthz`)
   console.log("Servers ready. Launching browser ...\n")
 
   browser = await chromium.launch({
@@ -837,7 +852,7 @@ try {
     expect(health.status === 200, `health status ${health.status}`)
     const body = await health.json()
     expect(body.status === "ok" && body.service === "streamlit-stx", `unexpected health body: ${JSON.stringify(body)}`)
-    expect(body.version === "0.1.1" && typeof body.streamlit === "string" && typeof body.uptime_seconds === "number", `unexpected health fields: ${JSON.stringify(body)}`)
+    expect(body.version === "0.1.2" && typeof body.streamlit === "string" && typeof body.uptime_seconds === "number", `unexpected health fields: ${JSON.stringify(body)}`)
     expect(health.headers.get("content-type")?.includes("application/json"), "health content-type not JSON")
     expect(health.headers.get("cache-control") === "no-store", `cache-control=${health.headers.get("cache-control")}`)
     expect(health.headers.get("x-content-type-options") === "nosniff", "missing nosniff on health")
@@ -873,6 +888,112 @@ try {
     await sleep(300)
     expect(errors.length === 0, errors.join("\n"))
     await appPage.screenshot({ path: path.join(artifactsDir, "app.png"), fullPage: false })
+    await context.close()
+  })
+
+  // -------------------------------------------------------------------------
+  // Multipage example + FastAPI mount (examples/multipage)
+  // -------------------------------------------------------------------------
+  await scenario("multipage example mounts in FastAPI with API routes and stx.App health/headers", async () => {
+    const pagesResponse = await fetch(`${multipageBase}/api/pages`)
+    expect(pagesResponse.status === 200, `api/pages status ${pagesResponse.status}`)
+    const pagesBody = await pagesResponse.json()
+    expect(
+      JSON.stringify(pagesBody.pages.map((p) => p.url_path)) === JSON.stringify(["home", "analytics", "settings"]),
+      `unexpected pages: ${JSON.stringify(pagesBody)}`,
+    )
+
+    const health = await fetch(`${multipageBase}/healthz`)
+    expect(health.status === 200, `mounted health status ${health.status}`)
+    const body = await health.json()
+    expect(body.status === "ok" && body.service === "streamlit-stx", `unexpected mounted health: ${JSON.stringify(body)}`)
+    expect(health.headers.get("cache-control") === "no-store", "mounted health cache-control missing")
+    expect(health.headers.get("x-content-type-options") === "nosniff", "mounted health missing nosniff")
+    expect(health.headers.get("x-frame-options") === "SAMEORIGIN", "mounted health missing x-frame-options")
+
+    const deepLink = await fetch(`${multipageBase}/analytics`)
+    expect(deepLink.status === 200, `deep link status ${deepLink.status}`)
+    expect(deepLink.headers.get("x-content-type-options") === "nosniff", "deep link missing nosniff")
+    const html = await deepLink.text()
+    expect(html.includes('id="root"') || html.includes("<html"), "deep-link HTML is not a Streamlit page shell")
+  })
+
+  await scenario("multipage UI switches pages, persists theme and shares session state through FastAPI", async () => {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+    const mpPage = await context.newPage()
+    const errors = watchPage(mpPage, "multipage")
+    const failedRequests = []
+    mpPage.on("response", (response) => {
+      if (response.status() >= 400 && response.url().startsWith(multipageBase)) {
+        failedRequests.push(`${response.status()} ${new URL(response.url()).pathname}`)
+      }
+    })
+    await mpPage.goto(`${multipageBase}/`, { waitUntil: "domcontentloaded" })
+    await mpPage.getByRole("heading", { name: "Home", exact: true }).waitFor({ timeout: 30000 })
+    await mpPage.locator("[data-stx-theme-picker-trigger]").waitFor({ state: "visible", timeout: 30000 })
+    await waitThemes(mpPage, "nord")
+    expect((await mpPage.locator('[data-stx-kind="bento_grid"]').count()) === 1, "home bento_grid missing")
+
+    // Client-side theme pick (0 reruns) must survive page switches.
+    await mpPage.locator("[data-stx-theme-picker-trigger]").click()
+    await mpPage.locator("[data-stx-theme-search]").fill("dracula")
+    await waitUntil(
+      async () => (await mpPage.locator("[data-stx-theme-option]").count()) === 1,
+      "theme search to filter to 1 option",
+    )
+    await mpPage.locator('[data-stx-theme-option="dracula"]').click()
+    await waitThemes(mpPage, "dracula")
+
+    // Commit shared workspace state (one rerun), then navigate.
+    const workspaceInput = mpPage.locator('[data-stx-key="_stx_input_mp_workspace_input"] [data-stx-input]')
+    await workspaceInput.fill("Orion")
+    await workspaceInput.press("Enter")
+    await waitUntil(
+      async () => (await mpPage.locator("body").innerText()).includes("Current workspace: Orion"),
+      "shared workspace state to commit",
+      15000,
+    )
+    await waitThemes(mpPage, "dracula")
+
+    await mpPage.getByRole("link", { name: /Analytics/ }).first().click()
+    await mpPage.getByRole("heading", { name: "Analytics", exact: true }).waitFor({ timeout: 30000 })
+    await mpPage.locator('[data-stx-kind="data_grid"]').waitFor({ timeout: 30000 })
+    await waitThemes(mpPage, "dracula")
+    expect(new URL(mpPage.url()).pathname === "/analytics", `expected /analytics, got ${mpPage.url()}`)
+    const analyticsText = await mpPage.locator("body").innerText()
+    expect(analyticsText.includes("Orion"), "shared workspace state missing on Analytics")
+
+    await mpPage.getByRole("link", { name: /Settings/ }).first().click()
+    await mpPage.getByRole("heading", { name: "Settings", exact: true }).waitFor({ timeout: 30000 })
+    await mpPage.locator('[data-stx-kind="json_viewer"]').waitFor({ timeout: 30000 })
+    await waitThemes(mpPage, "dracula")
+    expect(new URL(mpPage.url()).pathname === "/settings", `expected /settings, got ${mpPage.url()}`)
+    expect(errors.length === 0, errors.join("\n"))
+
+    // Deep link directly to a page: route, page render and stored theme all survive.
+    errors.length = 0
+    failedRequests.length = 0
+    await mpPage.goto(`${multipageBase}/analytics`, { waitUntil: "domcontentloaded" })
+    await mpPage.getByRole("heading", { name: "Analytics", exact: true }).waitFor({ timeout: 30000 })
+    await mpPage.locator('[data-stx-kind="data_grid"]').waitFor({ timeout: 30000 })
+    await waitThemes(mpPage, "dracula")
+    await sleep(300)
+    // A hard deep link/reload makes Streamlit itself probe
+    // `<page>/_stcore/health` and `<page>/_stcore/host-config`, which 404 and
+    // log two benign console errors (observed on Streamlit 1.60.0 and 1.69.0).
+    // The page still renders. Allow only those upstream probes here.
+    const allowedProbes = new Set(["/analytics/_stcore/health", "/analytics/_stcore/host-config"])
+    const unexpectedProbes = failedRequests.filter(
+      (entry) => !allowedProbes.has(entry.replace(/^\d+ /, "")),
+    )
+    expect(
+      unexpectedProbes.length === 0,
+      `unexpected failed requests after deep link: ${unexpectedProbes.join(", ")}`,
+    )
+    const unexpectedErrors = errors.filter((message) => !message.includes("status of 404"))
+    expect(unexpectedErrors.length === 0, unexpectedErrors.join("\n"))
+    expect(errors.length <= 2, `unexpected deep-link console errors: ${errors.join("\n")}`)
+    await mpPage.screenshot({ path: path.join(artifactsDir, "multipage-analytics.png"), fullPage: false })
     await context.close()
   })
 } catch (error) {

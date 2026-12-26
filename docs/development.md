@@ -17,7 +17,7 @@ Everything needed to set up, test, change and package `streamlit-stx`.
 
 ## Prerequisites
 
-- Python 3.11+ (3.13.5 was used for 0.1.1).
+- Python 3.11+ (3.13.5 was used for 0.1.2).
 - Node.js 24 + pnpm 11 — **only** if you change the frontend. Users never need
   Node: compiled assets live in `src/stx/frontend/dist/` and ship in the wheel.
 - Google Chrome / Chromium — only for the Playwright E2E suite.
@@ -55,8 +55,8 @@ Run from the repository root:
 
 ```bash
 .venv/bin/ruff check src tests scripts examples     # lint (line length 100, rules E,F,I,UP,B; E501 ignored)
-.venv/bin/pytest -q                                  # 191 tests: unit, CLI, App, examples, auto-mount
-node tests/e2e/run.mjs                               # 18 real-browser Playwright scenarios
+.venv/bin/pytest -q                                  # 195 tests: unit, CLI, App, examples, auto-mount
+node tests/e2e/run.mjs                               # 20 real-browser Playwright scenarios
 .venv/bin/python scripts/benchmark.py                # real timings + asset sizes
 ```
 
@@ -72,9 +72,12 @@ Run the examples:
 
 ```bash
 .venv/bin/streamlit run examples/quickstart.py
-.venv/bin/streamlit run examples/dashboard.py
+.venv/bin/streamlit run examples/showcase.py
+.venv/bin/streamlit run examples/multipage/app.py     # native st.navigation + st.Page
 .venv/bin/python examples/api_app.py                  # stx.App standalone (not `streamlit run`)
-PYTHONPATH=. .venv/bin/uvicorn examples.api_app:api --port 8501   # FastAPI mount
+PYTHONPATH=. .venv/bin/uvicorn examples.api_app:api --port 8501       # FastAPI mount (callable, 1.69+)
+PYTHONPATH=. .venv/bin/uvicorn examples.showcase_api:api --port 8501  # showcase + FastAPI (1.60+)
+PYTHONPATH=. .venv/bin/uvicorn examples.multipage.api:api --port 8502 # multipage + FastAPI (1.60+)
 ```
 
 ## Repository conventions
@@ -249,6 +252,8 @@ What it starts:
   fixture, `suite=interact|all|auto`).
 - `python -m uvicorn app_stx:app --app-dir tests/e2e` on another free port
   (`stx.App` fixture), because `streamlit run` does not detect `stx.App`.
+- `python -m uvicorn examples.multipage.api:api` on a third free port
+  (the multipage example mounted beside FastAPI routes).
 
 Environment variables:
 
@@ -261,13 +266,16 @@ Environment variables:
 The script requires frontend dev dependencies (`playwright-core`, `axe-core`)
 under `src/stx/frontend/node_modules`, so run `pnpm install` there first. It
 saves screenshots and server logs to `tests/e2e/artifacts/` (git-ignored) and
-exits non-zero if any scenario fails. The 18 scenarios cover all 44 kinds,
+exits non-zero if any scenario fails. The 20 scenarios cover all 44 kinds,
 theme switching and persistence, rerun counts for dialogs, command palette,
 select/combobox, prompt chips, FilterBar, client/server DataGrid, toast
 lifecycle, zero-call auto-mount, console/asset health, axe structural scan
 (`color-contrast` and `region` disabled — see
-[capabilities-and-limitations.md](capabilities-and-limitations.md)), and
-`stx.App` health/security headers.
+[capabilities-and-limitations.md](capabilities-and-limitations.md)), `stx.App`
+health/security headers, the multipage FastAPI mount (`/api/pages`, `/healthz`,
+deep link) and the multipage UI itself (page navigation, persistent client
+theme, shared session state, hard deep link with only the two upstream
+Streamlit `_stcore` probe 404s allowed).
 
 If a previous run left a server behind, free the port or kill the process
 (`lsof -ti tcp:PORT | xargs kill -9` on macOS/Linux).
@@ -303,16 +311,16 @@ node tests/e2e/run.mjs
 .venv/bin/python -m twine check dist/*
 
 # 3. inspect the wheel contents
-unzip -l dist/streamlit_stx-0.1.1-py3-none-any.whl
+unzip -l dist/streamlit_stx-0.1.2-py3-none-any.whl
 # expect: stx/frontend/dist/{kit-*.js,runtime-*.js,style-*.css},
 #         stx/themes.json, stx/pyproject.toml, stx/*.py,
-#         streamlit_stx.py, streamlit_stx-0.1.1.dist-info/*
+#         streamlit_stx.py, streamlit_stx-0.1.2.dist-info/*
 #         and a separate pyproject.toml entry for V2 plugin discovery;
 #         no tests/ or examples/
 
 # 4. smoke-test the wheel in a throwaway venv (not the dev venv)
 python3 -m venv /tmp/stx-wheel-venv
-/tmp/stx-wheel-venv/bin/pip install dist/streamlit_stx-0.1.1-py3-none-any.whl
+/tmp/stx-wheel-venv/bin/pip install dist/streamlit_stx-0.1.2-py3-none-any.whl
 /tmp/stx-wheel-venv/bin/python -c "import stx, streamlit_stx; print(stx.__version__, stx.theme_count())"
 /tmp/stx-wheel-venv/bin/stx info
 ```
@@ -327,29 +335,31 @@ Use the API token from the environment (`TWINE_PASSWORD`, username
 `__token__`) or `~/.pypirc`:
 
 ```bash
-.venv/bin/python -m twine upload dist/streamlit_stx-0.1.1-py3-none-any.whl dist/streamlit_stx-0.1.1.tar.gz \
+.venv/bin/python -m twine upload dist/streamlit_stx-0.1.2-py3-none-any.whl dist/streamlit_stx-0.1.2.tar.gz \
   --username __token__
-pip install "streamlit-stx==0.1.1"   # then smoke-test in a clean venv
+pip install "streamlit-stx==0.1.2"   # then smoke-test in a clean venv
 ```
 
 Also verify the sdist installs and renders without Node (the sdist ships
-`dist/` too). `streamlit-stx` 0.1.0 and 0.1.1 are published on PyPI; GitHub
-installs (`pip install "git+https://github.com/aiboopathiraj/streamlit-stx.git"`)
-work too.
+`dist/` too). `streamlit-stx` 0.1.0, 0.1.1 and 0.1.2 are published on PyPI;
+GitHub installs
+(`pip install "git+https://github.com/aiboopathiraj/streamlit-stx.git"`) work
+too.
 
 ## Manual verification (no CI/CD)
 
 This repository intentionally includes no CI/CD workflow. Run the checks
 above locally before every push and release. Results recorded while releasing
-0.1.1 on macOS 12.7.6 (x86_64), Node 24.22.3, pnpm 11.0.9:
+0.1.2 on macOS 12.7.6 (x86_64), Node 24.22.3, pnpm 11.0.9:
 
-- **Python 3.13.5 / Streamlit 1.69.0**: `ruff` clean; `pytest -q` → 191
+- **Python 3.13.5 / Streamlit 1.69.0**: `ruff` clean; `pytest -q` → 195
   passed; frontend `pnpm typecheck` clean, `pnpm test` → 192 passed across 11
-  files, `pnpm build` reproducible; `node tests/e2e/run.mjs` → 18/18
+  files, `pnpm build` reproducible; `node tests/e2e/run.mjs` → 20/20
   scenarios; `python -m build` + `twine check` passed.
-- **Python 3.11.9 / Streamlit 1.60.0**: `pytest -q` → 189 passed, 2 skipped
-  (the two callable-entrypoint live tests, because upstream `st.App` lacks
-  callables before 1.69; script-path `stx.App` live tests pass).
+- **Python 3.11.9 / Streamlit 1.60.0**: `pytest -q` → 192 passed, 3 skipped
+  (the three callable-entrypoint live tests, because upstream `st.App` lacks
+  callables before 1.69; the script-path `stx.App`, FastAPI-mount and
+  multipage example tests pass).
 - **Packaging**: wheel, sdist and PyPI installs smoke-tested in clean Python
   3.13.5 / Streamlit 1.69.0 venvs (`stx info`, `AppTest` auto-mount, E2E
   against the wheel).
