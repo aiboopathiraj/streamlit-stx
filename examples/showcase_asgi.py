@@ -1,8 +1,8 @@
 """FastAPI mounted inside Streamlit's ``st.App`` (Streamlit-parent ASGI app).
 
 Run with Streamlit (its ``streamlit run`` ASGI discovery auto-detects the
-top-level ``app = st.App(...)``; verified on Streamlit 1.60.0, 1.67.0 and
-1.69.0)::
+top-level ``streamlit_app = st.App(...)``; verified on Streamlit 1.60.0,
+1.67.0 and 1.69.0)::
 
     streamlit run examples/showcase_asgi.py
 
@@ -17,27 +17,36 @@ Then try::
     curl -s http://localhost:8501/api/items      # FastAPI route
     curl -i http://localhost:8501/healthz        # stx health JSON + headers
     # open http://localhost:8501/ for the 44-kind showcase page
-    # open http://localhost:8501/api/docs for Swagger UI
+    # open http://localhost:8501/docs for Swagger UI
 
 ``examples/showcase.py`` stays a normal Streamlit script, so plain
 ``streamlit run examples/showcase.py`` keeps working on every supported
 Streamlit version. This module is the reverse of ``examples/showcase_api.py``:
-Streamlit owns ``/`` and FastAPI is mounted at ``/api``. Swagger UI and the
-OpenAPI document are served under the mount at ``/api/docs`` and
-``/api/openapi.json``.
+Streamlit stays at ``/`` and FastAPI is mounted beside it at ``/`` with
+``streamlit_app.mount("/", api)``. Both topologies therefore expose the same
+URLs: ``/api/health``, ``/api/items``, Swagger UI at ``/docs``, OpenAPI at
+``/openapi.json`` and ``/healthz``.
 
 Why ``st.App`` instead of ``stx.App`` here? Streamlit's ``streamlit run``
 AST discovery recognises a top-level ``st.App(...)`` assignment, not
 ``stx.App(...)``. ``stx.standard_routes()`` and ``stx.standard_middleware()``
 give the plain ``st.App`` the same ``/healthz`` endpoint, security headers and
 Safari < 18.4 browser-compat shim that ``stx.App`` adds automatically.
+Importing ``stx`` also adds ``.mount()`` to plain ``st.App``, so FastAPI is
+attached with the same syntax as ``api.mount("/", streamlit_app)``:
+``streamlit_app.mount("/", api)``. A root mount keeps Streamlit's own ``/``,
+internals, auth and static assets first, and hands paths matching FastAPI's
+routes (or their top-level prefixes, so ``/api/missing`` returns FastAPI's
+JSON 404) to FastAPI.
 
-FastAPI is optional (``pip install "streamlit-stx[app]"``); without it the
+FastAPI is optional (``pip install "streamlit-stx[app]==1.1.0"``); without it the
 ``/api/*`` routes are absent and the page + ``/healthz`` still work.
 
-Starlette's ``Mount`` does not run a mounted sub-app's lifespan. This example's
-FastAPI app has no lifespan hooks; if yours needs startup/shutdown logic, run
-``api.router.lifespan_context(api)`` inside ``st.App``'s ``lifespan=`` hook.
+``.mount()`` follows Starlette's mount semantics (including for the root mount):
+it does not run a mounted sub-app's lifespan. This example's FastAPI app has no
+lifespan hooks; if yours needs
+startup/shutdown logic, run ``api.router.lifespan_context(api)`` inside
+``st.App``'s ``lifespan=`` hook.
 """
 
 from __future__ import annotations
@@ -47,7 +56,6 @@ from pathlib import Path
 from typing import Any
 
 import streamlit as st
-from starlette.routing import Mount
 
 import stx
 
@@ -93,28 +101,31 @@ else:
         from fastapi import FastAPI
     except ImportError:  # pragma: no cover - FastAPI is optional for this example
         api = None
-        routes: list[Any] = []
     else:
         api = FastAPI(title="stx showcase API (mounted in Streamlit)")
 
-        @api.get("/health")
+        @api.get("/api/health")
         def api_health() -> dict[str, Any]:
             return {"status": "ok", "rows": len(_load_items())}
 
-        @api.get("/items")
+        @api.get("/api/items")
         def api_items() -> dict[str, Any]:
             return {"items": _load_items()}
 
-        # Mount under /api: FastAPI's Swagger UI and OpenAPI document become
-        # /api/docs and /api/openapi.json. stx.standard_routes() prepends
-        # /healthz, then comes the mount, then Streamlit's own catch-all routes.
-        routes = [Mount("/api", app=api)]
-
-    app = st.App(
+    streamlit_app = st.App(
         SHOWCASE,
-        routes=stx.standard_routes(routes),
+        routes=stx.standard_routes(),
         middleware=stx.standard_middleware(),
     )
+    if api is not None:
+        # Same root-mount syntax as api.mount("/", streamlit_app). Streamlit
+        # keeps "/" and its internals; FastAPI serves its routes beside it
+        # (/api/health, /api/items, /docs, /openapi.json).
+        streamlit_app.mount("/", api)
+
+    # Alias for `uvicorn examples.showcase_asgi:app`; `streamlit run` ASGI
+    # discovery finds the preferred `streamlit_app` assignment directly.
+    app = streamlit_app
 
     if __name__ == "__main__":
         app.run(

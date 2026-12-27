@@ -27,7 +27,7 @@ mounts it on FastAPI:
   so ``/api/*``, ``/docs`` and ``/openapi.json`` stay on FastAPI and every other
   path reaches Streamlit.
 
-FastAPI is optional (``pip install "streamlit-stx[app]"``); without it,
+FastAPI is optional (``pip install "streamlit-stx[app]==1.1.0"``); without it,
 ``python examples/showcase_api.py`` starts the standalone ``stx.App`` (health
 endpoint + showcase page) without the ``/api/*`` routes.
 """

@@ -93,7 +93,7 @@ def test_showcase_asgi_example_is_discovered_as_asgi_app() -> None:
         pytest.skip("showcase_asgi.py not present")
     result = _discover_asgi_app(path)
     assert result.is_asgi_app
-    assert result.app_name == "app"
+    assert result.app_name == "streamlit_app"
 
 
 def test_showcase_asgi_imports_without_fastapi() -> None:
@@ -360,14 +360,19 @@ def _assert_showcase_asgi_endpoints(base: str) -> None:
     assert items[0] == {"name": "Row 01", "team": "Core", "score": 1, "active": False}
     assert items[7] == {"name": "Row 08", "team": "Ops", "score": 60, "active": True}
 
-    status, headers, body = _get(base + "/api/openapi.json")
+    status, headers, body = _get(base + "/api/missing")
+    assert status == 404
+    assert headers["content-type"].startswith("application/json")
+    assert json.loads(body) == {"detail": "Not Found"}
+
+    status, headers, body = _get(base + "/openapi.json")
     assert status == 200
     assert headers["content-type"].startswith("application/json")
     document = json.loads(body)
-    assert list(document["paths"]) == ["/health", "/items"]
+    assert list(document["paths"]) == ["/api/health", "/api/items"]
     assert "mounted in Streamlit" in document["info"]["title"]
 
-    status, headers, body = _get(base + "/api/docs")
+    status, headers, body = _get(base + "/docs")
     assert status == 200
     assert headers["content-type"].startswith("text/html")
     assert b"Swagger UI" in body
@@ -405,11 +410,11 @@ def test_showcase_asgi_runs_through_streamlit_run_asgi_discovery() -> None:
         assert status == 200
         assert body.strip() == b"ok"
 
-        # Swagger lives under the /api mount; /docs falls through to Streamlit.
+        # A root mount gives the same Swagger URL as the FastAPI-parent example.
         status, headers, body = _get(base + "/docs")
         assert status == 200
         assert headers["content-type"].startswith("text/html")
-        assert b"<html" in body.lower()
+        assert b"Swagger UI" in body
 
 
 def test_multipage_api_mounts_every_page_beside_fastapi_routes() -> None:

@@ -5,6 +5,62 @@ All notable changes to `streamlit-stx` are documented here. The format follows
 to follow [Semantic Versioning](https://semver.org/) from 1.0 onward. Pre-1.0
 releases may change APIs.
 
+## [1.1.0] — 2026-12-27
+
+Symmetric mounting: `streamlit_app.mount("/", api)` now works beside FastAPI's
+`api.mount("/", streamlit_app)`, so either framework can own `/` with the same
+call shape and both topologies expose the same public URLs.
+
+> PyPI also lists 1.1.1, an earlier-published release that predates the
+> symmetric root mount. Because 1.1.1 sorts above 1.1.0, install
+> `streamlit-stx==1.1.0` (the prototype's `requirements.txt` excludes 1.1.1)
+> until a later release supersedes it.
+
+### Added
+
+- **`.mount(path, app, name=None)` on `stx.App` and plain `st.App`.** `stx`
+  adds the method to `st.App` when imported (so a top-level
+  `streamlit_app = st.App(...)` assignment stays discoverable by
+  `streamlit run`). It appends the route to Streamlit's user route list and
+  runs Streamlit's own route validation, rolling back on failure; mounts are
+  rejected after the first request. Paths must start with `/`.
+  - `streamlit_app.mount("/", api)` adds `_RootMountRoute`: Streamlit keeps
+    `/`, its internals (`/_stcore`, `/media`, `/component`, `/static`,
+    `/auth`, `/app/static`), auth and static shell files; the mounted app is
+    claimed when one of its routes matches (including wrong-method
+    partial matches) or when the path is under the literal top-level prefix
+    of one of its routes. FastAPI therefore serves `/api/health`,
+    `/api/items`, `/api/missing` (JSON 404), `/docs` and `/openapi.json`
+    beside Streamlit. Raw ASGI apps without `.routes` handle all
+    non-Streamlit paths.
+  - `streamlit_app.mount("/api", api)` keeps the previous prefix-mount
+    behavior (a regular Starlette `Mount`; Swagger UI at `/api/docs`).
+  - FastAPI remains optional: without it, skip the mount and the page plus
+    `/healthz` still work, with `/api/*` falling through to Streamlit.
+- **Tests**: root-mount unit tests (delegation, docs/OpenAPI/404 prefix
+  handling, Streamlit namespace protection, raw-ASGI fallback, validation,
+  post-start rejection) and live tests for both `stx.App` and plain `st.App`
+  including no-FastAPI fallback; `examples/showcase_asgi.py` now uses
+  `streamlit_app.mount("/", api)` with `/api/health`, `/api/items`, `/docs`
+  and `/openapi.json` (231 Python tests total; 228 passed + 3 skipped on
+  Streamlit 1.60.0 and 1.67.0).
+
+### Changed
+
+- Documentation, examples and `examples/showcase_asgi.py` use the symmetric
+  `streamlit_app.mount("/", api)` / `api.mount("/", streamlit_app)` call and
+  the shared URLs `/api/health`, `/api/items`, Swagger UI `/docs`, OpenAPI
+  `/openapi.json`, `/healthz`.
+
+### Known limitations
+
+- Mounted apps do not run their own lifespan (Starlette `Mount` behavior,
+  including the root mount): compose FastAPI startup/shutdown in
+  `st.App(..., lifespan=...)` under the Streamlit-parent topology.
+- `.mount()` reads `st.App`'s existing route storage (`_user_routes`,
+  `_validate_routes`) defensively and raises a clear `RuntimeError` if a
+  future Streamlit renames them; one `st.App` per process still applies.
+
 ## [1.1.1] — 2026-12-27
 
 Final stable release. Adds the reverse topology (Streamlit `st.App` parent with
@@ -306,6 +362,7 @@ First beta release; published to PyPI and installable from GitHub / source.
   client-side switching, no `prefers-color-scheme` auto-switching.
 
 [1.1.1]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.1.1
+[1.1.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.1.0
 [1.0.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.0.0
 [0.1.3]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v0.1.3
 [0.1.2]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v0.1.2

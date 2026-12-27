@@ -852,7 +852,7 @@ try {
     expect(health.status === 200, `health status ${health.status}`)
     const body = await health.json()
     expect(body.status === "ok" && body.service === "streamlit-stx", `unexpected health body: ${JSON.stringify(body)}`)
-    expect(body.version === "1.1.1" && typeof body.streamlit === "string" && typeof body.uptime_seconds === "number", `unexpected health fields: ${JSON.stringify(body)}`)
+    expect(body.version === "1.1.0" && typeof body.streamlit === "string" && typeof body.uptime_seconds === "number", `unexpected health fields: ${JSON.stringify(body)}`)
     expect(health.headers.get("content-type")?.includes("application/json"), "health content-type not JSON")
     expect(health.headers.get("cache-control") === "no-store", `cache-control=${health.headers.get("cache-control")}`)
     expect(health.headers.get("x-content-type-options") === "nosniff", "missing nosniff on health")

@@ -4,12 +4,18 @@
 top of Streamlit's own public ``st.App`` class (available since Streamlit
 1.60):
 
-* a JSON health endpoint (default ``GET /healthz``), and
-* conservative security headers on every HTTP response.
+* a JSON health endpoint (default ``GET /healthz``),
+* conservative security headers on every HTTP response, and
+* a ``.mount(path, app)`` helper matching FastAPI/Starlette so either
+  framework can be the parent: ``streamlit_app.mount("/", api)`` and
+  ``api.mount("/", streamlit_app)`` are symmetric. Mounting at ``"/"`` from
+  Streamlit keeps Streamlit's own routes first and sends API routes (plus
+  paths under their top-level prefix) to the mounted app. Importing ``stx``
+  adds ``.mount()`` to plain ``st.App`` as well (``stx.App`` inherits it).
 
 Everything else (routes, middleware, lifespan hooks, secrets, error handlers,
 ``app.run()``, ``app.lifespan()`` for mounting on FastAPI/Starlette) is
-forwarded unchanged to ``st.App``. No private Streamlit attributes are touched.
+forwarded unchanged to ``st.App``.
 
 Version note: Streamlit's ``st.App`` only accepted a script path until
 Streamlit 1.69 added zero-argument callable entrypoints. On Streamlit
@@ -31,7 +37,7 @@ import streamlit as st
 from starlette.datastructures import MutableHeaders
 from starlette.middleware import Middleware
 from starlette.responses import JSONResponse
-from starlette.routing import BaseRoute, Route
+from starlette.routing import BaseRoute, Match, Mount, Route
 
 from . import __version__
 from ._compat import BrowserCompatMiddleware
@@ -112,6 +118,150 @@ def _route_path(route: Any) -> str | None:
         # Mounted routes; don't try to be clever about nested paths.
         return getattr(route, "path_format", None) or getattr(route, "path", None)
     return str(path) if path is not None else None
+
+
+# Streamlit-owned paths that stay reachable when another app is mounted at "/".
+# An API app's catch-all route must not shadow Streamlit's index, internals,
+# auth endpoints or static shell files.
+_STREAMLIT_ROOT_PREFIXES = (
+    "/_stcore",
+    "/media",
+    "/component",
+    "/static",
+    "/auth",
+    "/app/static",
+)
+_STREAMLIT_ROOT_FILES = frozenset(
+    {"/oauth2callback", "/manifest.json", "/favicon.png", "/index.html"}
+)
+
+
+def _scope_route_path(scope: Mapping[str, Any]) -> str:
+    path = str(scope.get("path", "/"))
+    root_path = str(scope.get("root_path", "") or "")
+    if root_path and path.startswith(root_path):
+        remainder = path[len(root_path) :]
+        if remainder == "":
+            return ""
+        if remainder.startswith("/"):
+            return remainder
+    return path
+
+
+def _streamlit_owns_path(path: str) -> bool:
+    if path in ("", "/") or path in _STREAMLIT_ROOT_FILES:
+        return True
+    return any(path == prefix or path.startswith(prefix + "/") for prefix in _STREAMLIT_ROOT_PREFIXES)
+
+
+def _top_level_prefix(path: str) -> str | None:
+    segment = path[1:].split("/", 1)[0] if path.startswith("/") else ""
+    if not segment or "{" in segment or "}" in segment:
+        return None
+    return "/" + segment
+
+
+class _RootMountRoute(BaseRoute):
+    """Mount an ASGI app at ``/`` beside Streamlit, without shadowing it.
+
+    Starlette's ``Mount("/", app)`` as a user route would be matched before
+    Streamlit's index, health, WebSocket and static routes and hide the UI.
+    This route is considered first too, but only claims a request when the
+    mounted app has a matching route (or the path is under the same top-level
+    prefix as one of its routes, so ``/api/missing`` still gets the API's JSON
+    404 and FastAPI's ``/docs``/``/openapi.json`` are reachable). Everything
+    else falls through to Streamlit: the parent keeps ``/`` and its reserved
+    namespaces. Raw ASGI apps without ``routes`` handle every other path.
+    """
+
+    path = "/"
+
+    def __init__(self, app: Any, name: str | None = None) -> None:
+        self.app = app
+        self.name = name
+        routes = getattr(app, "routes", None)
+        self._routes: list[Any] | None = list(routes) if routes is not None else None
+        prefixes: list[str] = []
+        for route in self._routes or ():
+            prefix = _top_level_prefix(str(getattr(route, "path", "") or ""))
+            if prefix and prefix not in prefixes:
+                prefixes.append(prefix)
+        self._prefixes = tuple(prefixes)
+
+    def _claims(self, scope: Mapping[str, Any]) -> bool:
+        path = _scope_route_path(scope)
+        if _streamlit_owns_path(path):
+            return False
+        if self._routes is None:
+            return True
+        child_scope = dict(scope)
+        child_scope["path"] = path
+        child_scope["root_path"] = ""
+        for route in self._routes:
+            match, _ = route.matches(child_scope)
+            if match is not Match.NONE:
+                return True
+        return any(path == prefix or path.startswith(prefix + "/") for prefix in self._prefixes)
+
+    def matches(self, scope: Mapping[str, Any]) -> tuple[Match, dict[str, Any]]:
+        if scope.get("type") not in ("http", "websocket"):
+            return Match.NONE, {}
+        if not self._claims(scope):
+            return Match.NONE, {}
+        return Match.FULL, {"endpoint": self.app}
+
+    async def handle(self, scope: Any, receive: Any, send: Any) -> None:
+        await self.app(scope, receive, send)
+
+
+def _streamlit_app_mount(
+    self: Any,
+    path: str,
+    app: Any,
+    name: str | None = None,
+) -> None:
+    """Mount another ASGI app (FastAPI, Starlette, ...) at ``path``.
+
+    Mirrors ``FastAPI.mount(path, app, name=None)``/Starlette's ``mount`` so
+    both topologies share one syntax::
+
+        streamlit_app = stx.App("app.py")
+        streamlit_app.mount("/", api)         # API routes beside Streamlit's
+        streamlit_app.mount("/api", api)      # everything under /api
+
+        api.mount("/", streamlit_app)         # FastAPI/Starlette parent
+
+    Call ``mount()`` after constructing the app and before it handles its
+    first request. Routes already registered keep precedence. Mounting at
+    ``"/"`` keeps Streamlit's own routes first (``/``, static assets,
+    ``/_stcore/*``, ``/media/*``, ``/component/*``, ``/static/*``, auth and
+    ``/app/static/*``) and sends requests to the mounted app when it has a
+    matching route, or under the top-level path prefix of one of its routes
+    (so FastAPI's ``/docs``, ``/openapi.json`` and JSON 404s work). Importing
+    ``stx`` adds this method to plain ``st.App`` too.
+    """
+    if getattr(self, "_starlette_app", None) is not None:
+        raise RuntimeError(
+            "mount() must be called before the Streamlit app handles its first request."
+        )
+    if not isinstance(path, str) or not path.startswith("/"):
+        raise ValueError(f"mount path must start with '/', got {path!r}")
+    mounted: BaseRoute
+    if path.rstrip("/") == "":
+        mounted = _RootMountRoute(app, name=name)
+    else:
+        mounted = Mount(path, app=app, name=name)
+    user_routes = getattr(self, "_user_routes", None)
+    if not isinstance(user_routes, list):
+        raise RuntimeError("This Streamlit App does not support mounting routes.")
+    user_routes.append(mounted)
+    validate = getattr(self, "_validate_routes", None)
+    if callable(validate):
+        try:
+            validate()
+        except Exception:
+            user_routes.pop()
+            raise
 
 
 try:  # st.App is exported by Streamlit >= 1.60; keep the rest of stx importable on older versions.
@@ -260,6 +410,10 @@ def standard_middleware(
 
 
 if _StreamlitApp is not None:
+    if not hasattr(_StreamlitApp, "mount"):
+        # Let plain `st.App(...)` (needed for `streamlit run` ASGI discovery)
+        # use the same `.mount(path, app)` syntax as FastAPI/Starlette.
+        _StreamlitApp.mount = _streamlit_app_mount
 
     class App(_StreamlitApp):
         """``st.App`` plus ``/healthz`` and conservative security headers.
@@ -377,6 +531,17 @@ if _StreamlitApp is not None:
                 headers={"Cache-Control": "no-store"},
             )
 
+        def mount(self, path: str, app: Any, name: str | None = None) -> None:
+            """Mount another ASGI app (e.g. FastAPI) at ``path``.
+
+            Same call shape as ``api.mount(path, app)``; call before the app
+            handles its first request. Existing routes keep precedence.
+            ``app.mount("/", api)`` keeps Streamlit at ``/`` and serves the
+            API's routes beside it (``/api/...``, ``/docs``, ...);
+            ``app.mount("/api", api)`` serves the whole API under ``/api``.
+            """
+            _streamlit_app_mount(self, path, app, name=name)
+
         @property
         def healthz_path(self) -> str | None:
             """Path of the built-in health endpoint (``None`` if disabled)."""
@@ -396,6 +561,12 @@ else:  # pragma: no cover - exercised only on old Streamlit
         def __init__(self, *args: Any, **kwargs: Any) -> None:
             raise RuntimeError(
                 "stx.App requires Streamlit's st.App, available in Streamlit >= 1.60. "
+                "Upgrade Streamlit or run the script with `streamlit run` instead."
+            )
+
+        def mount(self, *args: Any, **kwargs: Any) -> None:
+            raise RuntimeError(
+                "stx.App.mount requires Streamlit's st.App, available in Streamlit >= 1.60. "
                 "Upgrade Streamlit or run the script with `streamlit run` instead."
             )
 

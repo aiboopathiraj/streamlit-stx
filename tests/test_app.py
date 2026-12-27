@@ -18,7 +18,7 @@ import pytest
 import streamlit as st
 from starlette.middleware import Middleware
 from starlette.responses import JSONResponse, PlainTextResponse
-from starlette.routing import Route
+from starlette.routing import Match, Mount, Route
 
 import stx
 from stx import app as app_module
@@ -247,6 +247,166 @@ def test_standard_middleware_order_and_options() -> None:
         stx.standard_middleware(browser_compat="yes")  # type: ignore[arg-type]
     with pytest.raises(TypeError):
         stx.standard_middleware(security_headers="strict")  # type: ignore[arg-type]
+
+
+def test_mount_is_available_on_plain_and_stx_app(tmp_path: Path) -> None:
+    page = tmp_path / "page.py"
+    page.write_text("import streamlit as st\nst.title('mounted')\n", encoding="utf-8")
+
+    async def sub_app(scope: Any, receive: Any, send: Any) -> None:  # pragma: no cover
+        pass
+
+    for factory in (st.App, stx.App):
+        instance = factory(page)
+        assert callable(getattr(instance, "mount", None))
+        instance.mount("/api", sub_app, name="api-sub")
+        mounts = [route for route in instance._user_routes if isinstance(route, Mount)]
+        assert [route.path for route in mounts] == ["/api"]
+        assert mounts[0].name == "api-sub"
+
+
+def test_mount_validates_paths_and_requires_pre_start(tmp_path: Path) -> None:
+    page = tmp_path / "page.py"
+    page.write_text("import streamlit as st\nst.title('mounted')\n", encoding="utf-8")
+
+    async def sub_app(scope: Any, receive: Any, send: Any) -> None:  # pragma: no cover
+        pass
+
+    instance = stx.App(page)
+    before = list(instance._user_routes)
+    with pytest.raises(ValueError, match="must start with"):
+        instance.mount("api", sub_app)
+    with pytest.raises(ValueError, match="reserved Streamlit route prefix"):
+        instance.mount("/_stcore/evil", sub_app)
+    assert instance._user_routes == before
+
+    instance._starlette_app = object()
+    with pytest.raises(RuntimeError, match="before the Streamlit app handles"):
+        instance.mount("/api", sub_app)
+
+
+def _match_scope(path: str, *, method: str = "GET", kind: str = "http") -> dict[str, Any]:
+    scope: dict[str, Any] = {
+        "type": kind,
+        "path": path,
+        "root_path": "",
+        "headers": [],
+        "query_string": b"",
+    }
+    if kind == "http":
+        scope["method"] = method
+    return scope
+
+
+def test_mount_at_root_delegates_api_paths_and_keeps_streamlit_paths(tmp_path: Path) -> None:
+    from starlette.applications import Starlette
+
+    async def ok(request: Any) -> JSONResponse:  # pragma: no cover - matching only
+        return JSONResponse({"ok": True})
+
+    api = Starlette(routes=[Route("/api/health", ok), Route("/api/items", ok)])
+    page = tmp_path / "page.py"
+    page.write_text("import streamlit as st\nst.title('root mounted')\n", encoding="utf-8")
+
+    instance = stx.App(page)
+    instance.mount("/", api, name="api")
+    # The standard /healthz route is registered before the root mount.
+    assert instance._user_routes[0].path == "/healthz"
+    root_route = instance._user_routes[-1]
+    assert root_route.path == "/"
+    assert root_route.name == "api"
+    assert not isinstance(root_route, Mount)
+
+    for path in ("/api/health", "/api/items", "/api/missing"):
+        assert root_route.matches(_match_scope(path))[0] is Match.FULL, path
+    # A path match with the wrong method still reaches the API for its 405.
+    assert root_route.matches(_match_scope("/api/health", method="POST"))[0] is Match.FULL
+
+    for path in (
+        "/",
+        "/healthz",
+        "/_stcore/health",
+        "/_stcore",
+        "/media/file.png",
+        "/component/thing",
+        "/static/js/main.js",
+        "/app/static/file.txt",
+        "/auth/login",
+        "/oauth2callback",
+        "/manifest.json",
+        "/favicon.png",
+        "/unclaimed",
+    ):
+        assert root_route.matches(_match_scope(path))[0] is Match.NONE, path
+
+
+def test_mount_at_root_supports_fastapi_docs_and_api_404_prefix(tmp_path: Path) -> None:
+    pytest.importorskip("fastapi")
+    from fastapi import FastAPI
+
+    api = FastAPI()
+
+    @api.get("/api/health")
+    def api_health() -> dict[str, bool]:  # pragma: no cover - matching only
+        return {"ok": True}
+
+    page = tmp_path / "page.py"
+    page.write_text("import streamlit as st\nst.title('root mounted')\n", encoding="utf-8")
+    instance = stx.App(page)
+    instance.mount("/", api)
+    root_route = instance._user_routes[-1]
+
+    for path in ("/api/health", "/api/missing", "/docs", "/openapi.json", "/redoc"):
+        assert root_route.matches(_match_scope(path))[0] is Match.FULL, path
+    assert root_route.matches(_match_scope("/"))[0] is Match.NONE
+    assert root_route.matches(_match_scope("/healthz"))[0] is Match.NONE
+
+
+def test_mount_at_root_api_catch_all_does_not_shadow_streamlit_namespaces(tmp_path: Path) -> None:
+    from starlette.applications import Starlette
+
+    async def catch_all(request: Any) -> JSONResponse:  # pragma: no cover - matching only
+        return JSONResponse({"ok": True})
+
+    api = Starlette(routes=[Route("/{path:path}", catch_all)])
+    page = tmp_path / "page.py"
+    page.write_text("import streamlit as st\nst.title('root mounted')\n", encoding="utf-8")
+    instance = stx.App(page)
+    instance.mount("/", api)
+    root_route = instance._user_routes[-1]
+
+    # The catch-all still serves ordinary API paths...
+    assert root_route.matches(_match_scope("/api/anything"))[0] is Match.FULL
+    # ...but Streamlit's index, internals, auth and static shell stay reachable.
+    for path in (
+        "/",
+        "/_stcore/health",
+        "/media/file.png",
+        "/component/thing",
+        "/static/js/main.js",
+        "/app/static/file.txt",
+        "/auth/login",
+        "/oauth2callback",
+        "/manifest.json",
+        "/favicon.png",
+    ):
+        assert root_route.matches(_match_scope(path))[0] is Match.NONE, path
+
+
+def test_mount_at_root_raw_asgi_app_handles_non_streamlit_paths(tmp_path: Path) -> None:
+    async def raw_app(scope: Any, receive: Any, send: Any) -> None:  # pragma: no cover
+        pass
+
+    page = tmp_path / "page.py"
+    page.write_text("import streamlit as st\nst.title('root mounted')\n", encoding="utf-8")
+    instance = stx.App(page)
+    instance.mount("/", raw_app)
+    root_route = instance._user_routes[-1]
+
+    assert root_route.matches(_match_scope("/api/anything"))[0] is Match.FULL
+    assert root_route.matches(_match_scope("/healthz"))[0] is Match.FULL
+    for path in ("/", "/_stcore/health", "/static/js/main.js", "/manifest.json"):
+        assert root_route.matches(_match_scope(path))[0] is Match.NONE, path
 
 
 # ---------------------------------------------------------------------------
@@ -924,3 +1084,177 @@ def test_live_callable_entrypoint_supports_native_multipage(tmp_path: Path) -> N
             assert b"<html" in body.lower(), path
             assert headers["x-frame-options"] == "SAMEORIGIN", path
             assert headers["x-content-type-options"] == "nosniff", path
+
+
+MOUNT_LIVE_SOURCE = """
+from fastapi import FastAPI
+
+import stx
+
+
+api = FastAPI(title="mounted api")
+
+
+@api.get("/ping")
+def ping() -> dict[str, bool]:
+    return {"pong": True}
+
+
+app = stx.App("page_main.py")
+app.mount("/api", api)
+"""
+
+PLAIN_MOUNT_LIVE_SOURCE = """
+from fastapi import FastAPI
+import streamlit as st
+
+import stx
+
+
+api = FastAPI(title="plain mounted api")
+
+
+@api.get("/ping")
+def ping() -> dict[str, bool]:
+    return {"pong": True}
+
+
+streamlit_app = st.App(
+    "page_main.py",
+    routes=stx.standard_routes(),
+    middleware=stx.standard_middleware(),
+)
+streamlit_app.mount("/api", api)
+app = streamlit_app
+"""
+
+
+@pytest.mark.parametrize("source", [MOUNT_LIVE_SOURCE, PLAIN_MOUNT_LIVE_SOURCE], ids=["stx-app", "plain-st-app"])
+def test_live_mount_serves_mounted_fastapi_beside_streamlit(tmp_path: Path, source: str) -> None:
+    pytest.importorskip("fastapi")
+    with _serve(
+        tmp_path,
+        source,
+        module_name="stx_live_mount",
+        page_source=PAGE_SOURCE,
+    ) as base:
+        status, headers, body = _get(base + "/api/ping")
+        assert status == 200
+        assert json.loads(body) == {"pong": True}
+        assert headers["x-content-type-options"] == "nosniff"
+        assert headers["x-frame-options"] == "SAMEORIGIN"
+
+        status, _, body = _get(base + "/api/openapi.json")
+        assert status == 200
+        assert "/ping" in json.loads(body)["paths"]
+
+        status, headers, body = _get(base + "/healthz")
+        assert status == 200
+        assert json.loads(body)["version"] == stx.__version__
+        assert headers["cache-control"] == "no-store"
+
+        status, headers, body = _get(base + "/")
+        assert status == 200
+        assert b"<html" in body.lower()
+        assert b"data-stx-browser-compat" in body
+        assert headers["x-frame-options"] == "SAMEORIGIN"
+
+
+ROOT_MOUNT_LIVE_SOURCE = """
+from fastapi import FastAPI
+
+import stx
+
+
+api = FastAPI(title="root mounted api")
+
+
+@api.get("/api/ping")
+def ping() -> dict[str, bool]:
+    return {"pong": True}
+
+
+app = stx.App("page_main.py")
+app.mount("/", api)
+"""
+
+PLAIN_ROOT_MOUNT_LIVE_SOURCE = """
+from fastapi import FastAPI
+import streamlit as st
+
+import stx
+
+
+api = FastAPI(title="plain root mounted api")
+
+
+@api.get("/api/ping")
+def ping() -> dict[str, bool]:
+    return {"pong": True}
+
+
+streamlit_app = st.App(
+    "page_main.py",
+    routes=stx.standard_routes(),
+    middleware=stx.standard_middleware(),
+)
+streamlit_app.mount("/", api)
+app = streamlit_app
+"""
+
+
+@pytest.mark.parametrize(
+    "source",
+    [ROOT_MOUNT_LIVE_SOURCE, PLAIN_ROOT_MOUNT_LIVE_SOURCE],
+    ids=["stx-app", "plain-st-app"],
+)
+def test_live_root_mount_serves_api_beside_streamlit(tmp_path: Path, source: str) -> None:
+    pytest.importorskip("fastapi")
+    with _serve(
+        tmp_path,
+        source,
+        module_name="stx_live_root_mount",
+        page_source=PAGE_SOURCE,
+    ) as base:
+        # API routes, FastAPI docs and API 404s all reach FastAPI.
+        status, headers, body = _get(base + "/api/ping")
+        assert status == 200
+        assert json.loads(body) == {"pong": True}
+        assert headers["x-content-type-options"] == "nosniff"
+        assert headers["x-frame-options"] == "SAMEORIGIN"
+
+        status, _, body = _get(base + "/api/missing")
+        assert status == 404
+        assert json.loads(body) == {"detail": "Not Found"}
+
+        status, _, body = _get(base + "/docs")
+        assert status == 200
+        assert b"swagger" in body.lower()
+
+        status, _, body = _get(base + "/openapi.json")
+        assert status == 200
+        assert "/api/ping" in json.loads(body)["paths"]
+
+        # Streamlit keeps its index, health, healthz and static shell.
+        status, headers, body = _get(base + "/")
+        assert status == 200
+        assert b"<html" in body.lower()
+        assert b"data-stx-browser-compat" in body
+        assert headers["x-frame-options"] == "SAMEORIGIN"
+
+        status, _, body = _get(base + "/_stcore/health")
+        assert status == 200
+        assert body == b"ok"
+
+        status, headers, body = _get(base + "/healthz")
+        assert status == 200
+        assert json.loads(body)["version"] == stx.__version__
+        assert headers["cache-control"] == "no-store"
+
+        status, headers, body = _get(base + "/manifest.json")
+        assert status == 200
+        assert headers["content-type"].startswith("application/json")
+
+        status, _, body = _get(base + "/unclaimed")
+        assert status == 200
+        assert b"<html" in body.lower()
