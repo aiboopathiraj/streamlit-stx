@@ -1343,3 +1343,217 @@ def test_root_mount_automatically_wraps_mounted_api_with_cloud_proxy_middleware(
     assert cloud_err.status_code == 400
     assert cloud_err.json()["original_status"] in {401, 403}
 
+
+def test_fastapi_mount_automatically_configures_cloud_proxy_middleware(
+    tmp_path: Path,
+) -> None:
+    pytest.importorskip("fastapi")
+    from fastapi import Depends, FastAPI
+    from fastapi.security import OAuth2PasswordBearer
+    from starlette.testclient import TestClient
+
+    page = tmp_path / "page.py"
+    page.write_text("import streamlit as st\nst.title('ok')\n", encoding="utf-8")
+    streamlit_app = stx.App(page)
+
+    api = FastAPI(title="Stock FastAPI parent")
+    oauth2_dep = Depends(OAuth2PasswordBearer(tokenUrl="/api/auth/token"))
+
+    @api.post("/api/auth/token")
+    def token_endpoint() -> dict[str, str]:
+        return {"access_token": "jwt-from-oauth2", "token_type": "bearer"}
+
+    @api.get("/api/me")
+    def me(token: str = oauth2_dep) -> dict[str, str]:
+        return {"token": token}
+
+    # No explicit configure_fastapi(api) call: mounting stx.App wires CloudProxyMiddleware.
+    api.mount("/", streamlit_app)
+    assert sum(1 for m in api.user_middleware if m.cls is stx.CloudProxyMiddleware) == 1
+
+    # Emulate Community Cloud's /~/+/ edge proxy: strip /~/+/ without setting root_path,
+    # strip Authorization/Cookie/X-* headers, and mask 401/403/422/429 with 500.
+    async def cloud_proxy_emulator(scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope["type"] != "http":
+            await api(scope, receive, send)
+            return
+        proxied = dict(scope)
+        path = str(proxied.get("path", "/"))
+        if path.startswith("/~/+/"):
+            proxied["path"] = path[len("/~/+") :]
+        elif path == "/~/+":
+            proxied["path"] = "/"
+        proxied["root_path"] = ""
+        stripped = {b"authorization", b"cookie", b"x-auth-token", b"x-api-key"}
+        headers = [(k, v) for k, v in (proxied.get("headers") or ()) if k.lower() not in stripped]
+        proxied["headers"] = headers
+
+        async def send_masked(message: dict[str, Any]) -> None:
+            if message.get("type") == "http.response.start" and message.get("status") in {
+                401,
+                403,
+                422,
+                429,
+            }:
+                await send(
+                    {
+                        "type": "http.response.start",
+                        "status": 500,
+                        "headers": [(b"content-type", b"text/plain")],
+                    }
+                )
+                await send(
+                    {"type": "http.response.body", "body": b"Internal server error.", "more_body": False}
+                )
+                return
+            await send(message)
+
+        await api(proxied, receive, send_masked)
+
+    client = TestClient(cloud_proxy_emulator)
+    cloud_hdr = {"Host": "demo.streamlit.app"}
+
+    # Stock /~/+/docs serves the Cloud Swagger shim + no-referrer policy.
+    docs = client.get("/~/+/docs", headers=cloud_hdr)
+    assert docs.status_code == 200
+    assert docs.headers.get("referrer-policy") == "no-referrer"
+    assert b"data-stx-cloud-swagger" in docs.content
+
+    # Unauthenticated request returns FastAPI JSON 400 (instead of Cloud-masked 500).
+    unauth = client.get("/~/+/api/me", headers=cloud_hdr)
+    assert unauth.status_code == 400
+    assert unauth.json()["original_status"] == 401
+
+    # Stripped Authorization header alone fails; ?access_token= passes proxy and authenticates.
+    stripped_auth = client.get(
+        "/~/+/api/me", headers={**cloud_hdr, "Authorization": "Bearer jwt-from-oauth2"}
+    )
+    assert stripped_auth.status_code == 400
+
+    ok_auth = client.get(
+        "/~/+/api/me", headers=cloud_hdr, params={"access_token": "jwt-from-oauth2"}
+    )
+    assert ok_auth.status_code == 200
+    assert ok_auth.json() == {"token": "jwt-from-oauth2"}
+
+
+def test_custom_docs_url_also_receives_swagger_cloud_shim() -> None:
+    pytest.importorskip("fastapi")
+    from fastapi import FastAPI
+    from starlette.testclient import TestClient
+
+    api = FastAPI(docs_url="/swagger")
+    stx.configure_fastapi(api)
+    client = TestClient(api)
+    resp = client.get("/swagger")
+    assert resp.status_code == 200
+    assert b"data-stx-cloud-swagger" in resp.content
+
+
+def test_swagger_cloud_shim_rewrites_urls_oauth2_and_headers_in_node() -> None:
+    pytest.importorskip("fastapi")
+    import os
+    import shutil
+
+    from fastapi import FastAPI
+    from starlette.testclient import TestClient
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not available for JS shim execution test")
+
+    api = FastAPI()
+    stx.configure_fastapi(api)
+    html_text = TestClient(api).get("/docs").text
+    marker = "<script data-stx-cloud-swagger>"
+    start = html_text.index(marker) + len(marker)
+    end = html_text.index("</script>", start)
+    shim_js = html_text[start:end]
+
+    script = r"""
+const vm = require("vm");
+const shimCode = process.env.SHIM_CODE;
+
+function runScenario(urlStr) {
+  const u = new URL(urlStr);
+  let capturedCfg = null;
+  function SwaggerUIBundle(cfg) {
+    capturedCfg = cfg;
+    return { cfg };
+  }
+  SwaggerUIBundle.presets = { apis: {} };
+  const windowObj = {
+    location: { origin: u.origin, hostname: u.hostname, pathname: u.pathname, href: u.href },
+    SwaggerUIBundle,
+  };
+  const ctx = vm.createContext({ window: windowObj, URL, Object, JSON, Boolean });
+  vm.runInContext(shimCode, ctx);
+  windowObj.SwaggerUIBundle({
+    url: urlStr.includes("/api/docs") ? "/api/openapi.json" : "/openapi.json",
+    oauth2RedirectUrl: windowObj.location.origin + (urlStr.includes("/api/docs") ? "/api/docs/oauth2-redirect" : "/docs/oauth2-redirect"),
+  });
+  const specRes = capturedCfg.responseInterceptor({
+    ok: true,
+    body: {
+      openapi: "3.1.0",
+      paths: { "/api/me": {} },
+      components: {
+        securitySchemes: {
+          OAuth2PasswordBearer: {
+            type: "oauth2",
+            flows: { password: { tokenUrl: "/api/auth/token" }, implicit: { authorizationUrl: "auth/login" } },
+          },
+        },
+      },
+    },
+  });
+  const tokenReq = capturedCfg.requestInterceptor({
+    url: "/api/auth/token",
+    headers: { Authorization: "Basic Og==" },
+  });
+  const apiReq = capturedCfg.requestInterceptor({
+    url: "/api/me",
+    headers: { Authorization: "Bearer Bearer tok-123" },
+  });
+  return { cfg: capturedCfg, spec: specRes.body, tokenReq, apiReq };
+}
+
+const cloudRoot = runScenario("https://demo.streamlit.app/~/+/docs");
+const cloudSub = runScenario("https://demo.streamlit.app/~/+/api/docs");
+const localRoot = runScenario("http://127.0.0.1:8501/docs");
+console.log(JSON.stringify({ cloudRoot, cloudSub, localRoot }));
+"""
+    proc = subprocess.run(
+        [node, "-e", script],
+        env={**os.environ, "SHIM_CODE": shim_js},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    out = json.loads(proc.stdout)
+
+    cr = out["cloudRoot"]
+    assert cr["cfg"]["url"] == "/~/+/openapi.json"
+    assert cr["cfg"]["oauth2RedirectUrl"] == "https://demo.streamlit.app/~/+/docs/oauth2-redirect"
+    assert cr["spec"]["servers"] == [{"url": "/~/+"}]
+    assert cr["spec"]["components"]["securitySchemes"]["OAuth2PasswordBearer"]["flows"]["password"]["tokenUrl"] == "/~/+/api/auth/token"
+    assert cr["spec"]["components"]["securitySchemes"]["OAuth2PasswordBearer"]["flows"]["implicit"]["authorizationUrl"] == "/~/+/auth/login"
+    assert cr["tokenReq"]["url"] == "/~/+/api/auth/token"
+    assert "Authorization" not in cr["tokenReq"]["headers"]
+    assert cr["apiReq"]["url"] == "/~/+/api/me?access_token=tok-123"
+    assert "Authorization" not in cr["apiReq"]["headers"]
+
+    cs = out["cloudSub"]
+    assert cs["cfg"]["url"] == "/~/+/api/openapi.json"
+    assert cs["cfg"]["oauth2RedirectUrl"] == "https://demo.streamlit.app/~/+/api/docs/oauth2-redirect"
+    assert cs["spec"]["servers"] == [{"url": "/~/+/api"}]
+    assert cs["spec"]["components"]["securitySchemes"]["OAuth2PasswordBearer"]["flows"]["implicit"]["authorizationUrl"] == "/~/+/api/auth/login"
+
+    lr = out["localRoot"]
+    assert lr["cfg"]["url"] == "/openapi.json"
+    assert lr["cfg"]["oauth2RedirectUrl"] == "http://127.0.0.1:8501/docs/oauth2-redirect"
+    assert lr["tokenReq"]["headers"]["Authorization"] == "Basic Og=="
+    assert lr["apiReq"]["url"] == "/api/me"
+    assert lr["apiReq"]["headers"]["Authorization"] == "Bearer tok-123"
+
+

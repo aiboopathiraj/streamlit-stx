@@ -73,20 +73,22 @@ FastAPI's default Swagger UI and standard header authentication fail under Commu
 3. **Proxy blocks non-allowlisted 4xx status codes**: Community Cloud forwards `200`, `201`, `204`, `400`, `404`, `405`, and `409`, but replaces `401`, `403`, `422`, and `429` responses with plain-text `HTTP 500 Internal server error.`.
 4. **Reserved `/auth` route prefix on `st.App.mount("/", api)`**: Streamlit reserves `/auth/*` for built-in OIDC login, so mounted FastAPI auth endpoints should live under `/api/auth/*` (or use `api.mount("/", streamlit_app)`).
 
-## Automatic framework support (`CloudProxyMiddleware` & `stx.configure_fastapi`)
+## Automatic framework support (`CloudProxyMiddleware` & zero-config `.mount()`)
 
-* **Streamlit parent (`streamlit_app.mount("/", api)`)**: `stx` automatically wraps the mounted app in `stx.CloudProxyMiddleware`.
-* **FastAPI parent (`api.mount("/", streamlit_app)`)**: call `stx.configure_fastapi(api)` before mounting `streamlit_app`.
+As of **1.2.0**, both mounting topologies automatically attach `stx.CloudProxyMiddleware`:
+
+* **Streamlit parent (`streamlit_app.mount("/", api)`)**: wraps `api` automatically.
+* **FastAPI parent (`api.mount("/", streamlit_app)`)**: calling `api.mount(...)` with an `st.App` / `stx.App` automatically attaches `stx.CloudProxyMiddleware` (and `stx.configure_fastapi(api)` remains available for explicit or non-FastAPI Starlette setups).
 
 `CloudProxyMiddleware`:
 
-* patches stock FastAPI `/docs` HTML so `openapi.json`, `servers`, OAuth2 `tokenUrl`, and `oauth2RedirectUrl` include `/~/+/`, and moves Swagger UI's `Bearer` / `X-Auth-Token` headers onto `?access_token=` only when served from `*.streamlit.app` or `/~/+/`;
+* patches stock FastAPI `/docs` HTML (or custom `docs_url`) so `openapi.json`, `servers`, OAuth2 `tokenUrl`/`authorizationUrl`, and `oauth2RedirectUrl` include `/~/+/`, and moves Swagger UI's `Bearer` / `X-Auth-Token` headers onto `?access_token=` only when served from `*.streamlit.app` or `/~/+/`;
 * copies `?access_token=<token>` into `Authorization: Bearer <token>` in the ASGI scope so unmodified `HTTPBearer` and `OAuth2PasswordBearer` dependencies work on Community Cloud while local/self-hosted clients still pass `Authorization: Bearer`;
 * remaps `401`, `403`, `422`, and `429` to `400` JSON (`{"detail": ..., "original_status": ...}`) when `Host` is `*.streamlit.app` (or `STX_CLOUD_PROXY=1`), preserving native HTTP codes locally.
 
 > **Security note:** Query-string tokens are a workaround for Community Cloud's header stripping and can appear in browser history. Keep standard `Authorization: Bearer` headers on local/self-hosted deployments.
 
-## Manual prefix-aware Swagger UI recipe
+## Manual prefix-aware Swagger UI recipe (optional)
 
 Serve a custom `/docs` page that derives the prefix from
 `window.location.pathname`, fetches `<prefix>/openapi.json`, and sets the
@@ -211,29 +213,29 @@ docs route therefore works locally, self-hosted and on Community Cloud, and
 
 ## Installing the right package version
 
-`pip install streamlit-stx` installs the latest release from PyPI, which is
-**1.1.2** as of this release. 1.1.2 contains the symmetric root mount
-(`streamlit_app.mount("/", api)` beside `api.mount("/", streamlit_app)`).
-1.1.1 is an older release published before `.mount()` existed, so exclude it
-when pinning a range:
+`pip install streamlit-stx` installs the latest release from PyPI (**1.2.0**),
+which includes symmetric `.mount()`, `CloudProxyMiddleware`, and zero-config
+`/~/+/docs` + OAuth2/`HTTPBearer` support across both topologies. Pin `>=1.2.0`
+when relying on automatic Cloud `/~/+/docs` handling (or `>=1.1.2` for `.mount()` alone):
 
 ```bash
-pip install "streamlit-stx[app]"                 # latest: 1.1.2 (adds FastAPI)
+pip install "streamlit-stx[app]"                 # latest: 1.2.0 (adds FastAPI)
 # or in requirements.txt:
-streamlit-stx[app]>=1.1.2
+streamlit-stx[app]>=1.2.0
 ```
 
 ## Community Cloud deployment checklist
 
 1. `requirements.txt` includes `streamlit>=1.60,<1.70` and
-   `streamlit-stx[app]>=1.1.2` (verified with Streamlit 1.60.0, 1.67.0 and
+   `streamlit-stx[app]>=1.2.0` (verified with Streamlit 1.60.0, 1.67.0 and
    1.69.0).
 2. Set the Community Cloud **Main file** to an ASGI entrypoint wrapper
    (`app.py`, `asgi_app.py` or `api.py` in the demo). `streamlit run`'s ASGI
    discovery (Streamlit 1.60+) serves it in-process with uvicorn on the single
    Cloud port.
-3. Make the FastAPI docs page prefix-aware (recipe above); stock `/docs` will
-   not load its spec under `/~/+/`.
+3. Both `streamlit_app.mount("/", api)` and `api.mount("/", streamlit_app)`
+   automatically apply `CloudProxyMiddleware`, so stock `/docs` works under
+   `/~/+/docs` out of the box (use the manual recipe above only if customizing HTML).
 4. Open the `/~/+/...` URLs from the table above (Swagger UI at
    `https://<app>.streamlit.app/~/+/docs`).
 5. See [`mounting-and-multipage.md`](mounting-and-multipage.md) for the

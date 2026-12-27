@@ -5,6 +5,34 @@ All notable changes to `streamlit-stx` are documented here. The format follows
 to follow [Semantic Versioning](https://semver.org/) from 1.0 onward. Pre-1.0
 releases may change APIs.
 
+## [1.2.0] — 2026-12-27
+
+Zero-config Streamlit Community Cloud `/~/+/docs` and FastAPI authorization support across both mounting topologies.
+
+### Added
+
+- Automatic `CloudProxyMiddleware` attachment for **both** mounting topologies:
+  - `streamlit_app.mount("/", api)` and `streamlit_app.mount("/api", api)`
+    wrap mounted sub-apps in `CloudProxyMiddleware`.
+  - `api.mount("/", streamlit_app)` (when mounting `st.App` / `stx.App` in
+    FastAPI) automatically wires `CloudProxyMiddleware` onto `api`, so stock
+    `FastAPI()` apps with default `/docs`, `HTTPBearer`, and
+    `OAuth2PasswordBearer` work under `/~/+/docs` with zero custom `/docs` code.
+- [`tests/test_app.py`](tests/test_app.py): added automated FastAPI-parent
+  auto-wire verification, simulated `/~/+/` Cloud proxy emulator tests, custom
+  `docs_url` coverage, and Node `vm` verification of the injected Swagger JS
+  shim across `/~/+/docs`, `/~/+/api/docs`, and local `/docs`.
+- Version `1.2.0` across `pyproject.toml`, `src/stx/pyproject.toml`,
+  `stx.__version__`, frontend `package.json`, `runtime.ts`
+  (`window.stx.version === "1.2.0"`), and E2E health assertion.
+
+### Fixed
+
+- `_SWAGGER_CLOUD_SHIM` now also prefixes pre-populated `oauth2RedirectUrl`
+  values from stock FastAPI `get_swagger_ui_html()`, supports sub-mounted
+  `/~/+/api/docs` paths without dropping `/api`, and intercepts custom
+  `docs_url` HTML routes outside Streamlit-owned namespaces.
+
 ## [1.1.3] — 2026-12-27
 
 ### Added

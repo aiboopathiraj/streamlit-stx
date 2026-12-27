@@ -44,8 +44,10 @@ FastAPI is optional (``pip install "streamlit-stx[app]"``, or pin
 ``/healthz`` still work.
 
 On Streamlit Community Cloud, open ``/~/+/docs`` (the public ``/docs`` is the
-Cloud shell) and serve prefix-aware docs as described in
-``docs/community-cloud.md`` so Swagger UI fetches ``/~/+/openapi.json``.
+Cloud shell); ``streamlit_app.mount("/", api)`` attaches
+``stx.CloudProxyMiddleware`` automatically on ``streamlit-stx>=1.2.0`` so
+Swagger UI fetches ``/~/+/openapi.json`` and supports Cloud auth. See
+``docs/community-cloud.md`` for details.
 
 ``.mount()`` follows Starlette's mount semantics (including for the root mount):
 it does not run a mounted sub-app's lifespan. This example's FastAPI app has no

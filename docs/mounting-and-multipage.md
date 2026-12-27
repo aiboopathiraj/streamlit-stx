@@ -69,11 +69,12 @@ Key rules:
   `/auth/*`, `/app/static/*`, `/oauth2callback`, `/manifest.json`,
   `/favicon.png` and `/index.html`; matching FastAPI routes (and `/docs`,
   `/redoc`, `/openapi.json`) are served by FastAPI.
-- **FastAPI-parent Community Cloud helper.** Call `stx.configure_fastapi(api)`
-  when using `api.mount("/", streamlit_app)` on Community Cloud so stock `/docs`
-  and OAuth2/`HTTPBearer` authorization work through `/~/+/` (`streamlit_app.mount("/", api)`
-  applies `CloudProxyMiddleware` automatically). Avoid `/auth/*` for mounted
-  FastAPI auth routes because Streamlit owns `/auth/*`; use `/api/auth/*`.
+- **Community Cloud automatic `/~/+/docs` & auth (`CloudProxyMiddleware`).**
+  Both `streamlit_app.mount("/", api)` and `api.mount("/", streamlit_app)`
+  automatically wire `CloudProxyMiddleware` so stock FastAPI `/docs`, OAuth2,
+  and `HTTPBearer` work through `/~/+/` without modifying your routes (or call
+  `stx.configure_fastapi(api)` explicitly). Avoid `/auth/*` for mounted FastAPI
+  auth routes because Streamlit owns `/auth/*`; use `/api/auth/*`.
 - **Streamlit-parent wrappers use plain `st.App(...)`, not `stx.App(...)`.**
   `streamlit run`'s ASGI discovery (Streamlit 1.60+) recognises top-level
   `st.App(...)`, `FastAPI(...)` and `Starlette(...)` assignments, but not
@@ -351,16 +352,16 @@ Community Cloud runs **only** `streamlit run <main file>` with your
 `st.App(...)`, `FastAPI(...)` or `Starlette(...)` assignment and serves it with
 uvicorn in-process on the single public port.
 
-1. Put `streamlit>=1.60,<1.70` and `streamlit-stx[app]>=1.1.2` in
+1. Put `streamlit>=1.60,<1.70` and `streamlit-stx[app]>=1.2.0` in
    `requirements.txt` (the `[app]` extra installs FastAPI; uvicorn ships with
    Streamlit).
 2. Keep `app.py` as the page script and set the Community Cloud **Main file**
    to the ASGI wrapper: `asgi_app.py` (Streamlit parent) or `api.py` (FastAPI
    parent). Pointing Main file at the plain page runs UI-only with no API.
-3. Make the FastAPI docs page prefix-aware (stock `/docs` fetches root-relative
-   `/openapi.json` and shows an empty operation list under `/~/+/`). Copy the
-   recipe in [`community-cloud.md`](community-cloud.md) or the demo's
-   [`api_docs.py`](https://github.com/aiboopathiraj/prototype-streamlit/blob/main/api_docs.py).
+3. On `streamlit-stx>=1.2.0`, both topologies automatically wire
+   `CloudProxyMiddleware` so stock FastAPI `/docs` and OAuth2/`HTTPBearer` work
+   under `/~/+/docs` out of the box (for `1.1.2` or custom HTML docs, see
+   [`community-cloud.md`](community-cloud.md)).
 4. Open the `/~/+/`-prefixed URLs:
 
 | What | Local / self-hosted | Streamlit Community Cloud |

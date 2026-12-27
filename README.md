@@ -528,13 +528,12 @@ before forwarding to the app). Prefix public URLs on Community Cloud:
 
 `https://<app>.streamlit.app/docs` returns the Cloud shell, not your app, so it
 cannot show Swagger UI directly on Community Cloud — app code cannot change
-that. Open `https://<app>.streamlit.app/~/+/docs` instead. FastAPI's stock
-Swagger UI fetches root-relative `/openapi.json` and calls `/api/...` at the
-origin root, so under `/~/+/` it needs a prefix-aware docs route that derives
-the base from `window.location.pathname` and sends "Try it out" requests to
-`/~/+/api/...`. See [`docs/community-cloud.md`](docs/community-cloud.md) for
-the working recipe (used by the demo's `api_docs.py`) and the full Community
-Cloud guide.
+that. Open `https://<app>.streamlit.app/~/+/docs` instead. Starting in `1.2.0`,
+both `streamlit_app.mount("/", api)` and `api.mount("/", streamlit_app)`
+automatically wire `stx.CloudProxyMiddleware`, making stock FastAPI `/docs`
+and OAuth2/`HTTPBearer` auth prefix-aware and Cloud-proxy-safe under `/~/+/docs`.
+See [`docs/community-cloud.md`](docs/community-cloud.md) for details and the
+optional manual `/docs` recipe.
 
 Community Cloud does not officially document ASGI hosting, so verify on
 deploy; both topologies are verified locally with `streamlit run` on 1.60.0,
@@ -548,7 +547,7 @@ deploy; both topologies are verified locally with `streamlit run` on 1.60.0,
 | **Self-hosted / EC2 / Docker / local** | `uvicorn asgi_app:app --host 0.0.0.0 --port 8501` / `python asgi_app.py` (Streamlit parent, `streamlit_app.mount("/", api)`) or `uvicorn api:api --host 0.0.0.0 --port 8501` / `python api.py` (FastAPI parent, `api.mount("/", streamlit_app)`) | Everything, fully supported and documented: `/`, `/api/*`, Swagger UI at `/docs`, `/healthz`, security headers and the Safari polyfill. |
 
 - **Community Cloud (either topology):** install the `[app]` extra
-  (`pip install "streamlit-stx[app]>=1.1.2"`, which adds FastAPI; uvicorn ships
+  (`pip install "streamlit-stx[app]>=1.2.0"`, which adds FastAPI; uvicorn ships
   with Streamlit), keep the page (`app.py`) separate from the ASGI wrapper,
   and set the Community Cloud main file to the wrapper
   ([`examples/showcase_asgi.py`](examples/showcase_asgi.py) or

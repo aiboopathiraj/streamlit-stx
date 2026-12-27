@@ -62,25 +62,30 @@ _SWAGGER_CLOUD_SHIM = r"""<script data-stx-cloud-swagger>
   var OrigSwaggerUI = window.SwaggerUIBundle;
   var pathname = window.location.pathname || "/";
   var cloudPrefix = pathname.indexOf("/~/+/") === 0 || pathname === "/~/+" ? "/~/+" : "";
-  var docsBase = pathname.replace(/\/docs\/?$/, "/");
-  var docsPrefix = docsBase === "/" ? "" : docsBase.replace(/\/$/, "");
+  var hasDocsSuffix = /\/docs\/?$/.test(pathname);
+  var docsBase = hasDocsSuffix ? pathname.replace(/\/docs\/?$/, "/") : "/";
+  var docsPrefix = hasDocsSuffix ? (docsBase === "/" ? "" : docsBase.replace(/\/$/, "")) : cloudPrefix;
   var isCloudProxy =
     window.location.hostname.endsWith(".streamlit.app") || Boolean(cloudPrefix);
 
-  function addPrefix(val, basePrefix) {
+  function addPrefix(val, relPrefix) {
     if (typeof val !== "string" || !val || /^https?:\/\//i.test(val)) return val;
-    if (cloudPrefix) {
-      if (val === cloudPrefix || val.indexOf(cloudPrefix + "/") === 0) return val;
-      return cloudPrefix + "/" + val.replace(/^\/+/, "");
+    if (val.charAt(0) === "/") {
+      if (cloudPrefix) {
+        if (val === cloudPrefix || val.indexOf(cloudPrefix + "/") === 0) return val;
+        return cloudPrefix + val;
+      }
+      if (!relPrefix) return val;
+      if (val === relPrefix || val.indexOf(relPrefix + "/") === 0) return val;
+      return relPrefix + val;
     }
-    if (!basePrefix) return val;
-    if (val === basePrefix || val.indexOf(basePrefix + "/") === 0) return val;
-    return basePrefix + "/" + val.replace(/^\/+/, "");
+    var base = relPrefix || cloudPrefix;
+    return (base ? base : "") + "/" + val.replace(/^\/+/, "");
   }
 
   function patchSpec(spec) {
     if (!spec || typeof spec !== "object") return spec;
-    var activePrefix = cloudPrefix || docsPrefix;
+    var activePrefix = docsPrefix || cloudPrefix;
     if (activePrefix) {
       spec.servers = [{ url: activePrefix }];
     }
@@ -104,12 +109,23 @@ _SWAGGER_CLOUD_SHIM = r"""<script data-stx-cloud-swagger>
 
   window.SwaggerUIBundle = function (cfg) {
     cfg = cfg ? Object.assign({}, cfg) : {};
-    var activePrefix = cloudPrefix || docsPrefix;
-    if (typeof cfg.url === "string" && activePrefix) {
-      cfg.url = addPrefix(cfg.url, activePrefix);
+    var activePrefix = docsPrefix || cloudPrefix;
+    if (typeof cfg.url === "string" && (cloudPrefix || docsPrefix)) {
+      cfg.url = addPrefix(cfg.url, docsPrefix);
     }
-    if (activePrefix && !cfg.oauth2RedirectUrl) {
-      cfg.oauth2RedirectUrl = window.location.origin + activePrefix + "/docs/oauth2-redirect";
+    if (activePrefix) {
+      try {
+        var redirUrl = new URL(
+          cfg.oauth2RedirectUrl || (activePrefix + "/docs/oauth2-redirect"),
+          window.location.origin
+        );
+        if (redirUrl.origin === window.location.origin) {
+          redirUrl.pathname = addPrefix(redirUrl.pathname, activePrefix);
+          cfg.oauth2RedirectUrl = redirUrl.toString();
+        }
+      } catch (err) {
+        cfg.oauth2RedirectUrl = window.location.origin + activePrefix + "/docs/oauth2-redirect";
+      }
     }
     if (cfg.spec) {
       cfg.spec = patchSpec(cfg.spec);
@@ -131,6 +147,16 @@ _SWAGGER_CLOUD_SHIM = r"""<script data-stx-cloud-swagger>
             req.url = u.pathname + u.search + u.hash;
           }
         } catch (err) {}
+      }
+
+      if (req.headers) {
+        Object.keys(req.headers).forEach(function (k) {
+          if (k.toLowerCase() === "authorization" && typeof req.headers[k] === "string") {
+            if (/^Bearer\s+Bearer\s+/i.test(req.headers[k])) {
+              req.headers[k] = req.headers[k].replace(/^(?:Bearer\s+)+/i, "Bearer ");
+            }
+          }
+        });
       }
 
       if (isCloudProxy && req.headers) {
@@ -334,7 +360,7 @@ class CloudProxyMiddleware:
                     and status_code == 200
                     and "text/html" in content_type
                     and "content-encoding" not in headers
-                    and path.rstrip("/").endswith("/docs")
+                    and not _streamlit_owns_path(path)
                 ):
                     buffer_mode = "swagger"
                     start_message = dict(message)
@@ -787,11 +813,35 @@ def standard_middleware(
     return result
 
 
+def _patch_fastapi_mount() -> None:
+    """Automatically configure ``CloudProxyMiddleware`` when mounting ``st.App`` in FastAPI."""
+    try:
+        from fastapi import FastAPI
+    except ImportError:  # pragma: no cover - FastAPI is optional
+        return
+    if getattr(FastAPI.mount, "_stx_cloud_patched", False):
+        return
+    orig_mount = FastAPI.mount
+
+    def _stx_fastapi_mount(self: Any, path: str, app: Any, name: str | None = None) -> Any:
+        if (
+            _StreamlitApp is not None
+            and isinstance(app, _StreamlitApp)
+            and getattr(self, "middleware_stack", None) is None
+        ):
+            configure_fastapi(self)
+        return orig_mount(self, path, app, name=name)
+
+    _stx_fastapi_mount._stx_cloud_patched = True  # type: ignore[attr-defined]
+    FastAPI.mount = _stx_fastapi_mount  # type: ignore[method-assign]
+
+
 if _StreamlitApp is not None:
     if not hasattr(_StreamlitApp, "mount"):
         # Let plain `st.App(...)` (needed for `streamlit run` ASGI discovery)
         # use the same `.mount(path, app)` syntax as FastAPI/Starlette.
         _StreamlitApp.mount = _streamlit_app_mount
+    _patch_fastapi_mount()
 
     class App(_StreamlitApp):
         """``st.App`` plus ``/healthz`` and conservative security headers.

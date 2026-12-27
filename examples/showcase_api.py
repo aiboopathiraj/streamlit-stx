@@ -33,8 +33,10 @@ standalone ``stx.App`` (health endpoint + showcase page) without the
 ``/api/*`` routes.
 
 On Streamlit Community Cloud, open ``/~/+/docs`` (the public ``/docs`` is the
-Cloud shell) and serve prefix-aware docs as described in
-``docs/community-cloud.md`` so Swagger UI fetches ``/~/+/openapi.json``.
+Cloud shell); ``api.mount("/", streamlit_app)`` attaches
+``stx.CloudProxyMiddleware`` automatically on ``streamlit-stx>=1.2.0`` so
+Swagger UI fetches ``/~/+/openapi.json`` and supports Cloud auth. See
+``docs/community-cloud.md`` for details.
 """
 
 from __future__ import annotations
