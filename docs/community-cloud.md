@@ -134,13 +134,26 @@ def create_api(title: str, **kwargs: Any) -> FastAPI:
 The complete version used by the demo — including a clear fetch-error message
 and favicon — is
 [`api_docs.py`](https://github.com/aiboopathiraj/prototype-streamlit/blob/main/api_docs.py).
-Use it to build the FastAPI app, then attach it with the same `.mount()` calls:
+Use it to build the FastAPI app, then attach it with the same `.mount()` calls.
+When Streamlit is the parent (`streamlit_app = st.App(...)`), do **not** pass
+`streamlit_app.lifespan()` to FastAPI — mounted child lifespans are not run:
 
 ```python
 from api_docs import create_api
 
-api = create_api("My API", lifespan=streamlit_app.lifespan())
+api = create_api("My API")
 streamlit_app.mount("/", api)
+```
+
+When FastAPI is the parent, let it own the Streamlit lifecycle:
+
+```python
+import stx
+from api_docs import create_api
+
+streamlit_app = stx.App("app.py")
+api = create_api("My API", lifespan=streamlit_app.lifespan())
+api.mount("/", streamlit_app)
 ```
 
 At `/docs` the computed base is `/`; at `/~/+/docs` it is `/~/+/`. The same
