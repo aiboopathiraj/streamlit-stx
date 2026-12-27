@@ -27,9 +27,14 @@ mounts it on FastAPI:
   so ``/api/*``, ``/docs`` and ``/openapi.json`` stay on FastAPI and every other
   path reaches Streamlit.
 
-FastAPI is optional (``pip install "streamlit-stx[app]==1.1.0"``); without it,
-``python examples/showcase_api.py`` starts the standalone ``stx.App`` (health
-endpoint + showcase page) without the ``/api/*`` routes.
+FastAPI is optional (``pip install "streamlit-stx[app]"``, or pin
+``>=1.1.2``); without it, ``python examples/showcase_api.py`` starts the
+standalone ``stx.App`` (health endpoint + showcase page) without the
+``/api/*`` routes.
+
+On Streamlit Community Cloud, open ``/~/+/docs`` (the public ``/docs`` is the
+Cloud shell) and serve prefix-aware docs as described in
+``docs/community-cloud.md`` so Swagger UI fetches ``/~/+/openapi.json``.
 """
 
 from __future__ import annotations

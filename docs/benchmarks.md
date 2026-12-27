@@ -19,7 +19,7 @@ versions and under load. Re-run it to get numbers for your environment:
 | CPU | Intel(R) Core(TM) i7-4770HQ CPU @ 2.20GHz (x86_64) |
 | Python | 3.13.5 |
 | Streamlit | 1.69.0 |
-| streamlit-stx | 1.1.0 |
+| streamlit-stx | 1.1.2 (runtime identical to 1.1.0; measurements from the 1.1.0 run) |
 | Run with | `.venv/bin/python scripts/benchmark.py` |
 
 ### Import time

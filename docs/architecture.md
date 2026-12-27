@@ -466,14 +466,18 @@ officially document ASGI hosting):
 
 - Streamlit parent: `examples/showcase_asgi.py`
   (`streamlit_app = st.App(...)` with `streamlit_app.mount("/", api)`, Swagger
-  at `/docs`, stx helpers for `/healthz`, headers and polyfill).
+  at `/docs` locally, stx helpers for `/healthz`, headers and polyfill).
 - FastAPI parent: `examples/showcase_api.py` (`api = FastAPI(...)` calling
   `api.mount("/", streamlit_app)`, Swagger at `/docs`, `stx.App` supplies
   `/healthz`, headers and polyfill).
 
-Both topologies expose the same public URLs: Streamlit at `/`, API routes
+Both topologies expose the same app routes: Streamlit at `/`, API routes
 `/api/health` and `/api/items`, Swagger UI `/docs`, OpenAPI `/openapi.json`,
-and `/healthz`.
+and `/healthz`. On Community Cloud the app is proxied under `/~/+/` (the
+public `/` is the Cloud shell), so the public URLs are `/~/+/`, `/~/+/api/*`,
+`/~/+/docs`, `/~/+/openapi.json` and `/~/+/healthz`; Swagger UI needs the
+prefix-aware docs route described in [`community-cloud.md`](community-cloud.md)
+because FastAPI's stock docs page fetches root-relative URLs.
 
 With a plain Streamlit main file, only the Streamlit UI is served; for Safari
 < 18.4 there, pin `streamlit>=1.60,<1.68` (1.67.0). Self-host either wrapper
@@ -521,5 +525,5 @@ storage across page changes, and `st.session_state` is shared by all pages.
   `examples/multipage/`), auth, database/admin tooling, tunnelling,
   mobile/desktop packaging, or scheduled jobs.
 - Published to PyPI as `streamlit-stx` (0.1.0, 0.1.1, 0.1.2, 0.1.3, 1.0.0,
-  1.1.0 and 1.1.1; uploaded manually with `twine`); no public custom-theme
-  registration API in 1.1.0. No CI/CD workflow is included.
+  1.1.0, 1.1.1 and 1.1.2; uploaded manually with `twine`); no public
+  custom-theme registration API in 1.1.2. No CI/CD workflow is included.

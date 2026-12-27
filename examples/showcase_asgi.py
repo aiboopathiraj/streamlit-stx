@@ -39,8 +39,13 @@ internals, auth and static assets first, and hands paths matching FastAPI's
 routes (or their top-level prefixes, so ``/api/missing`` returns FastAPI's
 JSON 404) to FastAPI.
 
-FastAPI is optional (``pip install "streamlit-stx[app]==1.1.0"``); without it the
-``/api/*`` routes are absent and the page + ``/healthz`` still work.
+FastAPI is optional (``pip install "streamlit-stx[app]"``, or pin
+``>=1.1.2``); without it the ``/api/*`` routes are absent and the page +
+``/healthz`` still work.
+
+On Streamlit Community Cloud, open ``/~/+/docs`` (the public ``/docs`` is the
+Cloud shell) and serve prefix-aware docs as described in
+``docs/community-cloud.md`` so Swagger UI fetches ``/~/+/openapi.json``.
 
 ``.mount()`` follows Starlette's mount semantics (including for the root mount):
 it does not run a mounted sub-app's lifespan. This example's FastAPI app has no

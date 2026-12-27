@@ -17,7 +17,7 @@ Everything needed to set up, test, change and package `streamlit-stx`.
 
 ## Prerequisites
 
-- Python 3.11+ (3.13.5 was used for 1.1.0).
+- Python 3.11+ (3.13.5 was used for 1.1.2).
 - Node.js 24 + pnpm 11 — **only** if you change the frontend. Users never need
   Node: compiled assets live in `src/stx/frontend/dist/` and ship in the wheel.
 - Google Chrome / Chromium — only for the Playwright E2E suite.
@@ -86,7 +86,11 @@ PYTHONPATH=. .venv/bin/uvicorn examples.multipage.api:api --port 8502 # multipag
 Swagger UI lives at `/docs` on both topologies: `api.mount("/", streamlit_app)`
 in the FastAPI-parent examples (`showcase_api.py`, `multipage/api.py`) and
 `streamlit_app.mount("/", api)` in the Streamlit-parent example
-(`showcase_asgi.py`).
+(`showcase_asgi.py`). On Streamlit Community Cloud the public URL is
+`/~/+/docs` (the root `/docs` returns the Cloud shell), and FastAPI's stock
+docs page needs the prefix-aware route from
+[`community-cloud.md`](community-cloud.md) to load `/~/+/openapi.json` and
+send "Try it out" requests to `/~/+/api/...`.
 
 ## Repository conventions
 
@@ -263,7 +267,7 @@ What it starts:
 - `python -m uvicorn examples.multipage.api:api` on a third free port
   (the multipage example mounted beside FastAPI routes).
 
-`tests/e2e/run.mjs` checks `/healthz` reports version `1.1.0`.
+`tests/e2e/run.mjs` checks `/healthz` reports version `1.1.2`.
 
 Environment variables:
 
@@ -321,16 +325,16 @@ node tests/e2e/run.mjs
 .venv/bin/python -m twine check dist/*
 
 # 3. inspect the wheel contents
-unzip -l dist/streamlit_stx-1.1.0-py3-none-any.whl
+unzip -l dist/streamlit_stx-1.1.2-py3-none-any.whl
 # expect: stx/frontend/dist/{kit-*.js,runtime-*.js,style-*.css},
 #         stx/themes.json, stx/pyproject.toml, stx/*.py (incl. _compat.py),
-#         streamlit_stx.py, streamlit_stx-1.1.0.dist-info/*
+#         streamlit_stx.py, streamlit_stx-1.1.2.dist-info/*
 #         and a separate pyproject.toml entry for V2 plugin discovery;
 #         no tests/ or examples/
 
 # 4. smoke-test the wheel in a throwaway venv (not the dev venv)
 python3 -m venv /tmp/stx-wheel-venv
-/tmp/stx-wheel-venv/bin/pip install dist/streamlit_stx-1.1.0-py3-none-any.whl
+/tmp/stx-wheel-venv/bin/pip install dist/streamlit_stx-1.1.2-py3-none-any.whl
 /tmp/stx-wheel-venv/bin/python -c "import stx, streamlit_stx; print(stx.__version__, stx.theme_count())"
 /tmp/stx-wheel-venv/bin/stx info
 ```
@@ -345,14 +349,15 @@ Use the API token from the environment (`TWINE_PASSWORD`, username
 `__token__`) or `~/.pypirc`:
 
 ```bash
-.venv/bin/python -m twine upload dist/streamlit_stx-1.1.0-py3-none-any.whl dist/streamlit_stx-1.1.0.tar.gz \
+.venv/bin/python -m twine upload dist/streamlit_stx-1.1.2-py3-none-any.whl dist/streamlit_stx-1.1.2.tar.gz \
   --username __token__
-pip install "streamlit-stx==1.1.0"   # then smoke-test in a clean venv
+pip install "streamlit-stx==1.1.2"   # then smoke-test in a clean venv
 ```
 
 Also verify the sdist installs and renders without Node (the sdist ships
-`dist/` too). `streamlit-stx` 0.1.0, 0.1.1, 0.1.2, 0.1.3, 1.0.0, 1.1.0 and
-1.1.1 are published on PyPI; GitHub installs
+`dist/` too). `streamlit-stx` 0.1.0, 0.1.1, 0.1.2, 0.1.3, 1.0.0, 1.1.0, 1.1.1
+and 1.1.2 are published on PyPI; plain `pip install streamlit-stx` resolves
+the latest release (1.1.2). GitHub installs
 (`pip install "git+https://github.com/aiboopathiraj/streamlit-stx.git"`) work
 too.
 
@@ -360,7 +365,8 @@ too.
 
 This repository intentionally includes no CI/CD workflow. Run the checks
 above locally before every push and release. Results recorded while releasing
-1.1.0 on macOS 12.7.6 (x86_64), Node 24.22.3, pnpm 11.0.9:
+1.1.2 (runtime code identical to 1.1.0; checks rerun with the 1.1.2 version
+bump) on macOS 12.7.6 (x86_64), Node 24.22.3, pnpm 11.0.9:
 
 - **Python 3.13.5 / Streamlit 1.69.0**: `ruff` clean; `pytest -q` → 231
   passed; frontend `pnpm typecheck` clean, `pnpm test` → 192 passed across 11
@@ -385,11 +391,11 @@ above locally before every push and release. Results recorded while releasing
   the same servers was clean.
 - **Packaging**: wheel, sdist and PyPI installs smoke-tested in clean Python
   3.13.5 / Streamlit 1.69.0 venvs (`stx info`, `AppTest` auto-mount, E2E
-  against the wheel); the 1.1.0 wheel was also installed and integration-tested
+  against the wheel); the wheel was also installed and integration-tested
   on Streamlit 1.60.0.
 - **Not run locally**: Python 3.12/3.14, Linux, Windows, Firefox, mobile
   browsers and Streamlit versions other than 1.60.0, 1.67.0 and 1.69.0 for
-  1.1.0.
+  1.1.2.
 
 ### `stx.App` entrypoint tests
 

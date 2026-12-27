@@ -1,6 +1,6 @@
 # Capabilities and limitations
 
-This page is the honest inventory: what `streamlit-stx` 1.1.0 does, how it was
+This page is the honest inventory: what `streamlit-stx` 1.1.2 does, how it was
 verified, and what it deliberately does **not** do.
 
 ## Capabilities
@@ -95,8 +95,9 @@ console errors and zero kit error-boundary hits. See
   `stx.security_headers_middleware()` / `stx.browser_compat_middleware()` build
   the individual Starlette `Middleware` objects. `examples/showcase_asgi.py`
   attaches FastAPI with `streamlit_app.mount("/", api)` beside Streamlit at
-  `/` (Swagger at `/docs`) and runs via `streamlit run` on 1.60.0, 1.67.0 and
-  1.69.0.
+  `/` (Swagger at `/docs` locally; `/~/+/docs` with prefix-aware docs on
+  Community Cloud) and runs via `streamlit run` on 1.60.0, 1.67.0 and
+  1.69.0. See [`community-cloud.md`](community-cloud.md).
 - Native Streamlit multipage apps work with `st.navigation` + `st.Page`
   (`examples/multipage/`: three pages in `app_pages/`, shared session state,
   persistent client theme, optional FastAPI mount). `stx` provides no separate
@@ -106,8 +107,8 @@ console errors and zero kit error-boundary hits. See
 
 - One wheel/sdist with prebuilt frontend assets; users need no Node.js.
 - Published on PyPI as `streamlit-stx` (0.1.0, 0.1.1, 0.1.2, 0.1.3, 1.0.0,
-  1.1.0 and 1.1.1). Releases are uploaded manually with `twine`; the repository
-  includes no CI/CD workflow.
+  1.1.0, 1.1.1 and 1.1.2). Releases are uploaded manually with `twine`; the
+  repository includes no CI/CD workflow.
 - `stx` console script and `python -m stx`; `import streamlit_stx` works as
   an alias of `import stx`.
 - 231 Python tests (pytest on Streamlit 1.69.0; 228 passed + 3
@@ -209,14 +210,21 @@ stores per-run state as attributes on that context object, keyed by a token of
   `examples/showcase_asgi.py`) or `api = FastAPI(...)` with
   `api.mount("/", streamlit_app)` (e.g. `examples/showcase_api.py`) is
   auto-detected and served by `streamlit run` with uvicorn in-process, exposing
-  the same public URLs from either topology: `/`, `/api/*`, Swagger UI `/docs`,
+  the same app routes from either topology: `/`, `/api/*`, Swagger UI `/docs`,
   `/openapi.json`, `/healthz`, security headers and the browser-compat
   polyfill on the single port (verified locally with `streamlit run` on
   1.60.0, 1.67.0 and 1.69.0 for both topologies — all endpoints 200, zero log
   errors — and with focused WebKit 17.4 showcase smokes on all three; not
-  officially documented by Community Cloud). A plain Streamlit script there is
-  UI-only; pin Streamlit `>=1.60,<1.68` (1.67.0) for Safari before 18.4 without
-  the polyfill. Self-host under uvicorn when you need a documented, guaranteed
+  officially documented by Community Cloud). **On Community Cloud the app is
+  proxied under the `/~/+/` prefix** (the public `/` is the Cloud shell), so
+  the browser URLs are `/~/+/`, `/~/+/api/*`, `/~/+/docs`,
+  `/~/+/openapi.json` and `/~/+/healthz`; `https://<app>.streamlit.app/docs`
+  returns the Cloud shell. FastAPI's stock Swagger UI fetches root-relative
+  `/openapi.json` and calls `/api/...` at the origin root, so use the
+  prefix-aware docs route in [`community-cloud.md`](community-cloud.md) to make
+  Swagger UI work at `/~/+/docs`. A plain Streamlit script there is UI-only;
+  pin Streamlit `>=1.60,<1.68` (1.67.0) for Safari before 18.4 without the
+  polyfill. Self-host under uvicorn when you need a documented, guaranteed
   deployment.
 - **Mounted FastAPI lifespan.** Starlette's `Mount` (and the root mount
   `streamlit_app.mount("/", api)`) does not run a mounted sub-app's lifespan;
@@ -300,7 +308,7 @@ stores per-run state as attributes on that context object, keyed by a token of
   and keeps the stored theme (verified in Chromium on 1.69.0; client-side
   navigation produces no such probes).
 - Python 3.12, 3.14 and Streamlit versions other than 1.60.0, 1.67.0 and
-  1.69.0 were **not run locally** with 1.1.0; there is no CI/CD workflow in
+  1.69.0 were **not run locally** with 1.1.2; there is no CI/CD workflow in
   the repository.
 - Firefox, mobile browsers, Linux and Windows were not tested locally. WebKit
   17.4 was only exercised by the focused showcase smoke, not by the full E2E
@@ -316,6 +324,7 @@ stores per-run state as attributes on that context object, keyed by a token of
   authentication, chat streaming transport, or an actual LLM client (the AI
   example uses an offline local responder).
 - CI/CD automation: tests and PyPI uploads are run manually.
-- Version 1.0.0 was the first stable release; 1.1.0 is the current stable
-  release (1.1.1 remains published on PyPI as well). Pre-1.0 releases
+- Version 1.0.0 was the first stable release; 1.1.2 is the current stable
+  release (1.1.0 and 1.1.1 remain published on PyPI as well; 1.1.1 predates
+  `.mount()`, so depend on `streamlit-stx>=1.1.2`). Pre-1.0 releases
   (0.1.0–0.1.3) were beta and are kept in the changelog for history.

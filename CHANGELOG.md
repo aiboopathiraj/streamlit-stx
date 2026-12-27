@@ -5,16 +5,48 @@ All notable changes to `streamlit-stx` are documented here. The format follows
 to follow [Semantic Versioning](https://semver.org/) from 1.0 onward. Pre-1.0
 releases may change APIs.
 
+## [1.1.2] — 2026-12-27
+
+Republished the symmetric root-mount release as the latest PyPI version so
+plain `pip install streamlit-stx` resolves to the release with `.mount()`
+support. Runtime code is unchanged from 1.1.0; this release bumps the version
+strings and publishes the Community Cloud documentation.
+
+### Added
+
+- [`docs/community-cloud.md`](docs/community-cloud.md): Community Cloud URL
+  guide (`/~/+/` prefix), why `https://<app>.streamlit.app/docs` returns the
+  Cloud shell instead of Swagger UI, the `/~/+/docs`, `/~/+/openapi.json`,
+  `/~/+/api/*` and `/~/+/healthz` URL mapping, and a prefix-aware FastAPI
+  Swagger UI / ReDoc recipe that derives the base from
+  `window.location.pathname` and sends "Try it out" requests to
+  `<prefix>/api/...`.
+- README, compatibility, architecture and limitations docs now spell out the
+  Community Cloud `/~/+/` URLs and the prefix-aware Swagger requirement.
+
+### Changed
+
+- Version 1.1.2 across `pyproject.toml`, `src/stx/pyproject.toml`,
+  `stx.__version__`, `/healthz`, frontend `package.json`, the rebuilt runtime
+  (`window.stx.version === "1.1.2"`) and the E2E health assertion.
+- Install docs now use `pip install streamlit-stx` / `pip install
+  "streamlit-stx[app]"`, which resolve to 1.1.2. The earlier "pin 1.1.0
+  because 1.1.1 sorts higher" warning was removed: 1.1.1 predates `.mount()`
+  and 1.1.2 supersedes it; pin `>=1.1.2` to exclude 1.1.1 in a dependency
+  range.
+- Clarified that FastAPI's default Swagger UI uses root-relative URLs and
+  therefore needs a prefix-aware docs route under Community Cloud's `/~/+/`.
+
 ## [1.1.0] — 2026-12-27
 
 Symmetric mounting: `streamlit_app.mount("/", api)` now works beside FastAPI's
 `api.mount("/", streamlit_app)`, so either framework can own `/` with the same
 call shape and both topologies expose the same public URLs.
 
-> PyPI also lists 1.1.1, an earlier-published release that predates the
-> symmetric root mount. Because 1.1.1 sorts above 1.1.0, install
-> `streamlit-stx==1.1.0` (the prototype's `requirements.txt` excludes 1.1.1)
-> until a later release supersedes it.
+> PyPI's 1.1.1 is an earlier-published release that predates the symmetric
+> root mount. 1.1.2 supersedes it and is the latest release; plain
+> `pip install streamlit-stx` resolves 1.1.2, or pin `>=1.1.2` to exclude
+> 1.1.1 in a dependency range.
 
 ### Added
 
@@ -361,6 +393,7 @@ First beta release; published to PyPI and installable from GitHub / source.
 - No public custom-theme registration API, native chrome does not follow
   client-side switching, no `prefers-color-scheme` auto-switching.
 
+[1.1.2]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.1.2
 [1.1.1]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.1.1
 [1.1.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.1.0
 [1.0.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.0.0

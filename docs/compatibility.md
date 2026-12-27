@@ -4,7 +4,7 @@
 
 | Component | Supported | Verified locally in this repo | Notes |
 | --- | --- | --- | --- |
-| Python | ≥ 3.11 (3.11, 3.12, 3.13, 3.14) | 3.13.5 | `requires-python = ">=3.11"`. The 1.1.0 suite (231 tests) and E2E were executed on 3.13.5. Python 3.11.9 was used for 0.1.x; Python 3.12/3.14 were not run and the repo has no CI workflow. |
+| Python | ≥ 3.11 (3.11, 3.12, 3.13, 3.14) | 3.13.5 | `requires-python = ">=3.11"`. The 1.1.2 suite (231 tests) and E2E were executed on 3.13.5. Python 3.11.9 was used for 0.1.x; Python 3.12/3.14 were not run and the repo has no CI workflow. |
 | Streamlit | ≥ 1.60 (`dependencies = ["streamlit>=1.60"]`) | 1.69.0, 1.67.0 and 1.60.0 (Py 3.13.5) | Components V2 (`st.components.v2.component`) and `st.App` are required. 1.69.0: 231 passed + full E2E. 1.67.0 and 1.60.0: 228 passed, 3 skipped (the callable-entrypoint live tests, because upstream `st.App` only accepts callables from 1.69); both `streamlit run examples/showcase_asgi.py` and `streamlit run examples/showcase_api.py` were also verified live on 1.67.0 and 1.60.0 (all endpoints 200, zero log errors). `stx.App` accepts a script path on 1.60+; callable `stx.App(page)` needs **1.69+**. |
 | Node.js (frontend dev only) | 24.x used | 24.22.3 | Not needed to use the kit — prebuilt assets ship in the wheel. |
 | pnpm (frontend dev only) | 11.x used | 11.0.9 | Only for rebuilding `src/stx/frontend/dist/`. |
@@ -13,7 +13,8 @@
 
 There is **no CI/CD workflow** in this repository. Verification is manual on
 macOS 12.7.6 (see `docs/development.md` for the commands); the "Verified
-locally" column records what was actually executed while building 1.1.0:
+locally" column records what was actually executed while building 1.1.2 (code
+identical to 1.1.0 apart from the version bump):
 
 - Python 3.13.5 + Streamlit 1.69.0: `ruff`, `pytest -q` (231 passed),
   frontend `pnpm typecheck`, `pnpm test` (192 passed), reproducible `pnpm build`,
@@ -31,7 +32,7 @@ locally" column records what was actually executed while building 1.1.0:
   and for both full-stack topologies (`api.mount("/", streamlit_app)`; reverse
   `st.App` + `stx.standard_middleware()` with `streamlit_app.mount("/", api)`)
   on Streamlit 1.60.0, 1.67.0 and 1.69.0 (polyfill injected).
-- Python 3.11/3.12/3.14, Linux and Windows were not run locally for 1.1.0.
+- Python 3.11/3.12/3.14, Linux and Windows were not run locally for 1.1.2.
 
 ## Runtime mode compatibility
 
@@ -46,9 +47,9 @@ locally" column records what was actually executed while building 1.1.0:
 | Native multipage `st.navigation` + `st.Page` (`streamlit run app.py` or mounted via `stx.App("app.py")`) | Yes | Verified with `AppTest` page switching + reruns on 1.60.0, 1.67.0 and 1.69.0 (`examples/multipage/`), and in Chromium on 1.69.0 for navigation, theme persistence, shared session state and deep links. `st.Page(..., help=...)` needs a newer Streamlit than 1.60.0; the example omits it for 1.60+ compatibility. |
 | `streamlit run app.py` where `app.py` defines `app = stx.App(...)` and no other recognised ASGI assignment | **No** | `streamlit run`'s AST discovery (tested on 1.60.0, 1.67.0 and 1.69.0) recognises top-level `st.App(...)`, `FastAPI(...)` and `Starlette(...)` assignments, but not `stx.App(...)`. The file is run as a plain Streamlit script and the app object is never served. Use `python app.py` or `uvicorn`. |
 | `streamlit run examples/api_app.py` (module with `api = FastAPI(...)` and `app = stx.App(page)`) | Yes on Streamlit 1.69+ | Detection picks the FastAPI `api` assignment and serves it via uvicorn (`api_app:api`); the example uses callable `stx.App(page)`, so 1.69+ is required. On 1.60–1.68 use a script-path `stx.App` under uvicorn instead. |
-| **Streamlit Community Cloud (Streamlit parent)** — ASGI main file with top-level `streamlit_app = st.App(...)` and `streamlit_app.mount("/", api)` (e.g. `examples/showcase_asgi.py`) | Via `streamlit run` ASGI discovery | Community Cloud runs only `streamlit run <main file>`; when Streamlit's AST discovery finds the ASGI assignment it serves it with uvicorn in-process on the single public port. Streamlit UI at `/`, FastAPI routes `/api/*`, Swagger UI at `/docs`, OpenAPI at `/openapi.json`, `/healthz`, security headers and the browser-compat polyfill all work. Verified locally with `streamlit run examples/showcase_asgi.py` on 1.69.0, 1.67.0 and 1.60.0; Community Cloud does not officially document ASGI hosting, so verify on deploy. |
-| **Streamlit Community Cloud (FastAPI parent)** — ASGI main file with top-level `api = FastAPI(...)` and `api.mount("/", streamlit_app)` (e.g. `examples/showcase_api.py`) | Via `streamlit run` ASGI discovery | Same in-process uvicorn serving with FastAPI owning `/` and `stx.App` mounted at `/`: same URLs as the Streamlit-parent topology (`/` UI, `/api/*`, `/docs`, `/openapi.json`, `/healthz`), security headers and polyfill. Verified locally with `streamlit run examples/showcase_api.py` on 1.69.0, 1.67.0 and 1.60.0; Community Cloud does not officially document ASGI hosting, so verify on deploy. |
-| **Streamlit Community Cloud (UI-only fallback)** — plain `streamlit run app.py` | Streamlit UI only | Community Cloud runs only the Streamlit script; no ASGI wrapper is executed. `stx.*` components, themes and auto-mount work. FastAPI routes, Swagger UI, `/healthz`, security headers and the browser-compat polyfill are **not available** there. For Safari before 18.4 pin `streamlit>=1.60,<1.68` in `requirements.txt`. Use self-hosted uvicorn (EC2/Docker/local) when you need FastAPI/Swagger. |
+| **Streamlit Community Cloud (Streamlit parent)** — ASGI main file with top-level `streamlit_app = st.App(...)` and `streamlit_app.mount("/", api)` (e.g. `examples/showcase_asgi.py`) | Via `streamlit run` ASGI discovery | Community Cloud runs only `streamlit run <main file>`; when Streamlit's AST discovery finds the ASGI assignment it serves it with uvicorn in-process on the single public port. Public URLs sit under the Cloud `/~/+/` prefix (the public `/` is the Cloud shell): Streamlit UI at `/~/+/`, FastAPI routes `/~/+/api/*`, Swagger UI at `/~/+/docs`, OpenAPI at `/~/+/openapi.json`, and `/~/+/healthz`. FastAPI's stock Swagger page fetches root-relative `/openapi.json`, so `/~/+/docs` needs the prefix-aware docs route in [`community-cloud.md`](community-cloud.md) to load its spec and run "Try it out" requests. Verified locally (root URLs) with `streamlit run examples/showcase_asgi.py` on 1.69.0, 1.67.0 and 1.60.0; Community Cloud does not officially document ASGI hosting, so verify on deploy. |
+| **Streamlit Community Cloud (FastAPI parent)** — ASGI main file with top-level `api = FastAPI(...)` and `api.mount("/", streamlit_app)` (e.g. `examples/showcase_api.py`) | Via `streamlit run` ASGI discovery | Same in-process uvicorn serving with FastAPI owning `/` and `stx.App` mounted at `/`: same app routes as the Streamlit-parent topology (`/` UI, `/api/*`, `/docs`, `/openapi.json`, `/healthz`), exposed under `/~/+/` on Community Cloud (`/~/+/`, `/~/+/api/*`, `/~/+/docs`, `/~/+/openapi.json`, `/~/+/healthz`), with the same prefix-aware Swagger requirement. Verified locally (root URLs) with `streamlit run examples/showcase_api.py` on 1.69.0, 1.67.0 and 1.60.0; Community Cloud does not officially document ASGI hosting, so verify on deploy. |
+| **Streamlit Community Cloud (UI-only fallback)** — plain `streamlit run app.py` | Streamlit UI only | Community Cloud runs only the Streamlit script; no ASGI wrapper is executed. The UI is served under `/~/+/`. `stx.*` components, themes and auto-mount work. FastAPI routes, Swagger UI, `/healthz`, security headers and the browser-compat polyfill are **not available** there. For Safari before 18.4 pin `streamlit>=1.60,<1.68` in `requirements.txt`. Use self-hosted uvicorn (EC2/Docker/local) when you need FastAPI/Swagger. |
 | `AppTest.from_file(...)` / `AppTest.from_string(...)` | Yes | Used for Python-level tests (payloads, state, examples). |
 | Jupyter / bare Python with no Streamlit runtime | Imports yes, mounting no | `import stx` and validation work; every call returns its default without touching `st.session_state`, mounting a component or logging bare-mode warnings. Auto-mount is skipped. |
 
@@ -66,16 +67,27 @@ Streamlit Community Cloud runs **only** `streamlit run <main file>` (chosen in
 the app settings). There is no separate `uvicorn` command, no second port and
 no custom server configuration.
 
+**Public prefix.** Community Cloud serves its own shell at the origin root `/`
+and proxies the running app under **`/~/+/`** (the proxy strips `/~/+/` before
+forwarding to the app). The public URLs are therefore `/~/+/` for Streamlit,
+`/~/+/api/*` for FastAPI, `/~/+/docs` for Swagger UI, `/~/+/openapi.json` for
+the OpenAPI document and `/~/+/healthz` for `stx` health JSON. A request to
+`https://<app>.streamlit.app/docs` returns the Cloud shell, not Swagger UI;
+app code cannot change that. See [`community-cloud.md`](community-cloud.md)
+for the full URL map and a working prefix-aware Swagger UI recipe.
+
 - **Full stack, Streamlit parent:** make the main file a top-level
   `streamlit_app = st.App(...)` module that calls `streamlit_app.mount("/", api)`
-  (see `examples/showcase_asgi.py`) and install the `[app]` extra.
-  `streamlit run` auto-detects `st.App` and serves it with uvicorn in-process:
-  Streamlit keeps `/` and its internals, FastAPI serves `/api/*`, Swagger UI
-  is at `/docs`, and `stx.standard_routes()` / `stx.standard_middleware()`
-  supply `/healthz`, security headers and the browser-compat polyfill.
-  Verified locally with `streamlit run examples/showcase_asgi.py` on 1.69.0,
-  1.67.0 and 1.60.0 (`/`, `/api/health`, `/api/items`, `/docs`,
-  `/openapi.json`, `/healthz`, `/_stcore/health` all 200).
+  (see `examples/showcase_asgi.py`) and install the `[app]` extra
+  (`streamlit-stx[app]>=1.1.2`). `streamlit run` auto-detects `st.App` and
+  serves it with uvicorn in-process: Streamlit keeps `/` and its internals,
+  FastAPI serves `/api/*` and `/docs`, and `stx.standard_routes()` /
+  `stx.standard_middleware()` supply `/healthz`, security headers and the
+  browser-compat polyfill. Verified locally with `streamlit run
+  examples/showcase_asgi.py` on 1.69.0, 1.67.0 and 1.60.0 (`/`, `/api/health`,
+  `/api/items`, `/docs`, `/openapi.json`, `/healthz`, `/_stcore/health` all
+  200). Under Community Cloud's `/~/+/` prefix, use a prefix-aware Swagger UI
+  (`/~/+/docs`) as described in [`community-cloud.md`](community-cloud.md).
 - **Full stack, FastAPI parent:** make the main file a top-level
   `api = FastAPI(...)` module that calls `api.mount("/", streamlit_app)` (see
   `examples/showcase_api.py`) and install the `[app]` extra. `streamlit run`
@@ -85,13 +97,15 @@ no custom server configuration.
   locally with `streamlit run examples/showcase_api.py` on 1.69.0, 1.67.0 and
   1.60.0 (`/`, `/docs`, `/api/*`, `/healthz`, `/_stcore/health` all 200).
 - **UI-only fallback:** a plain Streamlit script (`streamlit run app.py`) gets
-  `stx.*` components, themes and auto-mount only; FastAPI routes, Swagger UI,
-  `/healthz`, stx headers and the polyfill do not exist there. Pin
-  `streamlit>=1.60,<1.68` for Safari before 18.4 without a polyfill. Use EC2,
-  Docker, a VPS or local `uvicorn`/`python api.py` / `asgi_app.py` when you
-  need a documented, guaranteed FastAPI + Swagger deployment.
+  `stx.*` components, themes and auto-mount only (under `/~/+/`); FastAPI
+  routes, Swagger UI, `/healthz`, stx headers and the polyfill do not exist
+  there. Pin `streamlit>=1.60,<1.68` for Safari before 18.4 without a polyfill.
+  Use EC2, Docker, a VPS or local `uvicorn`/`python api.py` / `asgi_app.py`
+  when you need a documented, guaranteed FastAPI + Swagger deployment.
 
 Community Cloud does not officially document ASGI hosting, so check on deploy.
+Its fronting proxy can also rewrite response headers, so the `stx` security
+headers added inside the app may differ in the public response.
 
 ### Streamlit ASGI discovery imports the script in bare mode
 
@@ -146,13 +160,15 @@ but possible if you use the same prefix.
 - **Community Cloud needs an ASGI main file for full features.** Community
   Cloud runs only `streamlit run <main file>`. An ASGI main file is discovered
   and served in-process (Streamlit parent `st.App` with `streamlit_app.mount("/", api)`,
-  or FastAPI parent with `api.mount("/", streamlit_app)`), giving FastAPI, Swagger UI,
-  `/healthz`, headers and the polyfill on the single port (verified locally on
-  1.69.0 and 1.67.0; not officially documented by Community Cloud). A plain
-  Streamlit main file is UI-only; pin Streamlit `<1.68` there for Safari
-  before 18.4. Use plain `st.App` + `stx.standard_routes()` /
-  `stx.standard_middleware()` when you need `streamlit run` to discover the app
-  while mounting FastAPI inside it.
+  or FastAPI parent with `api.mount("/", streamlit_app)`), giving FastAPI,
+  Swagger UI, `/healthz`, headers and the polyfill on the single port (verified
+  locally on 1.69.0 and 1.67.0; not officially documented by Community Cloud).
+  The public routes sit under the Cloud `/~/+/` prefix (`/~/+/docs`, etc.), and
+  Swagger UI needs the prefix-aware docs route from
+  [`community-cloud.md`](community-cloud.md). A plain Streamlit main file is
+  UI-only; pin Streamlit `<1.68` there for Safari before 18.4. Use plain
+  `st.App` + `stx.standard_routes()` / `stx.standard_middleware()` when you
+  need `streamlit run` to discover the app while mounting FastAPI inside it.
 - **Callable entrypoints need Streamlit 1.69+.** Upstream `st.App` accepted
   only a script path from 1.60 through 1.68; `stx.App(page)` raises a
   `TypeError` explaining this on those versions. Use `stx.App("main.py")`
@@ -210,7 +226,7 @@ Two supported configurations work on those browsers:
 | How you serve the app | Streamlit version | What makes it work |
 | --- | --- | --- |
 | `stx.App` (`python app.py`, `uvicorn api:api`, FastAPI mount) | 1.69.0 (1.68.0 too; verified on 1.60.0–1.69.0) | `stx.App` injects a feature-detected Iterator Helpers polyfill into the HTML shell by default (`browser_compat=True`). Browsers with native support are unaffected. Disable with `browser_compat=False` (e.g. strict CSP) or whitelist the hash of `stx._compat.compat_script_tag()`. Verified with WebKit 17.4 showcase smokes on 1.60.0, 1.67.0 and 1.69.0. |
-| Plain `st.App` with `stx.standard_middleware()` (`streamlit run asgi_app.py`, `uvicorn asgi_app:app`, `streamlit_app.mount("/", api)`) | 1.69.0 (1.68.0 too; verified on 1.60.0–1.69.0) | The same `BrowserCompatMiddleware` is applied innermost to every HTML response, including FastAPI's Swagger page at `/docs`. Verified live on 1.60.0, 1.67.0 and 1.69.0 (endpoints 200 with zero log errors, plus WebKit 17.4 showcase smokes). Disable with `browser_compat=False` if a strict CSP forbids inline scripts. |
+| Plain `st.App` with `stx.standard_middleware()` (`streamlit run asgi_app.py`, `uvicorn asgi_app:app`, `streamlit_app.mount("/", api)`) | 1.69.0 (1.68.0 too; verified on 1.60.0–1.69.0) | The same `BrowserCompatMiddleware` is applied innermost to every HTML response, including FastAPI's Swagger page at `/docs` (and `/~/+/docs` on Community Cloud). Verified live on 1.60.0, 1.67.0 and 1.69.0 (endpoints 200 with zero log errors, plus WebKit 17.4 showcase smokes). Disable with `browser_compat=False` if a strict CSP forbids inline scripts. |
 | Plain `streamlit run app.py` (no st.App / no stx middleware) | **1.67.0 or older** (verified on 1.60.0 and 1.67.0) | Streamlit 1.67's shell only uses `Array.prototype.toSorted` (Safari 16+). Streamlit's server serves its static HTML directly, so `stx` cannot inject anything into plain `streamlit run` pages; on 1.68/1.69 plain `streamlit run` fails on Safari before 18.4. On Community Cloud, selecting an ASGI main file (e.g. `streamlit run api.py` or `asgi_app.py`) gives the polyfill; the UI-only plain-script fallback needs `streamlit>=1.60,<1.68`. |
 
 The polyfill is a pure ASGI middleware placed innermost in `stx.App`'s
@@ -240,7 +256,8 @@ It fills missing `Iterator.prototype` helpers (`toArray`, `toSorted`, `map`,
 
 - Built with `setuptools>=77` and `wheel`; verified with `python -m build`
   (sdist + wheel) and `twine check`. Published to PyPI as `streamlit-stx`
-  (0.1.0, 0.1.1, 0.1.2, 0.1.3, 1.0.0, 1.1.0 and 1.1.1), uploaded manually with `twine`.
+  (0.1.0, 0.1.1, 0.1.2, 0.1.3, 1.0.0, 1.1.0, 1.1.1 and 1.1.2), uploaded
+  manually with `twine`.
 - `src/streamlit_stx.py` is installed as a top-level module shim, and
   `src/stx` is the package. The console script is `stx` (`stx.cli:main`);
   `python -m stx` works too.
@@ -250,4 +267,5 @@ It fills missing `Iterator.prototype` helpers (`toArray`, `toSorted`, `map`,
 - Installing with `--no-deps` requires Streamlit to be installed separately;
   otherwise pip resolves `streamlit>=1.60`.
 - `stx.App` itself imports Starlette (installed with Streamlit). FastAPI is
-  only needed for the FastAPI mounting examples (`pip install "streamlit-stx[app]==1.1.0"`).
+  only needed for the FastAPI mounting examples (`pip install
+  "streamlit-stx[app]>=1.1.2"`).
