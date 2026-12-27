@@ -379,9 +379,10 @@ above locally before every push and release. Results recorded while releasing
   showcase and committed a button click (1 rerun, no console/page errors) for
   plain `streamlit run` on Streamlit 1.60.0 and 1.67.0 (plain 1.69.0 fails
   without stx middleware), and for both full-stack topologies (`stx.App` in
-  FastAPI; reverse plain `st.App` + `stx.standard_middleware()` with FastAPI at
-  `/api`) on Streamlit 1.60.0, 1.67.0 and 1.69.0 with the injected polyfill.
-  Chromium on the same servers was clean.
+  FastAPI via `api.mount("/", streamlit_app)`; reverse plain `st.App` +
+  `stx.standard_middleware()` via `streamlit_app.mount("/", api)`) on
+  Streamlit 1.60.0, 1.67.0 and 1.69.0 with the injected polyfill. Chromium on
+  the same servers was clean.
 - **Packaging**: wheel, sdist and PyPI installs smoke-tested in clean Python
   3.13.5 / Streamlit 1.69.0 venvs (`stx info`, `AppTest` auto-mount, E2E
   against the wheel); the 1.1.0 wheel was also installed and integration-tested
