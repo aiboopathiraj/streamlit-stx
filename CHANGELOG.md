@@ -5,6 +5,26 @@ All notable changes to `streamlit-stx` are documented here. The format follows
 to follow [Semantic Versioning](https://semver.org/) from 1.0 onward. Pre-1.0
 releases may change APIs.
 
+## [Unreleased]
+
+### Added
+
+- [`docs/mounting-and-multipage.md`](docs/mounting-and-multipage.md): a
+  developer guide with a topology chooser, two verified step-by-step mounting
+  tutorials (`streamlit_app.mount("/", api)` and
+  `api.mount("/", streamlit_app)`), mount-path notes, native multipage mounting
+  (layout, shared state/theme, Community Cloud URLs) and a troubleshooting
+  table.
+- [`docs/community-cloud.md`](docs/community-cloud.md): quick-answer block with
+  the demo's `/~/+/docs`, `/~/+/openapi.json`, `/~/+/api/health` and
+  `/~/+/healthz` links, command-line checks against the live deployment, and
+  multipage URL mapping.
+- README: prominent links to the new guide and explicit "Where is Swagger UI
+  on Streamlit Community Cloud?" callout plus multipage mounting notes.
+- Prototype repo README: "Where to see Swagger UI on Streamlit Community
+  Cloud" section, mounting explanation for `app.py` / `asgi_app.py` / `api.py`,
+  and a multipage how-to.
+
 ## [1.1.2] — 2026-12-27
 
 Republished the symmetric root-mount release as the latest PyPI version so
@@ -393,6 +413,7 @@ First beta release; published to PyPI and installable from GitHub / source.
 - No public custom-theme registration API, native chrome does not follow
   client-side switching, no `prefers-color-scheme` auto-switching.
 
+[Unreleased]: https://github.com/aiboopathiraj/streamlit-stx/compare/v1.1.2...HEAD
 [1.1.2]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.1.2
 [1.1.1]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.1.1
 [1.1.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.1.0

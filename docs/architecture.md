@@ -482,6 +482,8 @@ because FastAPI's stock docs page fetches root-relative URLs.
 With a plain Streamlit main file, only the Streamlit UI is served; for Safari
 < 18.4 there, pin `streamlit>=1.60,<1.68` (1.67.0). Self-host either wrapper
 under uvicorn (EC2, Docker, local) for a fully supported deployment.
+Step-by-step developer walkthroughs for both topologies (and the troubleshooting
+table): [`mounting-and-multipage.md`](mounting-and-multipage.md).
 
 **FastAPI mounting.** `examples/showcase_api.py` and
 `examples/multipage/api.py` use script-path `stx.App(Path(__file__).with_name(...))`
@@ -508,7 +510,9 @@ Auto-mount state is per script run, so the runtime mounts once on each page's
 first `stx.*` call; the user's client-side theme pick persists in browser
 storage across page changes, and `st.session_state` is shared by all pages.
 `streamlit run examples/multipage/app.py` and the FastAPI mount in
-`examples/multipage/api.py` both run the same entrypoint.
+`examples/multipage/api.py` both run the same entrypoint. See
+[`mounting-and-multipage.md#multipage-apps`](mounting-and-multipage.md#multipage-apps)
+for the multipage layout, mounting snippets and Community Cloud URLs.
 
 ## What is not done
 

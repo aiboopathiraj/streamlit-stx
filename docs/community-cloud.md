@@ -1,5 +1,19 @@
 # Streamlit Community Cloud: URLs, Swagger UI and the `/~/+/` prefix
 
+> **Short answer — where do I open Swagger UI on Streamlit Community Cloud?**
+>
+> Open **`https://<app>.streamlit.app/~/+/docs`**, not
+> `https://<app>.streamlit.app/docs`. For the live prototype deployment:
+>
+> - **Swagger UI:** <https://prototype-app-dm3eviv6s8mwtoq8zuwk8a.streamlit.app/~/+/docs>
+> - **OpenAPI JSON:** <https://prototype-app-dm3eviv6s8mwtoq8zuwk8a.streamlit.app/~/+/openapi.json>
+> - **FastAPI health:** <https://prototype-app-dm3eviv6s8mwtoq8zuwk8a.streamlit.app/~/+/api/health>
+> - **App health:** <https://prototype-app-dm3eviv6s8mwtoq8zuwk8a.streamlit.app/~/+/healthz>
+>
+> Root `/docs` returns Community Cloud's shell instead of your app; that is
+> expected and cannot be fixed in app code (explained below). Locally,
+> self-hosted on EC2/Docker, Swagger UI is still at `http://localhost:8501/docs`.
+
 Streamlit Community Cloud does not serve your app at the public origin root
 (`https://<app>.streamlit.app/`). The public `/` is **Community Cloud's own
 shell**, and the running app is proxied under the **`/~/+/`** iframe prefix.
@@ -8,32 +22,47 @@ itself still sees `/`, `/api/health`, `/docs`, `/openapi.json` and `/healthz`.
 
 That prefix belongs to Community Cloud, not your app. No Streamlit, `stx`,
 FastAPI or ASGI code can make a root path such as `/docs` reach the app on
-Community Cloud.
+Community Cloud. For step-by-step mounting tutorials (both topologies and
+multipage apps), see
+[`mounting-and-multipage.md`](mounting-and-multipage.md).
 
 ## URL mapping
 
 | What | Local / EC2 / Docker (no prefix) | Streamlit Community Cloud |
 | --- | --- | --- |
 | Showcase / Streamlit UI | `/` | `/~/+/` |
+| Multipage page (e.g. `url_path="analytics"`) | `/analytics` | `/~/+/analytics` |
 | FastAPI health / items | `/api/health`, `/api/items` | `/~/+/api/health`, `/~/+/api/items` |
-| Swagger UI | `/docs` | `/~/+/docs` |
+| **Swagger UI** | **`/docs`** | **`/~/+/docs`** |
 | OpenAPI document | `/openapi.json` | `/~/+/openapi.json` |
 | ReDoc | `/redoc` | `/~/+/redoc` |
 | `stx` health JSON | `/healthz` | `/~/+/healthz` |
 | Streamlit internals | `/_stcore/health` | `/~/+/_stcore/health` |
 
-For the included demo deployment this means:
-
-- `https://prototype-app-dm3eviv6s8mwtoq8zuwk8a.streamlit.app/docs` returns the
-  Community Cloud shell, **not** Swagger UI.
-- `https://prototype-app-dm3eviv6s8mwtoq8zuwk8a.streamlit.app/~/+/docs` serves
-  the prefix-aware Swagger UI.
-- `https://prototype-app-dm3eviv6s8mwtoq8zuwk8a.streamlit.app/~/+/healthz`
-  returns the `stx` health JSON. The unprefixed `/healthz` is Community
-  Cloud's own `{"status":"ok"}`, not the app's payload.
-
 Bookmark the `/~/+/...` URLs on Community Cloud. Adding a redirect inside the
 app cannot help for `/docs`, because that request never reaches the app.
+Every app path uses the same prefix, including native multipage page paths
+(`/~/+/analytics` above); an unprefixed `/analytics` returns the Cloud shell.
+
+### Check it from the command line
+
+Against the live demo:
+
+```bash
+BASE=https://prototype-app-dm3eviv6s8mwtoq8zuwk8a.streamlit.app
+
+curl -s "$BASE/~/+/healthz"       # {"status":"ok","service":"streamlit-stx","version":"1.1.2",...}
+curl -s "$BASE/~/+/api/health"    # {"status":"ok","rows":12}
+curl -s "$BASE/~/+/openapi.json"  # OpenAPI document
+curl -sI "$BASE/~/+/docs"         # 200 text/html: Swagger UI page
+
+# Compare with the origin root (Community Cloud shell, not your app):
+curl -s "$BASE/healthz"           # {"status":"ok"} — Cloud's own health endpoint
+curl -sI "$BASE/docs"             # redirect to Cloud auth / Cloud shell, not Swagger UI
+```
+
+`curl` against a running local or self-hosted app uses the unprefixed paths
+(`/docs`, `/openapi.json`, `/api/health`, `/healthz`).
 
 ## Why stock FastAPI `/docs` is not enough under `/~/+/`
 
@@ -185,7 +214,11 @@ streamlit-stx[app]>=1.1.2
    Cloud port.
 3. Make the FastAPI docs page prefix-aware (recipe above); stock `/docs` will
    not load its spec under `/~/+/`.
-4. Open the `/~/+/...` URLs from the table above.
+4. Open the `/~/+/...` URLs from the table above (Swagger UI at
+   `https://<app>.streamlit.app/~/+/docs`).
+5. See [`mounting-and-multipage.md`](mounting-and-multipage.md) for the
+   step-by-step mounting tutorials, multipage entrypoint setup and
+   troubleshooting table.
 
 Community Cloud does not officially document ASGI hosting, so verify after
 deploy. Its fronting proxy can also rewrite response headers; the

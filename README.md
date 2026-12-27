@@ -276,6 +276,12 @@ Details, token model and customisation: [`docs/theming.md`](docs/theming.md).
 
 ## `stx.App`: health check, headers, ASGI mounting
 
+> **New to mounting or multipage?** Start with the step-by-step
+> [`docs/mounting-and-multipage.md`](docs/mounting-and-multipage.md): choose a
+> topology, copy a minimal two-file Streamlit + FastAPI app, mount a native
+> multipage entrypoint, and see exactly where Swagger UI lives on Streamlit
+> Community Cloud (`/~/+/docs`).
+
 ```python
 import streamlit as st
 import stx
@@ -342,6 +348,10 @@ leaves a blank page. `stx`'s components do not need those helpers.
 
 ### Mounting in FastAPI
 
+**Topology: FastAPI owns `/`** — install `"streamlit-stx[app]>=1.1.2"` and
+mount Streamlit inside FastAPI with `api.mount("/", streamlit_app)`. Step-by-step
+walkthrough in [`docs/mounting-and-multipage.md`](docs/mounting-and-multipage.md).
+
 Keep the Streamlit script separate from the ASGI wrapper, and register API
 routes before the catch-all mount:
 
@@ -395,6 +405,10 @@ uvicorn api:api --port 8501
   serves the FastAPI routes plus the mount.
 
 ### Mounting FastAPI inside Streamlit (`st.App` / `stx.App`)
+
+**Topology: Streamlit owns `/`** — attach FastAPI beside Streamlit with
+`streamlit_app.mount("/", api)`. Step-by-step walkthrough in
+[`docs/mounting-and-multipage.md`](docs/mounting-and-multipage.md).
 
 `stx` adds a FastAPI-style `mount(path, app, name=None)` method to `stx.App`
 and to plain `st.App` when `stx` is imported. Both frameworks therefore take
@@ -494,6 +508,11 @@ Both topologies expose the same app routes: Streamlit at `/`, the API at
 
 #### Community Cloud serves the app under `/~/+/`
 
+> **Where is Swagger UI on Streamlit Community Cloud?** Open
+> **`https://<app>.streamlit.app/~/+/docs`**. Root
+> `https://<app>.streamlit.app/docs` returns the Cloud shell, not your app.
+> Locally / self-hosted, Swagger UI is `/docs`.
+
 On Community Cloud the public `/` is the **Community Cloud shell**, and the
 running app is proxied under the `/~/+/` prefix (the proxy strips `/~/+/`
 before forwarding to the app). Prefix public URLs on Community Cloud:
@@ -559,7 +578,8 @@ deploy; both topologies are verified locally with `streamlit run` on 1.60.0,
 ### Multipage apps
 
 Use Streamlit's native `st.navigation` + `st.Page`; `stx` components and
-themes work on every page:
+themes work on every page. Full multipage + mounting tutorial:
+[`docs/mounting-and-multipage.md#multipage-apps`](docs/mounting-and-multipage.md#multipage-apps).
 
 ```text
 my_app/
@@ -592,6 +612,17 @@ page.run()
 - Run it with `streamlit run app.py`, or mount `stx.App("app.py")` in FastAPI
   like above — see [`examples/multipage/`](examples/multipage) and
   `examples/multipage/api.py`.
+- **Mount the multipage entrypoint once, not each page.** Streamlit routes
+  pages internally. FastAPI parent:
+  `api.mount("/", stx.App("app.py"))` (with
+  `lifespan=streamlit_app.lifespan()`); Streamlit parent:
+  `streamlit_app.mount("/", api)` on a wrapper whose `st.App(...)` points at
+  `app.py`. Both are shown in
+  [`docs/mounting-and-multipage.md#mounting-a-multipage-app`](docs/mounting-and-multipage.md#mounting-a-multipage-app).
+- **Community Cloud:** every page URL carries the `/~/+/` prefix (`/~/+/`,
+  `/~/+/analytics`, `/~/+/settings`); unprefixed page paths return the Cloud
+  shell. Swagger UI stays at `/~/+/docs` with prefix-aware docs, and FastAPI
+  routes at `/~/+/api/*`.
 - Name the pages directory `app_pages/`, not `pages/` (which triggers
   Streamlit's legacy auto-discovery). Add one `st.Page(...)` per file with a
   unique `url_path` (or filename).
@@ -684,9 +715,12 @@ Not verified yet (be honest):
 
 ## Documentation
 
+- [Mounting & multipage guide](docs/mounting-and-multipage.md) — step-by-step
+  tutorials, topologies, multipage mounting and troubleshooting
+- [Streamlit Community Cloud guide](docs/community-cloud.md) — `/~/+/` URLs,
+  Swagger UI at `/~/+/docs`, prefix-aware docs recipe, deploy checklist
 - [Components reference](docs/components.md)
 - [Theming](docs/theming.md)
-- [Streamlit Community Cloud guide](docs/community-cloud.md)
 - [Architecture](docs/architecture.md)
 - [Compatibility](docs/compatibility.md)
 - [Capabilities and limitations](docs/capabilities-and-limitations.md)
