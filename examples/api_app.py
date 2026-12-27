@@ -18,7 +18,7 @@ health endpoint (``GET /healthz`` by default) and conservative security headers
 to every response, while forwarding routes, middleware, lifespan hooks and
 error handling to ``st.App``.
 
-Note: ``streamlit run`` (tested on 1.60.0 and 1.69.0) auto-detects top-level
+Note: ``streamlit run`` (tested on 1.60.0, 1.67.0 and 1.69.0) auto-detects top-level
 ``st.App(...)``, ``FastAPI(...)`` and ``Starlette(...)`` assignments, but not
 ``stx.App(...)``. This module also contains ``api = FastAPI(...)``, so on those
 versions ``streamlit run examples/api_app.py`` serves the FastAPI ``api``;

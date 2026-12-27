@@ -147,12 +147,14 @@ _CALLABLE_ENTRYPOINTS_SUPPORTED = _callable_entrypoints_supported()
 
 def health_payload(started_at: float | None = None) -> dict[str, Any]:
     """Return the JSON body served by the built-in health endpoint."""
+    now = time.monotonic()
+    baseline = now if started_at is None else started_at
     return {
         "status": "ok",
         "service": "streamlit-stx",
         "version": __version__,
         "streamlit": getattr(st, "__version__", "unknown"),
-        "uptime_seconds": round(time.monotonic() - (started_at or time.monotonic()), 3),
+        "uptime_seconds": round(max(0.0, now - baseline), 3),
     }
 
 
@@ -172,6 +174,89 @@ def health_route(path: str = "/healthz") -> Route:
         return JSONResponse(health_payload(), headers={"Cache-Control": "no-store"})
 
     return Route(clean, endpoint=endpoint, methods=["GET"], name="stx_healthz")
+
+
+def security_headers_middleware(
+    security_headers: bool | Mapping[str, str] = True,
+) -> Middleware | None:
+    """Return a Starlette ``Middleware`` adding stx security headers.
+
+    ``None`` when ``security_headers=False``. Use with a plain ``st.App``
+    (which ``streamlit run`` auto-detects); ``stx.App`` applies the same
+    middleware automatically.
+    """
+    headers = _resolve_headers(security_headers)
+    if headers is None:
+        return None
+    return Middleware(SecurityHeadersMiddleware, headers=headers)
+
+
+def browser_compat_middleware() -> Middleware:
+    """Return a Starlette ``Middleware`` injecting the browser-compat polyfill.
+
+    Use with a plain ``st.App`` (which ``streamlit run`` auto-detects) so
+    Safari before 18.4 renders Streamlit 1.68/1.69's HTML shell. ``stx.App``
+    applies the same middleware automatically.
+    """
+    return Middleware(BrowserCompatMiddleware)
+
+
+def standard_routes(
+    routes: Sequence[BaseRoute] | None = None,
+    *,
+    healthz: bool = True,
+    healthz_path: str = "/healthz",
+) -> list[BaseRoute]:
+    """Return ``routes`` with the stx JSON health endpoint prepended.
+
+    Use with a plain ``st.App`` (``stx.App`` is not detected by
+    ``streamlit run``'s ASGI discovery)::
+
+        app = st.App(
+            "page.py",
+            routes=stx.standard_routes([Mount("/api", app=api)]),
+            middleware=stx.standard_middleware(),
+        )
+
+    ``healthz=False`` adds no endpoint. If ``routes`` already handles
+    ``healthz_path``, your route wins and is left untouched. ``routes`` is
+    never mutated.
+    """
+    user_routes: list[BaseRoute] = list(routes or [])
+    if not healthz:
+        return user_routes
+    candidate = health_route(healthz_path)
+    existing_paths = {_route_path(route) for route in user_routes}
+    if candidate.path not in existing_paths:
+        user_routes.insert(0, candidate)
+    return user_routes
+
+
+def standard_middleware(
+    middleware: Sequence[Any] | None = None,
+    *,
+    security_headers: bool | Mapping[str, str] = True,
+    browser_compat: bool = True,
+) -> list[Middleware]:
+    """Return ``middleware`` wrapped with stx security headers and browser compat.
+
+    The order matches ``stx.App``: security headers outermost, then your
+    middleware, then the browser-compat shim closest to Streamlit's
+    response. Use with a plain ``st.App`` so the app stays detectable by
+    ``streamlit run``::
+
+        app = st.App("page.py", middleware=stx.standard_middleware())
+    """
+    if not isinstance(browser_compat, bool):
+        raise TypeError("browser_compat must be a bool")
+    result: list[Middleware] = []
+    headers = _resolve_headers(security_headers)
+    if headers is not None:
+        result.append(Middleware(SecurityHeadersMiddleware, headers=headers))
+    result.extend(middleware or [])
+    if browser_compat:
+        result.append(Middleware(BrowserCompatMiddleware))
+    return result
 
 
 if _StreamlitApp is not None:
@@ -254,8 +339,6 @@ if _StreamlitApp is not None:
             self._stx_security_headers = headers
 
             user_routes = list(routes or [])
-            user_middleware = list(middleware or [])
-
             if self._stx_healthz_enabled:
                 existing_paths = {_route_path(r) for r in user_routes}
                 if self._stx_healthz_path not in existing_paths:
@@ -268,14 +351,13 @@ if _StreamlitApp is not None:
                             name="stx_healthz",
                         ),
                     )
-            if headers:
-                user_middleware.insert(
-                    0, Middleware(SecurityHeadersMiddleware, headers=headers)
-                )
-            if browser_compat:
-                # Innermost, closest to Streamlit's response: inject before any
-                # user compression middleware runs.
-                user_middleware.append(Middleware(BrowserCompatMiddleware))
+            # Security headers outermost, then user middleware, then the
+            # browser-compat shim closest to Streamlit's response.
+            user_middleware = standard_middleware(
+                middleware,
+                security_headers=security_headers,
+                browser_compat=browser_compat,
+            )
 
             super().__init__(
                 script_path,
@@ -322,6 +404,10 @@ __all__ = [
     "App",
     "DEFAULT_SECURITY_HEADERS",
     "SecurityHeadersMiddleware",
+    "browser_compat_middleware",
     "health_payload",
     "health_route",
+    "security_headers_middleware",
+    "standard_middleware",
+    "standard_routes",
 ]

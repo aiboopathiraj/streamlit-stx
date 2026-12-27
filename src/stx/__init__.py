@@ -17,10 +17,19 @@ and ``st.App``. See the README and docs/ for the full API.
 
 from __future__ import annotations
 
-__version__ = "1.0.0"
+__version__ = "1.1.1"
 
 from . import theme as theme  # noqa: E402
-from .app import DEFAULT_SECURITY_HEADERS, App, health_payload, health_route  # noqa: E402
+from .app import (  # noqa: E402
+    DEFAULT_SECURITY_HEADERS,
+    App,
+    browser_compat_middleware,
+    health_payload,
+    health_route,
+    security_headers_middleware,
+    standard_middleware,
+    standard_routes,
+)
 from .components import (
     accordion,
     alert,
@@ -90,6 +99,7 @@ __all__ = [
     "badge",
     "bento_card",
     "bento_grid",
+    "browser_compat_middleware",
     "button",
     "card",
     "checkbox",
@@ -120,6 +130,7 @@ __all__ = [
     "prompt_chips",
     "radio_group",
     "rerun_badge",
+    "security_headers_middleware",
     "select",
     "separator",
     "setup",
@@ -127,6 +138,8 @@ __all__ = [
     "sheet",
     "skeleton",
     "slider",
+    "standard_middleware",
+    "standard_routes",
     "streamlit_theme_options",
     "streamlit_theme_toml",
     "switch",

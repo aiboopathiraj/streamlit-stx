@@ -56,9 +56,9 @@ def _discover_asgi_app(path: pathlib.Path):
 def test_streamlit_run_examples_are_not_asgi_apps(name: str) -> None:
     """`streamlit run` must treat these as plain Streamlit scripts.
 
-    On Streamlit 1.69+, a top-level ``FastAPI(...)`` / ``st.App(...)``
-    assignment makes `streamlit run` import the script in bare mode via
-    uvicorn. Keeping the page scripts free of ASGI assignments is what keeps
+    On Streamlit versions with ASGI discovery (verified on 1.60.0, 1.67.0
+    and 1.69.0), a top-level ``FastAPI(...)`` / ``st.App(...)`` assignment
+    makes `streamlit run` import the script in bare mode via uvicorn. Keeping the page scripts free of ASGI assignments is what keeps
     `streamlit run examples/...` warning-free.
     """
     path = EXAMPLES / name
@@ -85,6 +85,35 @@ def test_showcase_api_example_is_discovered_as_asgi_app() -> None:
     result = _discover_asgi_app(path)
     assert result.is_asgi_app
     assert result.app_name == "api"
+
+
+def test_showcase_asgi_example_is_discovered_as_asgi_app() -> None:
+    path = EXAMPLES / "showcase_asgi.py"
+    if not path.exists():
+        pytest.skip("showcase_asgi.py not present")
+    result = _discover_asgi_app(path)
+    assert result.is_asgi_app
+    assert result.app_name == "app"
+
+
+def test_showcase_asgi_imports_without_fastapi() -> None:
+    path = EXAMPLES / "showcase_asgi.py"
+    if not path.exists():
+        pytest.skip("showcase_asgi.py not present")
+    script = (
+        "import runpy, sys\n"
+        "sys.modules['fastapi'] = None\n"
+        "ns = runpy.run_path(sys.argv[1], run_name='showcase_asgi_import_test')\n"
+        "assert 'app' in ns\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", script, str(path)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr[-2000:]
 
 
 def test_api_app_example_page_renders_without_exceptions() -> None:
@@ -213,6 +242,60 @@ def _serve_uvicorn(target: str):
         log.close()
 
 
+@contextlib.contextmanager
+def _serve_streamlit_run(script: pathlib.Path):
+    """Run ``python -m streamlit run <script>`` and yield its base URL."""
+    log = tempfile.TemporaryFile()
+    port = _free_port()
+    proc = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "streamlit",
+            "run",
+            str(script),
+            "--server.headless",
+            "true",
+            "--server.address",
+            "127.0.0.1",
+            "--server.port",
+            str(port),
+            "--browser.gatherUsageStats",
+            "false",
+        ],
+        cwd=ROOT,
+        stdout=log,
+        stderr=subprocess.STDOUT,
+    )
+    base = f"http://127.0.0.1:{port}"
+    try:
+        deadline = time.monotonic() + 60
+        ready = False
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+                break
+            try:
+                status, _, _ = _get(base + "/_stcore/health")
+                if status == 200:
+                    ready = True
+                    break
+            except (urllib.error.URLError, ConnectionError, TimeoutError):
+                time.sleep(0.2)
+        if not ready:
+            log.seek(0)
+            output = log.read().decode("utf-8", "replace")[-4000:]
+            raise AssertionError(f"streamlit run {script.name} did not become ready:\n{output}")
+        yield base
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=10)
+        log.close()
+
+
 def _assert_stx_health_and_headers(base: str) -> None:
     status, headers, body = _get(base + "/healthz")
     assert status == 200
@@ -260,6 +343,73 @@ def test_showcase_api_mounts_showcase_beside_fastapi_routes() -> None:
         assert headers["x-content-type-options"] == "nosniff"
         assert headers["referrer-policy"] == "strict-origin-when-cross-origin"
         assert headers["x-frame-options"] == "SAMEORIGIN"
+
+
+def _assert_showcase_asgi_endpoints(base: str) -> None:
+    status, headers, body = _get(base + "/api/health")
+    assert status == 200
+    assert headers["content-type"].startswith("application/json")
+    assert json.loads(body) == {"status": "ok", "rows": 12}
+    assert headers["x-content-type-options"] == "nosniff"
+
+    status, headers, body = _get(base + "/api/items")
+    assert status == 200
+    assert headers["content-type"].startswith("application/json")
+    items = json.loads(body)["items"]
+    assert len(items) == 12
+    assert items[0] == {"name": "Row 01", "team": "Core", "score": 1, "active": False}
+    assert items[7] == {"name": "Row 08", "team": "Ops", "score": 60, "active": True}
+
+    status, headers, body = _get(base + "/api/openapi.json")
+    assert status == 200
+    assert headers["content-type"].startswith("application/json")
+    document = json.loads(body)
+    assert list(document["paths"]) == ["/health", "/items"]
+    assert "mounted in Streamlit" in document["info"]["title"]
+
+    status, headers, body = _get(base + "/api/docs")
+    assert status == 200
+    assert headers["content-type"].startswith("text/html")
+    assert b"Swagger UI" in body
+
+    _assert_stx_health_and_headers(base)
+
+    status, headers, body = _get(base + "/")
+    assert status == 200
+    assert b"<html" in body.lower()
+    assert headers["content-type"].startswith("text/html")
+    assert headers["x-content-type-options"] == "nosniff"
+    assert headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert headers["x-frame-options"] == "SAMEORIGIN"
+
+
+def test_showcase_asgi_mounts_fastapi_inside_streamlit_app() -> None:
+    if not (EXAMPLES / "showcase_asgi.py").exists():
+        pytest.skip("showcase_asgi.py not present")
+    pytest.importorskip("fastapi")
+    with _serve_uvicorn("examples.showcase_asgi:app") as base:
+        _assert_showcase_asgi_endpoints(base)
+
+
+def test_showcase_asgi_runs_through_streamlit_run_asgi_discovery() -> None:
+    path = EXAMPLES / "showcase_asgi.py"
+    if not path.exists():
+        pytest.skip("showcase_asgi.py not present")
+    pytest.importorskip("fastapi")
+    if not _discover_asgi_app(path).is_asgi_app:
+        pytest.skip("streamlit run ASGI discovery not available on this Streamlit version")
+    with _serve_streamlit_run(path) as base:
+        _assert_showcase_asgi_endpoints(base)
+
+        status, _, body = _get(base + "/_stcore/health")
+        assert status == 200
+        assert body.strip() == b"ok"
+
+        # Swagger lives under the /api mount; /docs falls through to Streamlit.
+        status, headers, body = _get(base + "/docs")
+        assert status == 200
+        assert headers["content-type"].startswith("text/html")
+        assert b"<html" in body.lower()
 
 
 def test_multipage_api_mounts_every_page_beside_fastapi_routes() -> None:

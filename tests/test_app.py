@@ -121,6 +121,135 @@ def test_health_route_is_get_only_and_serves_json() -> None:
 
 
 # ---------------------------------------------------------------------------
+# Helpers for plain st.App (keeps app = st.App(...) detectable by streamlit run)
+# ---------------------------------------------------------------------------
+
+
+def test_standard_helpers_are_exported_at_top_level() -> None:
+    assert stx.standard_routes is app_module.standard_routes
+    assert stx.standard_middleware is app_module.standard_middleware
+    assert stx.security_headers_middleware is app_module.security_headers_middleware
+    assert stx.browser_compat_middleware is app_module.browser_compat_middleware
+    for name in (
+        "standard_routes",
+        "standard_middleware",
+        "security_headers_middleware",
+        "browser_compat_middleware",
+    ):
+        assert name in stx.__all__
+
+
+def test_security_headers_middleware_helper() -> None:
+    middleware = stx.security_headers_middleware()
+    assert isinstance(middleware, Middleware)
+    assert middleware.cls is app_module.SecurityHeadersMiddleware
+    assert middleware.args == ()
+    assert middleware.kwargs == {"headers": dict(app_module.DEFAULT_SECURITY_HEADERS)}
+
+    custom = stx.security_headers_middleware({"X-Robots-Tag": "noindex"})
+    assert custom is not None
+    assert custom.kwargs == {"headers": {"X-Robots-Tag": "noindex"}}
+
+    assert stx.security_headers_middleware(False) is None
+    with pytest.raises(TypeError):
+        stx.security_headers_middleware("strict")  # type: ignore[arg-type]
+
+
+def test_browser_compat_middleware_helper() -> None:
+    middleware = stx.browser_compat_middleware()
+    assert isinstance(middleware, Middleware)
+    assert middleware.cls is app_module.BrowserCompatMiddleware
+    assert middleware.args == ()
+    assert middleware.kwargs == {}
+
+
+def test_standard_routes_prepends_health_endpoint_without_mutating_input() -> None:
+    async def ready(request: Any) -> PlainTextResponse:
+        return PlainTextResponse("ready")
+
+    user_route = Route("/ready", ready, methods=["GET"])
+    original = [user_route]
+    routes = stx.standard_routes(original)
+
+    assert original == [user_route]
+    assert [route.path for route in routes] == ["/healthz", "/ready"]
+    assert routes[1] is user_route
+
+    health = routes[0]
+    assert health.name == "stx_healthz"
+    response = asyncio.run(health.endpoint(None))
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    payload = json.loads(response.body)
+    assert payload["status"] == "ok"
+    assert payload["version"] == stx.__version__
+
+    # Empty/None inputs and custom paths.
+    assert [route.path for route in stx.standard_routes()] == ["/healthz"]
+    assert [route.path for route in stx.standard_routes(())] == ["/healthz"]
+    custom = stx.standard_routes([user_route], healthz_path="/api/ready")
+    assert [route.path for route in custom] == ["/api/ready", "/ready"]
+
+
+def test_standard_routes_respects_existing_health_route_and_disable_option() -> None:
+    async def custom_health(request: Any) -> JSONResponse:
+        return JSONResponse({"status": "custom"})
+
+    route = Route("/healthz", custom_health, methods=["GET"])
+    assert stx.standard_routes([route]) == [route]
+    prefixed = stx.standard_routes([route], healthz_path="/livez")
+    assert [r.path for r in prefixed] == ["/livez", "/healthz"]
+    assert prefixed[0].name == "stx_healthz"
+    assert prefixed[1] is route
+
+    assert stx.standard_routes([], healthz=False, healthz_path="not-used") == []
+    with pytest.raises(ValueError):
+        stx.standard_routes([], healthz_path="/_stcore/health")
+    with pytest.raises(ValueError):
+        stx.standard_routes([], healthz_path="healthz")
+
+
+def test_standard_middleware_order_and_options() -> None:
+    user_middleware = Middleware(lambda app: app)  # type: ignore[arg-type]
+
+    defaults = stx.standard_middleware([user_middleware])
+    assert len(defaults) == 3
+    assert defaults[0].cls is app_module.SecurityHeadersMiddleware
+    assert defaults[0].kwargs == {"headers": dict(app_module.DEFAULT_SECURITY_HEADERS)}
+    assert defaults[1] is user_middleware
+    assert defaults[2].cls is app_module.BrowserCompatMiddleware
+
+    no_user = stx.standard_middleware()
+    assert [m.cls for m in no_user] == [
+        app_module.SecurityHeadersMiddleware,
+        app_module.BrowserCompatMiddleware,
+    ]
+
+    no_security = stx.standard_middleware([user_middleware], security_headers=False)
+    assert no_security[0] is user_middleware
+    assert no_security[1].cls is app_module.BrowserCompatMiddleware
+
+    no_compat = stx.standard_middleware([user_middleware], browser_compat=False)
+    assert no_compat[0].cls is app_module.SecurityHeadersMiddleware
+    assert no_compat[1] is user_middleware
+
+    bare = stx.standard_middleware(
+        [user_middleware], security_headers=False, browser_compat=False
+    )
+    assert bare == [user_middleware]
+
+    custom = stx.standard_middleware(
+        [user_middleware], security_headers={"X-Robots-Tag": "noindex"}
+    )
+    assert custom[0].kwargs == {"headers": {"X-Robots-Tag": "noindex"}}
+
+    with pytest.raises(TypeError):
+        stx.standard_middleware(browser_compat="yes")  # type: ignore[arg-type]
+    with pytest.raises(TypeError):
+        stx.standard_middleware(security_headers="strict")  # type: ignore[arg-type]
+
+
+# ---------------------------------------------------------------------------
 # Pure-ASGI middleware
 # ---------------------------------------------------------------------------
 

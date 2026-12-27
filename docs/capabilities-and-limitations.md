@@ -1,6 +1,6 @@
 # Capabilities and limitations
 
-This page is the honest inventory: what `streamlit-stx` 1.0 does, how it was
+This page is the honest inventory: what `streamlit-stx` 1.1.1 does, how it was
 verified, and what it deliberately does **not** do.
 
 ## Capabilities
@@ -77,6 +77,14 @@ console errors and zero kit error-boundary hits. See
   clear `TypeError`. Works standalone (`python app.py` / `uvicorn`) and mounted
   on FastAPI/Starlette (including `FastAPI(lifespan=streamlit_app.lifespan())`
   in `examples/showcase_api.py` and `examples/multipage/api.py`).
+- Plain `st.App` helpers expose the same protections for the reverse topology:
+  `stx.standard_routes(routes)` prepends `/healthz` (without mutating the input
+  or overriding a user route), `stx.standard_middleware(middleware)` wraps user
+  middleware with security headers outermost and browser-compat innermost, and
+  `stx.security_headers_middleware()` / `stx.browser_compat_middleware()` build
+  the individual Starlette `Middleware` objects. `examples/showcase_asgi.py`
+  mounts FastAPI at `/api` inside upstream `st.App` (Swagger at `/api/docs`)
+  and runs via `streamlit run` on 1.60.0, 1.67.0 and 1.69.0.
 - Native Streamlit multipage apps work with `st.navigation` + `st.Page`
   (`examples/multipage/`: three pages in `app_pages/`, shared session state,
   persistent client theme, optional FastAPI mount). `stx` provides no separate
@@ -85,15 +93,15 @@ console errors and zero kit error-boundary hits. See
 ### Packaging and tooling
 
 - One wheel/sdist with prebuilt frontend assets; users need no Node.js.
-- Published on PyPI as `streamlit-stx` (0.1.0, 0.1.1, 0.1.2, 0.1.3 and 1.0.0).
-  Releases are uploaded manually with `twine`; the repository includes no
-  CI/CD workflow.
+- Published on PyPI as `streamlit-stx` (0.1.0, 0.1.1, 0.1.2, 0.1.3, 1.0.0 and
+  1.1.1). Releases are uploaded manually with `twine`; the repository includes
+  no CI/CD workflow.
 - `stx` console script and `python -m stx`; `import streamlit_stx` works as
   an alias of `import stx`.
-- 211 Python tests (pytest on Streamlit 1.69.0; 208 passed + 3
+- 221 Python tests (pytest on Streamlit 1.69.0; 218 passed + 3
   callable-entrypoint tests skipped on Streamlit 1.67.0 and 1.60.0), 192
   frontend tests in 11 files (Vitest + Testing Library), and a 20-scenario
-  Playwright Chromium E2E suite plus a focused WebKit 17.4 showcase smoke.
+  Playwright Chromium E2E suite plus focused WebKit 17.4 showcase smokes.
 
 ## Limitations
 
@@ -127,7 +135,7 @@ stores per-run state as attributes on that context object, keyed by a token of
   after a component, it stores the config for the next run (and returns the
   active config). This is documented in the README and tested.
 - In bare mode (outside a Streamlit script run, e.g. tests, notebooks, or
-  Streamlit 1.69 ASGI discovery importing a module) every stx call is a silent
+  Streamlit's ASGI discovery importing a module) every stx call is a silent
   no-op that returns its default, touches no `st.session_state`, mounts no
   component and emits no warning. `stx.rerun_badge()` returns `0` there.
 
@@ -176,24 +184,33 @@ stores per-run state as attributes on that context object, keyed by a token of
 
 ### `stx.App` limits
 
-- `streamlit run` (tested on 1.60.0 and 1.69.0) does not recognise
+- `streamlit run` (verified on 1.60.0, 1.67.0 and 1.69.0) does not recognise
   `stx.App(...)` in its AST discovery (it recognises `st.App`, FastAPI and
   Starlette constructors). A script whose only ASGI object is `stx.App(...)`
   is run as a plain Streamlit script and the app is never served. Use
-  `python app.py` or `uvicorn`. Normal `streamlit run script.py` apps are
-  unaffected, and plain `st.App(...)` scripts served by `streamlit run` can
-  use `stx.health_route()`.
-- **Full `stx.App` features on Community Cloud need Streamlit 1.69+ and an
-  ASGI entrypoint.** Community Cloud runs only `streamlit run <main file>`.
-  On 1.69+, a main file with a top-level `api = FastAPI(...)` assignment (e.g.
-  a wrapper mounting `stx.App`) is auto-detected and served by `streamlit run`
-  with uvicorn in-process, exposing FastAPI routes, Swagger UI (`/docs`),
-  `/healthz`, security headers and the browser-compat polyfill on the single
-  port (verified locally with `streamlit run examples/showcase_api.py` on
-  1.69.0; not officially documented by Community Cloud). A plain Streamlit
-  script there is UI-only; pin Streamlit `>=1.60,<1.68` (1.67.0) for Safari
-  before 18.4 without the polyfill. Self-host under uvicorn when you need a
-  documented, guaranteed deployment.
+  `python app.py` or `uvicorn`, or use plain `st.App(...)` with
+  `stx.standard_routes()` / `stx.standard_middleware()` (see
+  `examples/showcase_asgi.py`).
+- **Full features on Community Cloud need an ASGI main file.** Community Cloud
+  runs only `streamlit run <main file>`. A main file with a top-level
+  `app = st.App(...)` mounting FastAPI at `/api` (e.g.
+  `examples/showcase_asgi.py`) or `api = FastAPI(...)` mounting `stx.App` at
+  `/` (e.g. `examples/showcase_api.py`) is auto-detected and served by
+  `streamlit run` with uvicorn in-process, exposing FastAPI routes, Swagger UI
+  (`/api/docs` or `/docs`), `/healthz`, security headers and the browser-compat
+  polyfill on the single port (verified locally with `streamlit run` on
+  1.60.0, 1.67.0 and 1.69.0 for both topologies — all endpoints 200, zero log
+  errors — and with focused WebKit 17.4 showcase smokes on all three; not
+  officially documented by Community Cloud). A plain Streamlit script there is
+  UI-only; pin Streamlit `>=1.60,<1.68` (1.67.0) for Safari before 18.4 without
+  the polyfill. Self-host under uvicorn when you need a documented, guaranteed
+  deployment.
+- **Mounted FastAPI lifespan.** Starlette's `Mount` does not run a mounted
+  sub-app's lifespan; in the Streamlit-parent topology compose any FastAPI
+  lifespan hooks in `st.App(..., lifespan=...)`. The demo APIs have no
+  lifespan hooks. The FastAPI-parent topology uses
+  `FastAPI(lifespan=streamlit_app.lifespan())` and needs no extra wiring for
+  Streamlit.
 - Callable entrypoints (`stx.App(page)`) need Streamlit 1.69+, where upstream
   `st.App` added them. On Streamlit 1.60–1.68 pass a script path
   (`stx.App("app.py")`); callables raise a `TypeError` with guidance.
@@ -245,7 +262,7 @@ stores per-run state as attributes on that context object, keyed by a token of
 - All 44 component kinds ship in one `kit` bundle: 841,153 B raw / 205,669 B
   gzip-9, plus 305,545 B raw / 35,643 B gzip-9 CSS served locally by Streamlit.
   There is no per-component code splitting; the first page load fetches the
-  full bundle. The runtime bundle is 1,294 B raw / 600 B gzip-9.
+  full bundle. The runtime bundle is 1,294 B raw / 598 B gzip-9.
 - `scripts/benchmark.py` measures Python import time, theme helpers and
   AppTest script-run wall time. Browser paint, interaction latency, memory and
   multi-user load were **not** benchmarked. See [benchmarks.md](benchmarks.md).
@@ -253,21 +270,24 @@ stores per-run state as attributes on that context object, keyed by a token of
 ### Platform and version coverage
 
 - Verified locally on macOS 12.7.6 (x86_64), Python 3.13.5 with Streamlit
-  1.69.0 (211 pytest tests + full Chromium E2E), and with Streamlit 1.67.0
-  and 1.60.0 (208 passed + 3 callable-entrypoint tests skipped). Node 24.22.3,
-  pnpm 11.0.9 and Chromium via Playwright 1.66 were used for the
-  frontend/E2E checks. Playwright WebKit 17.4 (1.45.3) passed a focused
-  showcase smoke: all 44 kinds mounted and a button click committed on plain
-  `streamlit run` (Streamlit 1.67.0) and on a FastAPI-mounted `stx.App`
-  (Streamlit 1.69.0, polyfill injected).
+  1.69.0 (221 pytest tests + full Chromium E2E), and with Streamlit 1.67.0 and
+  1.60.0 (218 passed + 3 callable-entrypoint tests skipped; `streamlit run
+  examples/showcase_asgi.py` and `streamlit run examples/showcase_api.py`
+  served all endpoints 200 with zero log errors). Node 24.22.3, pnpm 11.0.9 and
+  Chromium via Playwright 1.66 were used for the frontend/E2E checks.
+  Playwright WebKit 17.4 (1.45.3) passed focused showcase smokes (all 44 kinds
+  mounted and a button click committed): plain `streamlit run` on Streamlit
+  1.60.0 and 1.67.0, and both full-stack topologies (FastAPI-mounted `stx.App`;
+  reverse plain `st.App` + mounted FastAPI) on Streamlit 1.60.0, 1.67.0 and
+  1.69.0 with the polyfill injected.
 - On a hard deep link/reload of a multipage URL (e.g. `/analytics`), Streamlit
   1.60.0 and 1.69.0 itself logs two benign 404 console probes for relative
   `_stcore/health` and `_stcore/host-config` requests; the page still renders
   and keeps the stored theme (verified in Chromium on 1.69.0; client-side
   navigation produces no such probes).
 - Python 3.12, 3.14 and Streamlit versions other than 1.60.0, 1.67.0 and
-  1.69.0 were **not run locally** with 1.0.0; there is no CI/CD workflow in the
-  repository.
+  1.69.0 were **not run locally** with 1.1.1; there is no CI/CD workflow in
+  the repository.
 - Firefox, mobile browsers, Linux and Windows were not tested locally. WebKit
   17.4 was only exercised by the focused showcase smoke, not by the full E2E
   suite.
@@ -282,5 +302,6 @@ stores per-run state as attributes on that context object, keyed by a token of
   authentication, chat streaming transport, or an actual LLM client (the AI
   example uses an offline local responder).
 - CI/CD automation: tests and PyPI uploads are run manually.
-- Version 1.0.0 is the first stable release; pre-1.0 releases (0.1.0–0.1.3)
-  were beta and are kept in the changelog for history.
+- Version 1.0.0 was the first stable release; 1.1.1 is the current stable
+  release. Pre-1.0 releases (0.1.0–0.1.3) were beta and are kept in the
+  changelog for history.

@@ -5,24 +5,69 @@ All notable changes to `streamlit-stx` are documented here. The format follows
 to follow [Semantic Versioning](https://semver.org/) from 1.0 onward. Pre-1.0
 releases may change APIs.
 
-## [Unreleased]
+## [1.1.1] — 2026-12-27
+
+Final stable release. Adds the reverse topology (Streamlit `st.App` parent with
+FastAPI mounted inside it), public helpers that give plain `st.App` the same
+protections as `stx.App`, and updated deployment docs for both topologies.
+
+### Added
+
+- **Plain `st.App` helpers** (exported from `stx`): `stx.standard_routes(routes=None,
+  *, healthz=True, healthz_path="/healthz")`, `stx.standard_middleware(middleware=None,
+  *, security_headers=True, browser_compat=True)`, `stx.security_headers_middleware(...)`
+  and `stx.browser_compat_middleware()`. Streamlit's `streamlit run` ASGI
+  discovery (present on 1.60+; verified on 1.60.0, 1.67.0 and 1.69.0)
+  discovers top-level `st.App(...)` / `FastAPI(...)` / `Starlette(...)`
+  assignments but **not** `stx.App(...)`; these helpers let a plain
+  `st.App(...)` keep `/healthz`, security headers and the Safari < 18.4
+  browser-compat polyfill. `standard_routes` never mutates its input and
+  prepends the health route only when you do not already own that path;
+  `standard_middleware` wraps your middleware with security headers outermost
+  and browser-compat innermost, matching `stx.App`. `stx.App` now delegates
+  its route/middleware assembly to the same helpers.
+- **Reverse-topology example** `examples/showcase_asgi.py`: upstream
+  `st.App` serves the 44-kind showcase at `/`, with FastAPI mounted at `/api`
+  (`/api/health`, `/api/items`, Swagger UI `/api/docs`, OpenAPI
+  `/api/openapi.json`), plus `/healthz`, security headers and the polyfill.
+  Runs via `streamlit run examples/showcase_asgi.py` (ASGI discovery; verified
+  locally on 1.60.0, 1.67.0 and 1.69.0), `python examples/showcase_asgi.py` or
+  `uvicorn examples.showcase_asgi:app`. If a `streamlit run` executes it as a
+  page script instead (no ASGI discovery), the page shows a clear error
+  pointing to `python` / `uvicorn` or a Streamlit version with discovery
+  instead of running bare mode.
+- Tests: helper/export/order coverage in `tests/test_app.py`; AST-discovery,
+  no-FastAPI, live `uvicorn` and live `streamlit run` tests in
+  `tests/test_examples.py` (221 Python tests total; 218 passed + 3 skipped on
+  Streamlit 1.60.0 and 1.67.0).
+- README and docs describe both topologies (FastAPI parent / Streamlit
+  parent), Swagger paths (`/docs` vs `/api/docs`), the mounted-FastAPI
+  lifespan caveat and the 1.60.0 / 1.67.0 / 1.69.0 verification.
 
 ### Changed
 
 - Docs: added deployment guidance for Streamlit Community Cloud versus
   self-hosted uvicorn/EC2/Docker. Community Cloud only runs
-  `streamlit run <main file>`, but on Streamlit 1.69+ `streamlit run`
-  auto-detects a top-level `api = FastAPI(...)` / `app = st.App(...)`
-  assignment and serves that ASGI app with uvicorn in-process. Selecting an
-  ASGI main file that mounts `stx.App` (e.g. `examples/showcase_api.py`) is the
-  maximum Community Cloud setup: Streamlit UI, FastAPI routes, Swagger UI
-  (`/docs`), `/healthz`, security headers and browser-compat polyfill all work
-  on the single port (verified locally with `streamlit run` on 1.69.0;
-  Community Cloud does not officially document ASGI hosting). Plain-script
-  Community Cloud remains UI-only; pin `streamlit>=1.60,<1.68` there for Safari
-  before 18.4. Self-hosted uvicorn remains the fully documented option.
-  Updated `README.md`, `docs/compatibility.md`,
-  `docs/capabilities-and-limitations.md` and `docs/architecture.md`.
+  `streamlit run <main file>`, but on Streamlit with `st.App`, `streamlit run`
+  auto-detects a top-level `app = st.App(...)` / `api = FastAPI(...)` /
+  `Starlette(...)` assignment and serves that ASGI app with uvicorn
+  in-process. Both an ASGI main file mounting `stx.App` (e.g.
+  `examples/showcase_api.py`, Swagger `/docs`) and one using plain `st.App`
+  with FastAPI mounted at `/api` (e.g. `examples/showcase_asgi.py`, Swagger
+  `/api/docs`) can serve the Streamlit UI, FastAPI routes, `/healthz`,
+  security headers and browser-compat polyfill on the single port (verified
+  locally with `streamlit run` on 1.69.0, 1.67.0 and 1.60.0; Community Cloud
+  does not officially document ASGI hosting). Plain-script Community Cloud remains
+  UI-only; pin `streamlit>=1.60,<1.68` there for Safari before 18.4.
+  Self-hosted uvicorn remains the fully documented option.
+- Frontend: rebuilt `runtime` bundle (`runtime-CoOsfeJO.js`, 1,294 B raw /
+  598 B gzip-9) with `window.stx.version === "1.1.1"`; benchmarks refreshed
+  for 1.1.1. `tests/e2e/run.mjs` expects `/healthz` version `1.1.1`.
+
+### Fixed
+
+- `stx.health_payload()` clamps `uptime_seconds` at `0.0`, so a fresh app or
+  clock comparison can no longer report `-0.0`.
 
 ## [1.0.0] — 2026-12-27
 
@@ -260,6 +305,7 @@ First beta release; published to PyPI and installable from GitHub / source.
 - No public custom-theme registration API, native chrome does not follow
   client-side switching, no `prefers-color-scheme` auto-switching.
 
+[1.1.1]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.1.1
 [1.0.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.0.0
 [0.1.3]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v0.1.3
 [0.1.2]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v0.1.2

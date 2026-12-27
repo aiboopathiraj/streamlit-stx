@@ -29,8 +29,9 @@ src/stx/
   runtime.py                   setup(), setup_state(), toast(), rerun_badge(), debug(), theme_names()
   theme.py                     66-theme registry + native Streamlit TOML export
   themes.json                  generated theme registry (shipped in the wheel)
-  app.py                       stx.App, health_route(), SecurityHeadersMiddleware
-  _compat.py                   BrowserCompatMiddleware + Iterator Helpers polyfill for stx.App
+  app.py                       stx.App, health_route(), standard_routes(), standard_middleware(),
+                               security_headers_middleware(), browser_compat_middleware(), middleware
+  _compat.py                   BrowserCompatMiddleware + Iterator Helpers polyfill (stx.App / standard_middleware)
   cli.py                       `stx` command line
   pyproject.toml               copy of the component manifest, shipped inside the package
   frontend/
@@ -40,7 +41,7 @@ src/stx/
     dist/                      prebuilt assets (checked in, shipped in the wheel)
 examples/                      runnable apps (not shipped in the wheel):
                                quickstart/showcase/dashboard/settings/ai_chat,
-                               api_app.py, showcase_api.py, multipage/
+                               api_app.py, showcase_api.py, showcase_asgi.py, multipage/
 scripts/
   generate_themes.py           regenerates themes.json + generated theme CSS/TS
   benchmark.py                 real, dated benchmarks
@@ -256,7 +257,7 @@ How per-run state is tracked:
 - `auto_mount_enabled()` reads `STX_AUTO_MOUNT` (default on; `0`, `false`,
   `no`, `off` case-insensitively disable it).
 - In bare mode (outside a Streamlit script run, e.g. unit tests calling
-  wrappers directly, or Streamlit 1.69's ASGI discovery importing a module)
+  wrappers directly, or Streamlit's ASGI discovery importing a module)
   there is no context. Every public call (`components`, `setup`,
   `setup_state`, `toast`, `rerun_badge`, `data_grid_page`, `debug`) returns its
   default without touching `st.session_state` or mounting components, and
@@ -398,9 +399,9 @@ a script path on Streamlit 1.60+, and additionally a zero-argument callable
 entrypoints). On 1.60–1.68 a callable raises a `TypeError` explaining the
 1.69 requirement before any state is changed; pass `stx.App("app.py")`
 instead. Both forms are tested live with uvicorn on 1.69; the script-path form
-is tested live on 1.60.0.
+is tested live on 1.60.0 and 1.67.0.
 
-**Running it.** `streamlit run` (tested on 1.60.0 and 1.69.0) discovers
+**Running it.** `streamlit run` (tested on 1.60.0, 1.67.0 and 1.69.0) discovers
 top-level assignments of `st.App(...)`, `FastAPI(...)` and `Starlette(...)`
 via AST + import mapping, but it does **not** recognise `stx.App(...)`. A
 module whose only ASGI object is `stx.App(...)` is therefore executed as a
@@ -415,19 +416,50 @@ on 1.69 because of its `api = FastAPI(...)` assignment. Normal
 one `stx.App` per process is supported, matching `st.App`'s process-global
 script-path model.
 
+**Plain `st.App` helpers (reverse topology).** Because `streamlit run` does
+not discover `stx.App(...)`, the kit exposes the same bell and whistles as
+standalone Starlette pieces for plain `st.App`:
+
+- `stx.health_route(path="/healthz")` — a Starlette `Route` serving
+  `health_payload()` with `Cache-Control: no-store`.
+- `stx.standard_routes(routes=None, *, healthz=True, healthz_path="/healthz")`
+  returns a new list with the health route prepended unless `healthz=False`
+  or a user route already owns that path. The input list is not mutated.
+- `stx.standard_middleware(middleware=None, *, security_headers=True,
+  browser_compat=True)` returns security headers outermost, then the user
+  middleware, then the browser-compat shim innermost — matching `stx.App`.
+- `stx.security_headers_middleware(...)` and
+  `stx.browser_compat_middleware()` build the individual `Middleware` objects
+  (`None` for disabled security headers).
+
+`examples/showcase_asgi.py` uses these with upstream `st.App`: Streamlit owns
+`/`, FastAPI is mounted at `/api` (`/api/health`, `/api/items`), Swagger UI is
+at `/api/docs` and OpenAPI at `/api/openapi.json`, while `/healthz`, headers
+and the polyfill come from the stx helpers. `streamlit run
+examples/showcase_asgi.py` works on Streamlit 1.60+ through ASGI discovery
+(`st.App` is a known constructor; verified on 1.60.0, 1.67.0 and 1.69.0); the
+same module also runs via `python` or `uvicorn ...:app`. Starlette's `Mount` does not run a mounted sub-app's
+lifespan, so a FastAPI sub-app with startup/shutdown hooks must compose that
+lifespan in `st.App(..., lifespan=...)`.
+
 **Deployment platforms.** Streamlit Community Cloud only executes
-`streamlit run <main file>` (for example `streamlit run api.py`); it never
-runs a custom uvicorn command. On Streamlit 1.69+, `streamlit run` auto-detects
-a top-level `FastAPI(...)` / `st.App(...)` assignment in the main file and
-serves that ASGI app with uvicorn in-process on the single port. Selecting an
-ASGI module that mounts `stx.App` (like `examples/showcase_api.py`) as the
-Community Cloud main file therefore exposes Streamlit, `stx.App`'s `/healthz`,
-security headers, browser-compat shim, FastAPI routes and Swagger UI (`/docs`)
-there (verified locally on 1.69.0; Community Cloud does not officially
-document ASGI hosting). With a plain Streamlit main file, only the Streamlit
-UI is served; for Safari < 18.4 there, pin `streamlit>=1.60,<1.68` (1.67.0).
-Self-host `stx.App` / FastAPI under uvicorn (EC2, Docker, local) for a fully
-supported deployment.
+`streamlit run <main file>`; it never runs a custom uvicorn command. On
+Streamlit 1.60+ (verified on 1.60.0, 1.67.0 and 1.69.0), `streamlit run`
+auto-detects a top-level `FastAPI(...)` / `st.App(...)` assignment in the main
+file and serves that ASGI app with uvicorn in-process on the single port. Both
+topologies therefore work as an ASGI main file (Community Cloud does not
+officially document ASGI hosting):
+
+- Streamlit parent: `examples/showcase_asgi.py` (`app = st.App(...)` with
+  FastAPI at `/api`, Swagger at `/api/docs`, stx helpers for `/healthz`,
+  headers and polyfill).
+- FastAPI parent: `examples/showcase_api.py` (`api = FastAPI(...)` mounting
+  `stx.App`, Swagger at `/docs`, `stx.App` supplies `/healthz`, headers and
+  polyfill).
+
+With a plain Streamlit main file, only the Streamlit UI is served; for Safari
+< 18.4 there, pin `streamlit>=1.60,<1.68` (1.67.0). Self-host either wrapper
+under uvicorn (EC2, Docker, local) for a fully supported deployment.
 
 **FastAPI mounting.** `examples/showcase_api.py` and
 `examples/multipage/api.py` use script-path `stx.App(Path(__file__).with_name(...))`
@@ -438,6 +470,14 @@ last. The parent lifespan starts/stops Streamlit once; API routes and
 `/openapi.json` keep precedence while `/`, `/<page>`, `/static/*` and `/healthz`
 reach `stx.App`. A plain `api.mount("/", stx.App(...))` without `lifespan=`
 relies on `st.App` auto-start (see `examples/api_app.py`).
+
+The reverse mount is `examples/showcase_asgi.py`: `app = st.App(SHOWCASE,
+routes=stx.standard_routes([Mount("/api", app=api)]),
+middleware=stx.standard_middleware())`. The FastAPI app's routes are `/health`
+and `/items`, visible under the mount as `/api/health` and `/api/items`;
+FastAPI's Swagger UI and OpenAPI document are at `/api/docs` and
+`/api/openapi.json`. `/docs` and `/openapi.json` instead fall through to
+Streamlit on that entrypoint.
 
 **Multipage.** `examples/multipage/app.py` uses native Streamlit multipage:
 `st.set_page_config`, `stx.setup(theme=...)` and shared session-state seeds run
@@ -459,6 +499,6 @@ storage across page changes, and `st.session_state` is shared by all pages.
   `st.navigation`/`st.Page` multipage works and is shown in
   `examples/multipage/`), auth, database/admin tooling, tunnelling,
   mobile/desktop packaging, or scheduled jobs.
-- Published to PyPI as `streamlit-stx` (0.1.0, 0.1.1, 0.1.2, 0.1.3 and 1.0.0;
-  uploaded manually with `twine`); no public custom-theme registration API in
-  1.0. No CI/CD workflow is included.
+- Published to PyPI as `streamlit-stx` (0.1.0, 0.1.1, 0.1.2, 0.1.3, 1.0.0 and
+  1.1.1; uploaded manually with `twine`); no public custom-theme registration
+  API in 1.1. No CI/CD workflow is included.

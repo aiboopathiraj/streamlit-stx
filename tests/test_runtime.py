@@ -316,8 +316,9 @@ st.write("components=" + ",".join(sorted(str(v["kind"]) for v in info["component
 def test_bare_mode_calls_are_silent_noops() -> None:
     """Calling stx.* outside `streamlit run` must not touch Streamlit APIs.
 
-    Regression: Streamlit 1.69's `streamlit run` imports a script in bare mode
-    when it discovers a top-level FastAPI/Starlette/st.App assignment. Any
+    Regression: Streamlit's `streamlit run` (ASGI discovery, 1.60+) imports a
+    script in bare mode when it discovers a top-level FastAPI/Starlette/st.App
+    assignment. Any
     top-level stx.* call must return its default without logging
     "missing ScriptRunContext" or "Session state does not function" warnings.
     """
