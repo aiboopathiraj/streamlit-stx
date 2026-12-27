@@ -183,13 +183,17 @@ stores per-run state as attributes on that context object, keyed by a token of
   `python app.py` or `uvicorn`. Normal `streamlit run script.py` apps are
   unaffected, and plain `st.App(...)` scripts served by `streamlit run` can
   use `stx.health_route()`.
-- **Streamlit Community Cloud cannot serve `stx.App`, FastAPI or Swagger UI.**
-  Community Cloud only runs `streamlit run <entrypoint>`, so the `/healthz`
-  route, security headers, browser-compat shim, custom FastAPI routes and
-  `/docs` are unreachable there. Deploy a plain Streamlit script to Community
-  Cloud and self-host `api.py` under uvicorn (EC2, Docker, local) when you need
-  those features. On Community Cloud, Safari before 18.4 support relies on
-  pinning Streamlit to `>=1.60,<1.68` (1.67.0).
+- **Full `stx.App` features on Community Cloud need Streamlit 1.69+ and an
+  ASGI entrypoint.** Community Cloud runs only `streamlit run <main file>`.
+  On 1.69+, a main file with a top-level `api = FastAPI(...)` assignment (e.g.
+  a wrapper mounting `stx.App`) is auto-detected and served by `streamlit run`
+  with uvicorn in-process, exposing FastAPI routes, Swagger UI (`/docs`),
+  `/healthz`, security headers and the browser-compat polyfill on the single
+  port (verified locally with `streamlit run examples/showcase_api.py` on
+  1.69.0; not officially documented by Community Cloud). A plain Streamlit
+  script there is UI-only; pin Streamlit `>=1.60,<1.68` (1.67.0) for Safari
+  before 18.4 without the polyfill. Self-host under uvicorn when you need a
+  documented, guaranteed deployment.
 - Callable entrypoints (`stx.App(page)`) need Streamlit 1.69+, where upstream
   `st.App` added them. On Streamlit 1.60–1.68 pass a script path
   (`stx.App("app.py")`); callables raise a `TypeError` with guidance.

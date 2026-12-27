@@ -11,13 +11,18 @@ releases may change APIs.
 
 - Docs: added deployment guidance for Streamlit Community Cloud versus
   self-hosted uvicorn/EC2/Docker. Community Cloud only runs
-  `streamlit run <entrypoint>` (plain Streamlit script, e.g. `app.py`), so
-  FastAPI routes, Swagger UI (`/docs`), `stx.App`'s `/healthz`, security
-  headers and browser-compat polyfill are unavailable there; use Streamlit
-  `>=1.60,<1.68` (1.67.0) on Community Cloud for Safari before 18.4, and
-  self-host `api.py`/`stx.App` for FastAPI + Swagger. Documented in `README.md`,
-  `docs/compatibility.md`, `docs/capabilities-and-limitations.md` and
-  `docs/architecture.md`.
+  `streamlit run <main file>`, but on Streamlit 1.69+ `streamlit run`
+  auto-detects a top-level `api = FastAPI(...)` / `app = st.App(...)`
+  assignment and serves that ASGI app with uvicorn in-process. Selecting an
+  ASGI main file that mounts `stx.App` (e.g. `examples/showcase_api.py`) is the
+  maximum Community Cloud setup: Streamlit UI, FastAPI routes, Swagger UI
+  (`/docs`), `/healthz`, security headers and browser-compat polyfill all work
+  on the single port (verified locally with `streamlit run` on 1.69.0;
+  Community Cloud does not officially document ASGI hosting). Plain-script
+  Community Cloud remains UI-only; pin `streamlit>=1.60,<1.68` there for Safari
+  before 18.4. Self-hosted uvicorn remains the fully documented option.
+  Updated `README.md`, `docs/compatibility.md`,
+  `docs/capabilities-and-limitations.md` and `docs/architecture.md`.
 
 ## [1.0.0] — 2026-12-27
 
