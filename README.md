@@ -8,7 +8,7 @@ built with React 19, Radix UI, shadcn/ui-style primitives, Tailwind CSS 4 and
 DaisyUI 5, a tiny client runtime that **auto-mounts on the first `stx.*` call**,
 and a minimal-rerun interaction model — all using Streamlit's public APIs.
 
-> Status: **v0.1.3, beta, available on PyPI as [`streamlit-stx`](https://pypi.org/project/streamlit-stx/).**
+> Status: **v1.0.0, stable, available on PyPI as [`streamlit-stx`](https://pypi.org/project/streamlit-stx/).**
 > Install with `pip install streamlit-stx` (or from GitHub / a local clone; see
 > [Install](#install)). Everything below was verified by the test suites in
 > this repository; see [Verified vs. not verified](#verified-vs-not-verified).
@@ -68,8 +68,8 @@ python -m venv .venv && . .venv/bin/activate
 pip install -e .
 ```
 
-Requirements: Python ≥ 3.11, Streamlit ≥ 1.60 (tested on 3.13.5 / 1.69.0, and
-3.11.9 / 1.60.0). `stx.App` needs Streamlit's `st.App` (1.60+). The callable
+Requirements: Python ≥ 3.11, Streamlit ≥ 1.60 (tested on 3.13.5 with 1.69.0,
+1.67.0 and 1.60.0). `stx.App` needs Streamlit's `st.App` (1.60+). The callable
 form `stx.App(page)` needs **Streamlit ≥ 1.69** (Streamlit added callable
 `st.App` entrypoints in 1.69); on Streamlit 1.60–1.68 pass a script path,
 `stx.App("app.py")`. FastAPI is optional and only used by the API example /
@@ -283,7 +283,7 @@ if __name__ == "__main__":
 > Streamlit raises a `TypeError` explaining the 1.69 requirement.
 > `examples/api_app.py` uses the callable form, so it needs Streamlit 1.69+.
 
-- `GET /healthz` → `{"status":"ok","service":"streamlit-stx","version":"0.1.3","streamlit":"…","uptime_seconds":…}`
+- `GET /healthz` → `{"status":"ok","service":"streamlit-stx","version":"1.0.0","streamlit":"…","uptime_seconds":…}`
   with `Cache-Control: no-store`. Configure with `healthz=False` or
   `healthz_path="/livez"`. A user route with the same path wins.
 - Adds security headers when missing: `x-content-type-options: nosniff`,
@@ -293,6 +293,25 @@ if __name__ == "__main__":
 - `routes`, `middleware`, `secrets`, `lifespan`, `on_script_error`,
   `exception_handlers`, `debug` are forwarded to `st.App`.
 - Standalone health route for a plain `st.App`: `stx.health_route()`.
+- Browser compatibility: `stx.App` injects a small feature-detected Iterator
+  Helpers polyfill into the HTML shell by default (`browser_compat=True`), so
+  apps served through it render on Safari before 18.4 even on Streamlit
+  1.68/1.69. Disable with `browser_compat=False` if a strict CSP forbids
+  inline scripts.
+
+### Older browsers (Safari before 18.4)
+
+Streamlit 1.68/1.69's own frontend bundle calls ES2025 Iterator Helpers
+(`.keys().toArray()`, `.toSorted()`) without a fallback, which throws
+`TypeError: e.keys().toArray is not a function` on Safari before 18.4 and
+leaves a blank page. `stx`'s components do not need those helpers.
+
+- Serving through `stx.App` — `python app.py`, `uvicorn api:api`, or a FastAPI
+  mount — fixes this automatically on Streamlit 1.69 (verified with the
+  WebKit 17.4 engine: all 44 kinds mount and interactions commit).
+- For plain `streamlit run app.py` on Safari before 18.4, run **Streamlit
+  1.67.0** (the newest release without Iterator Helpers in its shell); this is
+  independent of `stx`, which supports Streamlit 1.60+.
 
 ### Mounting in FastAPI
 
@@ -334,7 +353,12 @@ uvicorn api:api --port 8501
   `examples/api_app.py`).
 - Do not put Streamlit calls (`st.title`, `stx.button`, …) at import time in
   the same module as the FastAPI app. Put them in the Streamlit script or in
-  a callable passed as `stx.App(page)` (Streamlit 1.69+).
+  a callable passed as `stx.App(page)` (Streamlit 1.69+). On Streamlit 1.69+,
+  a top-level `FastAPI(...)` assignment makes `streamlit run` import the module
+  in bare mode through ASGI discovery, executing every top-level `st.*` call
+  without a script run context and logging `missing ScriptRunContext`
+  warnings. Keep the page (`app.py`) and wrapper (`api.py`) in separate files
+  so `streamlit run app.py` and `uvicorn api:api` both stay clean.
 - Complete runnable versions: `examples/showcase_api.py` (all 44 kinds plus
   `/api/health` and `/api/items` with a real `_load_items()` helper) and
   `examples/api_app.py`. `python examples/showcase_api.py` serves both the API
@@ -408,10 +432,11 @@ page.run()
 
 Verified locally (macOS 12.7.6, Intel i7-4770HQ, Node 24.22.3, pnpm 11.0.9):
 
-- **Python tests**: 195 passed on Python 3.13.5 / Streamlit 1.69.0; 192 passed
-  with 3 skipped (callable-entrypoint live tests) on Python 3.11.9 / Streamlit
-  1.60.0 (`pytest -q`). Covers auto-mount, asset manifest resolution,
-  `stx.App` in-process and live-server tests (script path and callable),
+- **Python tests**: 211 passed on Python 3.13.5 / Streamlit 1.69.0; 208 passed
+  with 3 skipped (callable-entrypoint live tests) on Streamlit 1.67.0 and
+  1.60.0 (`pytest -q`). Covers bare-mode silence, auto-mount, asset manifest
+  resolution, `stx.App` in-process and live-server tests (script path,
+  callable, health, headers, injected browser-compat script),
   FastAPI-mounted showcase and multipage examples, native multipage page
   switching (including all three pages in `examples/multipage/`), validation,
   CLI and example smoke tests.
@@ -435,18 +460,26 @@ Verified locally (macOS 12.7.6, Intel i7-4770HQ, Node 24.22.3, pnpm 11.0.9):
   Releases are uploaded manually with `twine` (no CI/CD workflow is included);
   the published PyPI release was installed from PyPI in a clean venv and
   smoke-tested (`stx info`, `AppTest` auto-mount).
+- **Older Safari / WebKit**: Playwright WebKit 17.4 (the Safari 17.x engine,
+  Playwright 1.45.3) rendered the full 44-kind showcase, mounted all 44
+  component roots and committed a button click (1 rerun, no console/page
+  errors) in two configurations: plain `streamlit run app.py` on Streamlit
+  1.67.0, and `api.py` (`stx.App` mounted in FastAPI) on Streamlit 1.69.0 with
+  the injected polyfill. Chromium on the same servers: zero console errors.
 
 Not verified yet (be honest):
 
-- Python 3.12 and 3.14, and Streamlit versions other than 1.60.0 and 1.69.0
-  (there is no CI matrix; only macOS 12.7.6 was used locally).
+- Python 3.12 and 3.14, and Streamlit versions other than 1.60.0, 1.67.0 and
+  1.69.0 (there is no CI matrix; only macOS 12.7.6 was used locally).
 - Windows and Linux desktops (the E2E script includes Linux Chrome paths, but
   only macOS was run locally).
 - Screen-reader testing and full WCAG conformance: the axe scan is a
   structural scan; `color-contrast` is disabled because some muted theme tokens
   fall below 4.5:1 (e.g. Nord `#6d727c` ≈ 3.96–4.19:1). See
   [`docs/capabilities-and-limitations.md`](docs/capabilities-and-limitations.md).
-- Production load, multi-user stress, Safari/Firefox, mobile devices.
+- The full 20-scenario E2E suite ran in Chromium; WebKit was checked with the
+  focused showcase smoke above, not the whole suite. Firefox, mobile devices,
+  production load and multi-user stress were not tested.
 
 ## Documentation
 

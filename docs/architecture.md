@@ -30,6 +30,7 @@ src/stx/
   theme.py                     66-theme registry + native Streamlit TOML export
   themes.json                  generated theme registry (shipped in the wheel)
   app.py                       stx.App, health_route(), SecurityHeadersMiddleware
+  _compat.py                   BrowserCompatMiddleware + Iterator Helpers polyfill for stx.App
   cli.py                       `stx` command line
   pyproject.toml               copy of the component manifest, shipped inside the package
   frontend/
@@ -71,6 +72,9 @@ docs/                          this documentation
   support from the `st.App.__init__` signature annotation with a version
   fallback, rejects callables with a clear `TypeError` on older versions, and
   passes script paths through on every supported version.
+- **`_compat.py`** holds the feature-detected Iterator Helpers polyfill and
+  the raw-ASGI `BrowserCompatMiddleware` that injects it into Streamlit's HTML
+  shell for `stx.App` (Safari before 18.4 support).
 - **`src/streamlit_stx.py`** exists only so Streamlit's manifest scanner and
   `import streamlit_stx` both work. Normal code uses `import stx`.
 
@@ -252,7 +256,12 @@ How per-run state is tracked:
 - `auto_mount_enabled()` reads `STX_AUTO_MOUNT` (default on; `0`, `false`,
   `no`, `off` case-insensitively disable it).
 - In bare mode (outside a Streamlit script run, e.g. unit tests calling
-  wrappers directly) there is no context, so auto-mount is skipped.
+  wrappers directly, or Streamlit 1.69's ASGI discovery importing a module)
+  there is no context. Every public call (`components`, `setup`,
+  `setup_state`, `toast`, `rerun_badge`, `data_grid_page`, `debug`) returns its
+  default without touching `st.session_state` or mounting components, and
+  `get_script_run_ctx(suppress_warning=True)` is used, so no Streamlit
+  bare-mode warnings are emitted.
 
 Consequences worth knowing:
 
@@ -341,7 +350,7 @@ keys.
 
 ## `stx.App`
 
-`stx.App` subclasses `st.App` and only adds two things before delegating:
+`stx.App` subclasses `st.App` and adds three things before delegating:
 
 1. **Health route** — a `GET` route at `/healthz` (or `healthz_path=`),
    inserted at the front of the route list unless the user passed a route
@@ -359,6 +368,23 @@ keys.
    `referrer-policy: strict-origin-when-cross-origin`,
    `x-frame-options: SAMEORIGIN`. No CSP header is added. Pass
    `security_headers=False` or a `{name: value}` mapping to customise.
+3. **Browser compatibility shim** — `BrowserCompatMiddleware` is appended as
+   the innermost middleware (so it runs right after Streamlit's response and
+   before any user compression middleware). Streamlit 1.68/1.69's frontend
+   calls ES2025 Iterator Helpers (`map.keys().toArray().toSorted(...)`) with
+   no fallback, which throws `e.keys().toArray is not a function` in Safari
+   before 18.4 and leaves a blank page. The middleware buffers only
+   uncompressed 200 `GET` `text/html` responses, injects
+   `<script data-stx-browser-compat>` with a feature-detected polyfill right
+   after `<head>`, sets `content-length` and removes a stale `etag`. All other
+   responses, WebSockets, lifespans and streaming assets pass through
+   untouched. Browsers that already implement the helpers are unchanged.
+   Disable with `browser_compat=False` (for example under a strict CSP that
+   forbids inline scripts; whitelist the hash of
+   `stx._compat.compat_script_tag()` to allow it). This covers apps served
+   through `stx.App` only; plain `streamlit run app.py` serves Streamlit's
+   static HTML itself, so on Safari before 18.4 use Streamlit 1.67.0 for that
+   mode (see `docs/compatibility.md`).
 
 `secrets`, `lifespan`, `routes`, `middleware`, `on_script_error`,
 `exception_handlers` and `debug` are forwarded unchanged to `st.App`.
@@ -419,6 +445,6 @@ storage across page changes, and `st.session_state` is shared by all pages.
   `st.navigation`/`st.Page` multipage works and is shown in
   `examples/multipage/`), auth, database/admin tooling, tunnelling,
   mobile/desktop packaging, or scheduled jobs.
-- Published to PyPI as `streamlit-stx` (0.1.0, 0.1.1, 0.1.2, 0.1.3; uploaded
-  manually with `twine`); no public custom-theme registration API in 0.1.x. No
-  CI/CD workflow is included.
+- Published to PyPI as `streamlit-stx` (0.1.0, 0.1.1, 0.1.2, 0.1.3 and 1.0.0;
+  uploaded manually with `twine`); no public custom-theme registration API in
+  1.0. No CI/CD workflow is included.

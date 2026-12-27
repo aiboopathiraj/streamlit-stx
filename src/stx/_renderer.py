@@ -63,7 +63,12 @@ def auto_mount_enabled() -> bool:
 
 
 def _script_run_ctx() -> object | None:
-    """Return the active Streamlit script run context, or ``None`` in bare mode."""
+    """Return the active Streamlit script run context, or ``None`` in bare mode.
+
+    Uses ``suppress_warning=True`` so checking for a context (for example in
+    bare-mode early returns) does not itself log Streamlit's
+    "missing ScriptRunContext" warning.
+    """
     try:
         from streamlit.runtime.scriptrunner_utils.script_run_context import (
             get_script_run_ctx,
@@ -76,9 +81,18 @@ def _script_run_ctx() -> object | None:
         except Exception:
             return None
     try:
-        return get_script_run_ctx()
+        try:
+            return get_script_run_ctx(suppress_warning=True)
+        except TypeError:
+            # Older Streamlit versions without the suppress_warning keyword.
+            return get_script_run_ctx()
     except Exception:
         return None
+
+
+def has_script_run_context() -> bool:
+    """Return ``True`` when running inside a Streamlit script run (not bare mode)."""
+    return _script_run_ctx() is not None
 
 
 def _run_token(ctx: object) -> tuple[int, int]:
@@ -337,6 +351,15 @@ def mount(
     )
     mount_key = mount_key_for(kind, key, signature)
 
+    ctx = _script_run_ctx()
+    if ctx is None:
+        # Bare mode (no Streamlit script run context): skip session state and
+        # Streamlit component mounting entirely. Wrappers then return their
+        # defaults, and importing a module that calls stx.* outside
+        # `streamlit run` (for example during ASGI app discovery) emits no
+        # Streamlit warnings.
+        return mount_key, {}
+
     existing = st.session_state.get(mount_key)
     existing_map = existing if isinstance(existing, Mapping) else {}
     current_state = {
@@ -374,26 +397,24 @@ def mount(
     except Exception:
         pass
 
-    if auto_mount_enabled():
-        ctx = _script_run_ctx()
-        if ctx is not None and _runtime_state(ctx) is None:
-            # Zero-call auto-mount: the first stx call in a run mounts the
-            # client runtime just before the component, using the stored
-            # setup config (or defaults) so theming works without setup().
-            config = st.session_state.get("__stx_setup__")
-            if isinstance(config, Mapping):
-                auto_theme = config.get("theme")
-                auto_persist = bool(config.get("persist", True))
-                auto_storage_key = str(config.get("storage_key") or "stx-theme")
-            else:
-                auto_theme = None
-                auto_persist = True
-                auto_storage_key = "stx-theme"
-            mount_runtime(
-                theme=str(auto_theme) if auto_theme else None,
-                persist=auto_persist,
-                storage_key=auto_storage_key,
-            )
+    if auto_mount_enabled() and _runtime_state(ctx) is None:
+        # Zero-call auto-mount: the first stx call in a run mounts the
+        # client runtime just before the component, using the stored
+        # setup config (or defaults) so theming works without setup().
+        config = st.session_state.get("__stx_setup__")
+        if isinstance(config, Mapping):
+            auto_theme = config.get("theme")
+            auto_persist = bool(config.get("persist", True))
+            auto_storage_key = str(config.get("storage_key") or "stx-theme")
+        else:
+            auto_theme = None
+            auto_persist = True
+            auto_storage_key = "stx-theme"
+        mount_runtime(
+            theme=str(auto_theme) if auto_theme else None,
+            persist=auto_persist,
+            storage_key=auto_storage_key,
+        )
 
     renderer = _kit_renderer()
     raw = renderer(
@@ -428,7 +449,10 @@ def mount_runtime(
 ) -> None:
     """Mount the tiny theme-sync runtime component (at most once per script run)."""
     ctx = _script_run_ctx()
-    if ctx is not None and _runtime_state(ctx) is not None:
+    if ctx is None:
+        # Bare mode: nothing to mount into; stay silent.
+        return
+    if _runtime_state(ctx) is not None:
         return
     if key is None:
         key = auto_key("runtime", "setup")

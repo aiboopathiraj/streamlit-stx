@@ -265,11 +265,14 @@ def test_app_injects_health_route_and_middleware_and_forwards_arguments(monkeypa
     assert app.healthz_path == "/healthz"
 
     middleware = recorded["middleware"]
-    assert len(middleware) == 2
+    assert len(middleware) == 3
     assert middleware[0].cls is app_module.SecurityHeadersMiddleware
     assert middleware[0].args == ()
     assert middleware[0].kwargs == {"headers": dict(app_module.DEFAULT_SECURITY_HEADERS)}
     assert middleware[1] is user_middleware
+    assert middleware[2].cls is app_module.BrowserCompatMiddleware
+    assert middleware[2].args == ()
+    assert middleware[2].kwargs == {}
 
 
 def test_app_user_route_with_same_health_path_wins(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -299,17 +302,26 @@ def test_app_custom_health_path_and_disabled_options(monkeypatch: pytest.MonkeyP
 
     app = app_module.App("main.py", healthz_path="/api/ready", security_headers=False)
     assert [r.path for r in recorded[0]["routes"]] == ["/api/ready"]
-    assert recorded[0]["middleware"] == []
+    assert [m.cls for m in recorded[0]["middleware"]] == [app_module.BrowserCompatMiddleware]
     assert app.healthz_path == "/api/ready"
 
     app2 = app_module.App("main.py", healthz=False)
     assert recorded[1]["routes"] == []
     assert recorded[1]["middleware"][0].cls is app_module.SecurityHeadersMiddleware
+    assert recorded[1]["middleware"][1].cls is app_module.BrowserCompatMiddleware
     assert app2.healthz_path is None
 
     app3 = app_module.App("main.py", security_headers={"X-Robots-Tag": "noindex"})
     assert recorded[2]["middleware"][0].kwargs == {"headers": {"X-Robots-Tag": "noindex"}}
     assert app3.healthz_path == "/healthz"
+
+    # Browser compatibility injection can be turned off explicitly.
+    app4 = app_module.App(
+        "main.py", security_headers=False, browser_compat=False
+    )
+    assert recorded[3]["middleware"] == []
+    assert app4.browser_compat is False
+    assert app4.healthz_path == "/healthz"
 
 
 def test_app_validates_options_before_calling_streamlit(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -326,6 +338,8 @@ def test_app_validates_options_before_calling_streamlit(monkeypatch: pytest.Monk
         app_module.App("main.py", healthz_path="healthz")
     with pytest.raises(TypeError):
         app_module.App("main.py", security_headers="strict")  # type: ignore[arg-type]
+    with pytest.raises(TypeError):
+        app_module.App("main.py", browser_compat="yes")  # type: ignore[arg-type]
     assert called == []
 
     # Invalid healthz_path is ignored when healthz=False (no endpoint is added).
@@ -348,6 +362,158 @@ def test_callable_entrypoint_is_rejected_with_guidance_on_old_streamlit(
     # Script paths keep working on every supported Streamlit version.
     app_module.App("main.py")
     assert recorded == ["main.py"]
+
+
+# ---------------------------------------------------------------------------
+# Browser compatibility middleware (Iterator Helpers polyfill injection)
+# ---------------------------------------------------------------------------
+
+
+def _run_compat_middleware(
+    scope: dict[str, Any], messages: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    sent: list[dict[str, Any]] = []
+
+    async def inner(inner_scope: dict[str, Any], receive: Any, send: Any) -> None:
+        for message in messages:
+            await send(message)
+
+    async def receive() -> dict[str, Any]:
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message: dict[str, Any]) -> None:
+        sent.append(message)
+
+    middleware = app_module.BrowserCompatMiddleware(inner)
+    asyncio.run(middleware(scope, receive, send))
+    return sent
+
+
+def test_compat_middleware_injects_script_into_html() -> None:
+    body = b"<!doctype html><html><HEAD lang='en'><meta charset='utf-8'><script src='app.js'></script></head><body>x</body></html>"
+    sent = _run_compat_middleware(
+        {"type": "http", "method": "GET", "path": "/"},
+        [
+            {
+                "type": "http.response.start",
+                "status": 200,
+                "headers": [
+                    (b"content-type", b"text/html; charset=utf-8"),
+                    (b"content-length", str(len(body)).encode()),
+                    (b"etag", b'"abc"'),
+                ],
+            },
+            {"type": "http.response.body", "body": body, "more_body": False},
+        ],
+    )
+    start, response_body = sent
+    headers = {k.decode().lower(): v.decode() for k, v in start["headers"]}
+    injected = response_body["body"]
+    assert injected.startswith(b"<!doctype html><html><HEAD lang='en'>")
+    marker = b'<script data-stx-browser-compat>'
+    assert marker in injected
+    assert injected.index(marker) < injected.index(b"<script src='app.js'>")
+    assert b"toArray" in injected
+    assert headers["content-type"].startswith("text/html")
+    assert headers["content-length"] == str(len(injected))
+    assert "etag" not in headers
+
+
+def test_compat_middleware_buffers_streaming_html_chunks() -> None:
+    sent = _run_compat_middleware(
+        {"type": "http", "method": "GET", "path": "/"},
+        [
+            {
+                "type": "http.response.start",
+                "status": 200,
+                "headers": [(b"content-type", b"text/html")],
+            },
+            {"type": "http.response.body", "body": b"<html><head>", "more_body": True},
+            {"type": "http.response.body", "body": b"</head><body>ok</body></html>", "more_body": False},
+        ],
+    )
+    assert len(sent) == 2
+    text = sent[1]["body"].decode()
+    assert "data-stx-browser-compat" in text
+    assert text.endswith("</head><body>ok</body></html>")
+
+
+@pytest.mark.parametrize(
+    ("scope", "start"),
+    [
+        (
+            {"type": "http", "method": "GET", "path": "/data"},
+            {
+                "type": "http.response.start",
+                "status": 200,
+                "headers": [(b"content-type", b"application/json")],
+            },
+        ),
+        (
+            {"type": "http", "method": "GET", "path": "/"},
+            {
+                "type": "http.response.start",
+                "status": 200,
+                "headers": [
+                    (b"content-type", b"text/html"),
+                    (b"content-encoding", b"gzip"),
+                ],
+            },
+        ),
+        (
+            {"type": "http", "method": "HEAD", "path": "/"},
+            {
+                "type": "http.response.start",
+                "status": 200,
+                "headers": [(b"content-type", b"text/html")],
+            },
+        ),
+        (
+            {"type": "http", "method": "GET", "path": "/missing"},
+            {
+                "type": "http.response.start",
+                "status": 404,
+                "headers": [(b"content-type", b"text/html")],
+            },
+        ),
+    ],
+)
+def test_compat_middleware_leaves_other_responses_untouched(
+    scope: dict[str, Any], start: dict[str, Any]
+) -> None:
+    payload = {"type": "http.response.body", "body": b"<html><head></head></html>", "more_body": False}
+    sent = _run_compat_middleware(scope, [start, payload])
+    # Preserve header tuples and body exactly (no re-encoding or buffering).
+    assert sent[0]["headers"] == start["headers"]
+    assert sent[1] == payload
+
+
+def test_compat_middleware_passes_websockets_and_lifespan_through() -> None:
+    seen: list[str] = []
+
+    async def inner(scope: dict[str, Any], receive: Any, send: Any) -> None:
+        seen.append(scope["type"])
+        await send({"type": "websocket.accept"})
+
+    sent: list[dict[str, Any]] = []
+
+    async def receive() -> dict[str, Any]:
+        return {}
+
+    async def send(message: dict[str, Any]) -> None:
+        sent.append(message)
+
+    middleware = app_module.BrowserCompatMiddleware(inner)
+    asyncio.run(middleware({"type": "websocket"}, receive, send))
+    asyncio.run(middleware({"type": "lifespan"}, receive, send))
+    assert seen == ["websocket", "lifespan"]
+    assert sent == [{"type": "websocket.accept"}, {"type": "websocket.accept"}]
+
+
+def test_inject_compat_script_without_head_is_a_noop() -> None:
+    from stx._compat import inject_compat_script
+
+    assert inject_compat_script(b"<html><body>no head</body></html>") == b"<html><body>no head</body></html>"
 
 
 # ---------------------------------------------------------------------------
@@ -511,6 +677,9 @@ def test_live_app_serves_health_custom_route_and_security_headers(
         status, headers, body = _get(base + "/")
         assert status == 200
         assert b"<html" in body.lower()
+        assert b"data-stx-browser-compat" in body
+        assert b"toArray" in body
+        assert int(headers["content-length"]) == len(body)
         assert headers["x-content-type-options"] == "nosniff"
         assert headers["referrer-policy"] == "strict-origin-when-cross-origin"
         assert headers["x-frame-options"] == "SAMEORIGIN"

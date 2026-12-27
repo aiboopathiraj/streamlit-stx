@@ -91,7 +91,8 @@ def setup(
         "persist": persist,
         "storage_key": storage_key,
     }
-    st.session_state[_SETUP_KEY] = config
+    if _renderer.has_script_run_context():
+        st.session_state[_SETUP_KEY] = config
     if mount:
         _renderer.mount_runtime(
             theme=normalized,
@@ -110,6 +111,8 @@ def setup(
 
 def setup_state() -> dict[str, Any]:
     """Return the setup configuration stored for this session."""
+    if not _renderer.has_script_run_context():
+        return {"theme": None, "persist": True, "storage_key": "stx-theme"}
     raw = st.session_state.get(_SETUP_KEY)
     if isinstance(raw, dict):
         return dict(raw)
@@ -139,6 +142,8 @@ def toast(
     again, so trigger it from the run where it is relevant (for example,
     inside a button callback or an ``if submitted:`` branch).
     """
+    if not _renderer.has_script_run_context():
+        return
     seq = int(st.session_state.get(_TOAST_SEQ_KEY, 0)) + 1
     st.session_state[_TOAST_SEQ_KEY] = seq
     payload = {
@@ -156,7 +161,10 @@ def rerun_badge(label: str = "Script runs", *, key: str | int | None = None) -> 
 
     Returns the current count. Use it to show that client-side actions (theme
     switching, opening dialogs, drafting filters) did not rerun the script.
+    Returns ``0`` in bare mode (outside a Streamlit script run).
     """
+    if not _renderer.has_script_run_context():
+        return 0
     count = int(st.session_state.get(_RUN_COUNT_KEY, 0)) + 1
     st.session_state[_RUN_COUNT_KEY] = count
     _renderer.mount("rerun_badge", props={"count": count, "label": str(label)}, key=key)
@@ -176,6 +184,16 @@ def _json_safe(value: Any) -> Any:
 def debug(*, expanded: bool = True) -> dict[str, Any]:
     """Display a small diagnostic panel about stx state in this session."""
     from . import __version__
+
+    if not _renderer.has_script_run_context():
+        return {
+            "streamlit_stx": __version__,
+            "streamlit": getattr(st, "__version__", "unknown"),
+            "setup": setup_state(),
+            "themes": len(list_themes()),
+            "run_counter": 0,
+            "components": {},
+        }
 
     tracked = st.session_state.get("__stx_components__")
     components: dict[str, Any] = {}

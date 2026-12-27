@@ -44,6 +44,49 @@ def test_streamlit_run_example_renders_without_exceptions(name: str) -> None:
     assert not at.exception, f"{name} (rerun): {at.exception}"
 
 
+def _discover_asgi_app(path: pathlib.Path):
+    try:
+        from streamlit.web.server.app_discovery import discover_asgi_app
+    except ImportError:
+        pytest.skip("Streamlit ASGI app discovery not available on this version")
+    return discover_asgi_app(path)
+
+
+@pytest.mark.parametrize("name", STREAMLIT_RUN_EXAMPLES)
+def test_streamlit_run_examples_are_not_asgi_apps(name: str) -> None:
+    """`streamlit run` must treat these as plain Streamlit scripts.
+
+    On Streamlit 1.69+, a top-level ``FastAPI(...)`` / ``st.App(...)``
+    assignment makes `streamlit run` import the script in bare mode via
+    uvicorn. Keeping the page scripts free of ASGI assignments is what keeps
+    `streamlit run examples/...` warning-free.
+    """
+    path = EXAMPLES / name
+    if not path.exists():
+        pytest.skip(f"{name} not present")
+    result = _discover_asgi_app(path)
+    assert not result.is_asgi_app, (
+        f"{name} would be imported in bare mode by `streamlit run` "
+        f"(ASGI discovery found app variable {result.app_name!r})"
+    )
+
+
+def test_multipage_example_is_not_an_asgi_app() -> None:
+    path = EXAMPLES / "multipage" / "app.py"
+    if not path.exists():
+        pytest.skip("multipage example not present")
+    assert not _discover_asgi_app(path).is_asgi_app
+
+
+def test_showcase_api_example_is_discovered_as_asgi_app() -> None:
+    path = EXAMPLES / "showcase_api.py"
+    if not path.exists():
+        pytest.skip("showcase_api.py not present")
+    result = _discover_asgi_app(path)
+    assert result.is_asgi_app
+    assert result.app_name == "api"
+
+
 def test_api_app_example_page_renders_without_exceptions() -> None:
     path = EXAMPLES / "api_app.py"
     if not path.exists():

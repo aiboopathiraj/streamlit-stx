@@ -5,6 +5,69 @@ All notable changes to `streamlit-stx` are documented here. The format follows
 to follow [Semantic Versioning](https://semver.org/) from 1.0 onward. Pre-1.0
 releases may change APIs.
 
+## [Unreleased]
+
+## [1.0.0] — 2026-12-27
+
+First stable release. Existing APIs (66 themes, 44 components, auto-mount
+runtime, `stx.App`) are unchanged; this release hardens compatibility and
+releases the package as Production/Stable.
+
+### Added
+
+- **Browser compatibility shim for `stx.App`.** Streamlit 1.68/1.69's own
+  frontend calls ES2025 Iterator Helpers (`map.keys().toArray()`, then
+  `.toSorted()`) with no fallback, so on Safari before 18.4 (and other
+  browsers without Iterator Helpers) the Streamlit shell throws
+  `TypeError: e.keys().toArray is not a function` and renders a blank page.
+  `stx.App` now installs `BrowserCompatMiddleware` (innermost in the
+  middleware stack) which injects a small feature-detected polyfill into
+  uncompressed `200` `GET` `text/html` responses, right after `<head>`,
+  updating `content-length` and dropping a stale `etag`. All other responses,
+  WebSockets, lifespans and streaming assets pass through untouched, and
+  browsers with native support are unaffected. Controlled by the new
+  `browser_compat` keyword (default `True`) and `stx.App.browser_compat`
+  property; set `browser_compat=False` under a strict CSP that forbids inline
+  scripts (or whitelist the hash of `stx._compat.compat_script_tag()`).
+  Plain `streamlit run app.py` serves Streamlit's static HTML directly, so on
+  Safari before 18.4 use Streamlit 1.67.0 for that mode.
+- Regression tests for the shim (HTML injection, chunked streaming buffering,
+  non-HTML/compressed/HEAD/404/WebSocket/lifespan pass-through, opt-out and
+  the live `stx.App` shell).
+- Regression tests: a subprocess test calls all public stx functions in bare
+  mode and asserts empty stderr, and example tests assert that every
+  `streamlit run` example is not detected as an ASGI app by Streamlit 1.69
+  AST discovery (while `showcase_api.py` still is).
+- Docs: compatibility guidance for Safari before 18.4 and for Streamlit 1.69
+  ASGI discovery importing a combined page + FastAPI module in bare mode;
+  keep `app.py` and `api.py` separate like `examples/showcase_api.py` and
+  `examples/multipage/api.py`.
+
+### Fixed
+
+- Bare mode is now a true silent no-op across the public API. Component
+  wrappers, `stx.setup`, `stx.setup_state`, `stx.toast`, `stx.rerun_badge`,
+  `stx.data_grid_page` and `stx.debug` return their defaults without touching
+  `st.session_state` or mounting any Streamlit component when no script run
+  context is active. `_script_run_ctx()` calls
+  `get_script_run_ctx(suppress_warning=True)` (with a fallback for older
+  Streamlit). Importing a module that calls `stx.*` outside `streamlit run`
+  (for example during Streamlit 1.69's ASGI app discovery) no longer emits
+  `missing ScriptRunContext` / `Session state does not function` warning
+  floods.
+
+### Changed
+
+- Package metadata switched to `Development Status :: 5 - Production/Stable`;
+  version strings bumped to `1.0.0` in the Python package, frontend runtime
+  bundle (`window.stx.version`), `/healthz` and tests.
+- Refreshed the recorded benchmark run and prebuilt-asset sizes for 1.0.0.
+- Verified with Python 3.13.5 on Streamlit 1.69.0 (211 pytest tests, 20/20
+  Chromium E2E scenarios), Streamlit 1.67.0 and 1.60.0 (208 passed, 3
+  callable-entrypoint tests skipped), and Playwright WebKit 17.4 (44 kinds
+  mounted, button commit rerun, zero errors on both plain `streamlit run`
+  with Streamlit 1.67.0 and `stx.App` with Streamlit 1.69.0).
+
 ## [0.1.3] — 2026-12-26
 
 README demo-video link and PyPI metadata release; no component or API
@@ -180,6 +243,7 @@ First beta release; published to PyPI and installable from GitHub / source.
 - No public custom-theme registration API, native chrome does not follow
   client-side switching, no `prefers-color-scheme` auto-switching.
 
+[1.0.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.0.0
 [0.1.3]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v0.1.3
 [0.1.2]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v0.1.2
 [0.1.1]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v0.1.1

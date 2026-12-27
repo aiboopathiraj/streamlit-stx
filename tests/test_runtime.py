@@ -311,3 +311,83 @@ st.write("components=" + ",".join(sorted(str(v["kind"]) for v in info["component
     assert "components=button" in values
     assert len(at.json) == 1
     assert at.expander[0].label == "stx debug"
+
+
+def test_bare_mode_calls_are_silent_noops() -> None:
+    """Calling stx.* outside `streamlit run` must not touch Streamlit APIs.
+
+    Regression: Streamlit 1.69's `streamlit run` imports a script in bare mode
+    when it discovers a top-level FastAPI/Starlette/st.App assignment. Any
+    top-level stx.* call must return its default without logging
+    "missing ScriptRunContext" or "Session state does not function" warnings.
+    """
+    import pathlib
+    import subprocess
+    import sys
+
+    root = pathlib.Path(__file__).resolve().parent.parent
+    code = """
+import stx
+
+assert stx.setup(theme="nord")["effective_default"] == "nord"
+assert stx.setup_state() == {"theme": None, "persist": True, "storage_key": "stx-theme"}
+assert stx.button("Go", key="btn") is False
+assert stx.link_button("Docs", "https://example.com") == "https://example.com"
+assert stx.input("Name", "Ada") == "Ada"
+assert stx.textarea("Notes", "hello") == "hello"
+assert stx.number_input("Count", 3) == 3
+assert stx.checkbox("Agree") is False
+assert stx.switch("On") is False
+assert stx.checkbox_group("Regions", ["a", "b"]) == []
+assert stx.radio_group("Plan", ["a", "b"]) == ""
+assert stx.select("Fruit", ["apple", "pear"]) == "apple"
+assert stx.combobox("Country", [{"label": "India", "value": "in"}]) == "in"
+assert stx.slider("Budget", 0, 100, 50) == 50
+assert stx.toggle_group("View", ["grid", "list"]) == ""
+assert stx.date_picker("Launch") == ""
+assert stx.theme_picker() is None
+assert stx.theme_toggle() is None
+assert stx.tabs([{"label": "A", "value": "a"}]) == "a"
+assert stx.accordion([{"title": "A", "value": "a", "content": "x"}]) == ""
+stx.dialog("Open", title="T", body="B")
+stx.alert_dialog("Delete", title="T", body="B")
+stx.sheet("Open", title="T", body="B")
+stx.popover("Info", title="T", content="C")
+stx.tooltip("Hover", content="C")
+assert stx.dropdown_menu("Actions", [{"label": "A", "value": "a"}]) is None
+assert stx.command_palette([{"heading": "H", "items": [{"label": "A", "value": "a"}]}]) is None
+stx.metric_card("Revenue", "1")
+stx.card("Title", body="Body")
+stx.alert("Heads up", description="d")
+stx.progress(value=50)
+stx.skeleton(count=1)
+stx.bento_grid([{"title": "A", "value": "1"}])
+stx.bento_card("A", value=1)
+stx.badge("Beta")
+stx.avatar("Ada")
+stx.separator(label="More")
+stx.kbd(["ctrl+k"])
+stx.empty_state("Nothing")
+stx.json_viewer({"a": 1})
+grid = stx.data_grid([{"name": "Row 1"}], [{"key": "name", "label": "Name"}], key="grid")
+assert grid["page"] == 1 and grid["selected_rows"] is None and grid["clicked_row"] is None
+assert stx.data_grid_page("grid", default=2) == 2
+assert stx.filter_bar([{"name": "q", "label": "Search", "type": "text"}]) == {"q": ""}
+assert stx.prompt_chips([{"label": "A", "value": "a"}]) is None
+stx.thinking_block("Step")
+assert stx.toast("Saved") is None
+assert stx.rerun_badge() == 0
+info = stx.debug()
+assert info["run_counter"] == 0 and info["components"] == {}
+"""
+    proc = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "ScriptRunContext" not in proc.stderr
+    assert "Session state does not function" not in proc.stderr
+    assert proc.stderr.strip() == "", proc.stderr

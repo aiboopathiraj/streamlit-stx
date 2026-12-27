@@ -34,6 +34,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import BaseRoute, Route
 
 from . import __version__
+from ._compat import BrowserCompatMiddleware
 
 #: Headers ``stx.App`` adds unless the downstream app already set them.
 DEFAULT_SECURITY_HEADERS: dict[str, str] = {
@@ -197,6 +198,15 @@ if _StreamlitApp is not None:
             ``True`` (default) for :data:`DEFAULT_SECURITY_HEADERS`, ``False``
             to disable, or a custom ``{name: value}`` mapping. Existing
             response headers are never overwritten and no CSP header is added.
+        browser_compat:
+            ``True`` (default) injects a small feature-detected Iterator
+            Helpers polyfill into the Streamlit HTML shell so the app also
+            renders on Safari before 18.4 (where Streamlit 1.68/1.69's own
+            bundle throws ``e.keys().toArray is not a function``). Browsers
+            with native support are unaffected. Set ``False`` to serve the
+            shell untouched (for example when a strict CSP forbids inline
+            scripts); use the script's hash from
+            ``stx._compat.compat_script_tag()`` if you whitelist it instead.
 
         Notes
         -----
@@ -219,7 +229,10 @@ if _StreamlitApp is not None:
             healthz: bool = True,
             healthz_path: str = "/healthz",
             security_headers: bool | Mapping[str, str] = True,
+            browser_compat: bool = True,
         ) -> None:
+            if not isinstance(browser_compat, bool):
+                raise TypeError("browser_compat must be a bool")
             if (
                 callable(script_path)
                 and not isinstance(script_path, (str, os.PathLike))
@@ -231,6 +244,7 @@ if _StreamlitApp is not None:
                     "for example stx.App('app.py')."
                 )
 
+            self._stx_browser_compat = bool(browser_compat)
             self._stx_started_at = time.monotonic()
             self._stx_healthz_enabled = bool(healthz)
             self._stx_healthz_path = (
@@ -258,6 +272,10 @@ if _StreamlitApp is not None:
                 user_middleware.insert(
                     0, Middleware(SecurityHeadersMiddleware, headers=headers)
                 )
+            if browser_compat:
+                # Innermost, closest to Streamlit's response: inject before any
+                # user compression middleware runs.
+                user_middleware.append(Middleware(BrowserCompatMiddleware))
 
             super().__init__(
                 script_path,
@@ -281,6 +299,11 @@ if _StreamlitApp is not None:
         def healthz_path(self) -> str | None:
             """Path of the built-in health endpoint (``None`` if disabled)."""
             return self._stx_healthz_path if self._stx_healthz_enabled else None
+
+        @property
+        def browser_compat(self) -> bool:
+            """Whether the Iterator Helpers polyfill is injected into HTML shells."""
+            return self._stx_browser_compat
 
     App.__module__ = __name__
 else:  # pragma: no cover - exercised only on old Streamlit

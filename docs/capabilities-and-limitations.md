@@ -1,6 +1,6 @@
 # Capabilities and limitations
 
-This page is the honest inventory: what `streamlit-stx` 0.1.x does, how it was
+This page is the honest inventory: what `streamlit-stx` 1.0 does, how it was
 verified, and what it deliberately does **not** do.
 
 ## Capabilities
@@ -63,8 +63,15 @@ console errors and zero kit error-boundary hits. See
 ### App wrapper
 
 - `stx.App` subclasses Streamlit's public `st.App` (Streamlit 1.60+) and adds a
-  JSON health endpoint (`GET /healthz`, `Cache-Control: no-store`) and three
-  conservative security headers (never overwriting existing headers, no CSP).
+  JSON health endpoint (`GET /healthz`, `Cache-Control: no-store`), three
+  conservative security headers (never overwriting existing headers, no CSP),
+  and a browser-compat shim (`browser_compat=True`, disable with
+  `browser_compat=False`). The shim injects a feature-detected Iterator
+  Helpers polyfill into the HTML shell so Safari before 18.4 renders the page
+  even on Streamlit 1.68/1.69, whose own bundle calls `.keys().toArray()`
+  without a fallback. It is a pure ASGI middleware and only touches HTML GET
+  responses. Plain `streamlit run` serves Streamlit's shell directly; on
+  Safari before 18.4 use Streamlit 1.67.0 for that mode.
 - Accepts a script path on Streamlit 1.60+ and a zero-argument callable
   (`stx.App(page)`) on Streamlit 1.69+; older versions reject callables with a
   clear `TypeError`. Works standalone (`python app.py` / `uvicorn`) and mounted
@@ -78,14 +85,15 @@ console errors and zero kit error-boundary hits. See
 ### Packaging and tooling
 
 - One wheel/sdist with prebuilt frontend assets; users need no Node.js.
-- Published on PyPI as `streamlit-stx` (0.1.0, 0.1.1, 0.1.2 and 0.1.3).
+- Published on PyPI as `streamlit-stx` (0.1.0, 0.1.1, 0.1.2, 0.1.3 and 1.0.0).
   Releases are uploaded manually with `twine`; the repository includes no
   CI/CD workflow.
 - `stx` console script and `python -m stx`; `import streamlit_stx` works as
   an alias of `import stx`.
-- 195 Python tests (pytest; 192 pass + 3 callable-entrypoint tests skipped on
-  Streamlit 1.60.0), 192 frontend tests in 11 files (Vitest + Testing Library),
-  and a 20-scenario Playwright E2E suite.
+- 211 Python tests (pytest on Streamlit 1.69.0; 208 passed + 3
+  callable-entrypoint tests skipped on Streamlit 1.67.0 and 1.60.0), 192
+  frontend tests in 11 files (Vitest + Testing Library), and a 20-scenario
+  Playwright Chromium E2E suite plus a focused WebKit 17.4 showcase smoke.
 
 ## Limitations
 
@@ -96,7 +104,7 @@ fragment) whenever Python state changes. Every committed value or trigger in
 `stx` follows that model. "0 reruns" only applies to the local-only
 interactions listed above. A `stx` component inside `st.fragment` should scope
 the rerun the way any Streamlit element does, but fragments combined with
-`stx` components are **not** covered by the E2E suite in 0.1.x; the
+`stx` components are **not** covered by the E2E suite in 1.0; the
 `loading=` parameter on `filter_bar` exists for that style of use and was
 verified only at the unit level.
 
@@ -118,7 +126,10 @@ stores per-run state as attributes on that context object, keyed by a token of
   `force` and `persist` changes to affect the current run's runtime. Called
   after a component, it stores the config for the next run (and returns the
   active config). This is documented in the README and tested.
-- In bare mode (outside a Streamlit script run) auto-mount is skipped.
+- In bare mode (outside a Streamlit script run, e.g. tests, notebooks, or
+  Streamlit 1.69 ASGI discovery importing a module) every stx call is a silent
+  no-op that returns its default, touches no `st.session_state`, mounts no
+  component and emits no warning. `stx.rerun_badge()` returns `0` there.
 
 ### State and callback limits
 
@@ -187,7 +198,7 @@ stores per-run state as attributes on that context object, keyed by a token of
 
 ### Theming limits
 
-- No public custom-theme registration API in 0.1.x — themes are compiled into
+- No public custom-theme registration API in 1.0 — themes are compiled into
   the bundle at build time (extend `scripts/generate_themes.py` and rebuild).
 - Native Streamlit chrome (sidebar, headings, native widgets) is governed by
   Streamlit's own theme. `stx theme export` writes a static `[theme]` config
@@ -231,19 +242,24 @@ stores per-run state as attributes on that context object, keyed by a token of
 ### Platform and version coverage
 
 - Verified locally on macOS 12.7.6 (x86_64), Python 3.13.5 with Streamlit
-  1.69.0 (full suite + E2E), and Python 3.11.9 with Streamlit 1.60.0 (pytest
-  suite: `stx.App` and the multipage/FastAPI examples; the 3
-  callable-entrypoint live tests skip because upstream `st.App` lacks
-  callables before 1.69). Node 24.22.3, pnpm 11.0.9 and Chromium via Playwright
-  were used for the frontend/E2E checks.
+  1.69.0 (211 pytest tests + full Chromium E2E), and with Streamlit 1.67.0
+  and 1.60.0 (208 passed + 3 callable-entrypoint tests skipped). Node 24.22.3,
+  pnpm 11.0.9 and Chromium via Playwright 1.66 were used for the
+  frontend/E2E checks. Playwright WebKit 17.4 (1.45.3) passed a focused
+  showcase smoke: all 44 kinds mounted and a button click committed on plain
+  `streamlit run` (Streamlit 1.67.0) and on a FastAPI-mounted `stx.App`
+  (Streamlit 1.69.0, polyfill injected).
 - On a hard deep link/reload of a multipage URL (e.g. `/analytics`), Streamlit
   1.60.0 and 1.69.0 itself logs two benign 404 console probes for relative
   `_stcore/health` and `_stcore/host-config` requests; the page still renders
   and keeps the stored theme (verified in Chromium on 1.69.0; client-side
   navigation produces no such probes).
-- Python 3.12, 3.14, Streamlit 1.61–1.68 and versions other than 1.60.0/1.69.0
-  were **not run locally**; there is no CI/CD workflow in the repository.
-- Firefox, Safari, mobile browsers, Linux and Windows were not tested locally.
+- Python 3.12, 3.14 and Streamlit versions other than 1.60.0, 1.67.0 and
+  1.69.0 were **not run locally** with 1.0.0; there is no CI/CD workflow in the
+  repository.
+- Firefox, mobile browsers, Linux and Windows were not tested locally. WebKit
+  17.4 was only exercised by the focused showcase smoke, not by the full E2E
+  suite.
 - The E2E script includes Linux Chrome paths, but only macOS was exercised.
 
 ### Out of scope for v1
@@ -255,4 +271,5 @@ stores per-run state as attributes on that context object, keyed by a token of
   authentication, chat streaming transport, or an actual LLM client (the AI
   example uses an offline local responder).
 - CI/CD automation: tests and PyPI uploads are run manually.
-- Version 0.1.3 is pre-1.0: APIs may change before 1.0.
+- Version 1.0.0 is the first stable release; pre-1.0 releases (0.1.0–0.1.3)
+  were beta and are kept in the changelog for history.

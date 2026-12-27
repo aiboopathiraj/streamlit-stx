@@ -4,27 +4,29 @@
 
 | Component | Supported | Verified locally in this repo | Notes |
 | --- | --- | --- | --- |
-| Python | ≥ 3.11 (3.11, 3.12, 3.13, 3.14) | 3.13.5 and 3.11.9 | `requires-python = ">=3.11"`. 3.13.5 (full suite + E2E) and 3.11.9 (pytest suite) were executed locally. Python 3.12/3.14 were not run; the repo has no CI workflow. |
-| Streamlit | ≥ 1.60 (`dependencies = ["streamlit>=1.60"]`) | 1.69.0 (Py 3.13.5) and 1.60.0 (Py 3.11.9) | Components V2 (`st.components.v2.component`) and `st.App` are required. `stx` components work on both versions. `stx.App` accepts a script path on 1.60+; callable entrypoints (`stx.App(page)`) need **1.69+** (upstream `st.App` only added callables in 1.69). |
+| Python | ≥ 3.11 (3.11, 3.12, 3.13, 3.14) | 3.13.5 | `requires-python = ">=3.11"`. The 1.0.0 suite (211 tests) and E2E were executed on 3.13.5. Python 3.11.9 was used for 0.1.x; Python 3.12/3.14 were not run and the repo has no CI workflow. |
+| Streamlit | ≥ 1.60 (`dependencies = ["streamlit>=1.60"]`) | 1.69.0, 1.67.0 and 1.60.0 (Py 3.13.5) | Components V2 (`st.components.v2.component`) and `st.App` are required. 1.69.0: 211 passed + full E2E. 1.67.0 and 1.60.0: 208 passed, 3 skipped (the callable-entrypoint live tests, because upstream `st.App` only accepts callables from 1.69). `stx.App` accepts a script path on 1.60+; callable `stx.App(page)` needs **1.69+**. |
 | Node.js (frontend dev only) | 24.x used | 24.22.3 | Not needed to use the kit — prebuilt assets ship in the wheel. |
 | pnpm (frontend dev only) | 11.x used | 11.0.9 | Only for rebuilding `src/stx/frontend/dist/`. |
-| Browser | Modern Chromium | Chromium (Playwright "Chrome for Testing" build 1228, macOS) | Firefox, Safari, mobile browsers were not verified locally. |
+| Browser | Chromium (E2E) + Safari 17.x-class WebKit | Chromium (Playwright "Chrome for Testing" build 1228) and Playwright WebKit 17.4 (1.45.3) | Full 20-scenario E2E runs in Chromium. WebKit 17.4 was verified with a focused showcase smoke (44 kinds mounted, button commit, zero errors) on `stx.App`/Streamlit 1.69 (polyfill) and plain `streamlit run`/Streamlit 1.67. Firefox and mobile browsers were not verified locally. |
 | OS | OS Independent | macOS 12.7.6 (x86_64) | Linux and Windows endpoints were not run locally. |
 
 There is **no CI/CD workflow** in this repository. Verification is manual on
 macOS 12.7.6 (see `docs/development.md` for the commands); the "Verified
-locally" column records what was actually executed while building 0.1.x:
+locally" column records what was actually executed while building 1.0.0:
 
-- Python 3.13.5 + Streamlit 1.69.0: `ruff`, `pytest -q` (195 passed),
+- Python 3.13.5 + Streamlit 1.69.0: `ruff`, `pytest -q` (211 passed),
   frontend `pnpm typecheck`, `pnpm test` (192 passed), reproducible `pnpm build`,
   `node tests/e2e/run.mjs` (20/20 scenarios), `python -m build`, `twine check`,
   and clean-venv installs from wheel, sdist and PyPI.
-- Python 3.11.9 + Streamlit 1.60.0: `pytest -q` (192 passed, 3 skipped — the
-  three callable-entrypoint live tests, because upstream `st.App` lacks
-  callables before 1.69; the script-path `stx.App`, FastAPI-mount and
-  multipage example tests pass).
-- Python 3.12/3.14, other Streamlit versions, Linux and Windows were not run
-  locally.
+- Python 3.13.5 + Streamlit 1.67.0 and 1.60.0: `pytest -q` (208 passed,
+  3 skipped — the three callable-entrypoint live tests, because upstream
+  `st.App` lacks callables before 1.69).
+- Playwright WebKit 17.4 (1.45.3, with `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1`):
+  showcase smoke rendered all 44 kinds and committed a button click with zero
+  console/page errors for plain `streamlit run` on Streamlit 1.67.0 and for a
+  FastAPI-mounted `stx.App` on Streamlit 1.69.0 (polyfill injected).
+- Python 3.11/3.12/3.14, Linux and Windows were not run locally for 1.0.0.
 
 ## Runtime mode compatibility
 
@@ -39,7 +41,7 @@ locally" column records what was actually executed while building 0.1.x:
 | `streamlit run app.py` where `app.py` defines `app = stx.App(...)` and no other recognised ASGI assignment | **No** | `streamlit run`'s AST discovery (tested on 1.60.0 and 1.69.0) recognises top-level `st.App(...)`, `FastAPI(...)` and `Starlette(...)` assignments, but not `stx.App(...)`. The file is run as a plain Streamlit script and the app object is never served. Use `python app.py` or `uvicorn`. |
 | `streamlit run examples/api_app.py` (module with `api = FastAPI(...)` and `app = stx.App(page)`) | Yes on Streamlit 1.69+ | Detection picks the FastAPI `api` assignment and serves it via uvicorn (`api_app:api`); the example uses callable `stx.App(page)`, so 1.69+ is required. On 1.60–1.68 use a script-path `stx.App` under uvicorn instead. |
 | `AppTest.from_file(...)` / `AppTest.from_string(...)` | Yes | Used for Python-level tests (payloads, state, examples). |
-| Jupyter / bare Python with no Streamlit runtime | Imports yes, mounting no | `import stx` and validation work; component mounts are no-ops outside a script run. Auto-mount is skipped in bare mode. |
+| Jupyter / bare Python with no Streamlit runtime | Imports yes, mounting no | `import stx` and validation work; every call returns its default without touching `st.session_state`, mounting a component or logging bare-mode warnings. Auto-mount is skipped. |
 
 Multipage deep-link note: a hard load of a page URL such as `/analytics` makes
 Streamlit 1.60.0 and 1.69.0 itself request relative `_stcore/health` and
@@ -48,6 +50,26 @@ console errors. The page and its `stx` components still render, and the stored
 theme is kept; client-side navigation and the root URL produce no such probes.
 The E2E suite asserts only those two upstream probes are allowed after a hard
 deep link.
+
+### Streamlit 1.69 ASGI discovery imports the script in bare mode
+
+On Streamlit 1.69+, `streamlit run app.py` parses the script for top-level
+`st.App(...)`, `FastAPI(...)` or `Starlette(...)` assignments. When one is
+found, Streamlit serves the module through uvicorn and imports it before any
+browser connects, so **all top-level module code runs in bare mode** without a
+script run context. Native `st.*` calls then log Streamlit's own
+`missing ScriptRunContext` / `Session state does not function` warnings (stx
+calls now return their defaults silently; see below).
+
+Keep the Streamlit page script separate from the FastAPI wrapper:
+
+- `examples/showcase.py` is the plain Streamlit page; `examples/showcase_api.py`
+  wraps it with `stx.App(...)` and mounts it on FastAPI.
+- `examples/multipage/app.py` is the plain multipage script;
+  `examples/multipage/api.py` wraps and mounts it.
+- Running `streamlit run app.py` on the page script starts the standard
+  Streamlit server with no bare-mode import; API routes stay available through
+  `uvicorn api:api` on the wrapper module.
 
 ## Streamlit behaviour the kit depends on
 
@@ -104,6 +126,36 @@ but possible if you use the same prefix.
 - Built for evergreen browsers with ES modules, CSS custom properties,
   `color-mix()` / `oklch()` (Tailwind 4 and DaisyUI 5 requirements) and
   modern React 19. Very old browsers are not supported.
+- The kit itself uses features available since Safari 16 (`toSorted`,
+  `toReversed`, `.at()`, `color-mix()`, `oklch()`, `:has()`, `@property`).
+  Verified with Playwright WebKit 17.4 on the showcase; Chromium is covered by
+  the full E2E suite.
+
+### Older Safari (before 18.4) and Streamlit's Iterator Helpers
+
+Streamlit 1.68 and 1.69 ship frontend code that calls ES2025 Iterator Helpers
+(`.keys().toArray()`, then `.toSorted()`) without a fallback. Safari before
+18.4 lacks those methods, so the Streamlit shell itself throws
+`TypeError: e.keys().toArray is not a function` during startup. The failure is
+in Streamlit's own `index-*.js` / `StreamlitMarkdown-*.js`, not in `stx`
+components.
+
+Two supported configurations work on those browsers:
+
+| How you serve the app | Streamlit version | What makes it work |
+| --- | --- | --- |
+| `stx.App` (`python app.py`, `uvicorn api:api`, FastAPI mount) | 1.69.0 (1.68.0 too) | `stx.App` injects a feature-detected Iterator Helpers polyfill into the HTML shell by default (`browser_compat=True`). Browsers with native support are unaffected. Disable with `browser_compat=False` (e.g. strict CSP) or whitelist the hash of `stx._compat.compat_script_tag()`. |
+| `streamlit run app.py` | **1.67.0 or older** | Streamlit 1.67's shell only uses `Array.prototype.toSorted` (Safari 16+). Streamlit's server serves its static HTML directly, so `stx` cannot inject anything into `streamlit run` pages. |
+
+The polyfill is a pure ASGI middleware placed innermost in `stx.App`'s
+middleware stack: it buffers only 200 `GET` `text/html` responses without
+`Content-Encoding`, inserts one inline `<script data-stx-browser-compat>` right
+after `<head>`, updates `content-length` and drops a stale `etag`. Other
+responses, WebSockets, lifespans and streaming assets pass through untouched.
+It fills missing `Iterator.prototype` helpers (`toArray`, `toSorted`, `map`,
+`filter`, `take`, `drop`, `flatMap`, `forEach`, `reduce`, `some`, `every`,
+`find`) and the `Iterator` global if undefined.
+
 - Theme persistence uses `localStorage` (default) or `sessionStorage`
   (`persist=False`). In sandboxed iframes where storage throws, the errors are
   swallowed and theming still switches in memory for that page load, but the
@@ -122,7 +174,7 @@ but possible if you use the same prefix.
 
 - Built with `setuptools>=77` and `wheel`; verified with `python -m build`
   (sdist + wheel) and `twine check`. Published to PyPI as `streamlit-stx`
-  (0.1.0, 0.1.1, 0.1.2 and 0.1.3), uploaded manually with `twine`.
+  (0.1.0, 0.1.1, 0.1.2, 0.1.3 and 1.0.0), uploaded manually with `twine`.
 - `src/streamlit_stx.py` is installed as a top-level module shim, and
   `src/stx` is the package. The console script is `stx` (`stx.cli:main`);
   `python -m stx` works too.

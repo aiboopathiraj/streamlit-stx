@@ -1888,6 +1888,8 @@ def data_grid_page(key: str | int, default: int = 1) -> int:
     if key is None:
         raise TypeError("data_grid_page requires the explicit key passed to data_grid")
     mount_key = _renderer.mount_key_for("data_grid", key, "")
+    if not _renderer.has_script_run_context():
+        return max(1, int(default))
     import streamlit as st
 
     raw = st.session_state.get(mount_key)
