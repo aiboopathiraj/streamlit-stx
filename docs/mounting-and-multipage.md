@@ -69,6 +69,11 @@ Key rules:
   `/auth/*`, `/app/static/*`, `/oauth2callback`, `/manifest.json`,
   `/favicon.png` and `/index.html`; matching FastAPI routes (and `/docs`,
   `/redoc`, `/openapi.json`) are served by FastAPI.
+- **FastAPI-parent Community Cloud helper.** Call `stx.configure_fastapi(api)`
+  when using `api.mount("/", streamlit_app)` on Community Cloud so stock `/docs`
+  and OAuth2/`HTTPBearer` authorization work through `/~/+/` (`streamlit_app.mount("/", api)`
+  applies `CloudProxyMiddleware` automatically). Avoid `/auth/*` for mounted
+  FastAPI auth routes because Streamlit owns `/auth/*`; use `/api/auth/*`.
 - **Streamlit-parent wrappers use plain `st.App(...)`, not `stx.App(...)`.**
   `streamlit run`'s ASGI discovery (Streamlit 1.60+) recognises top-level
   `st.App(...)`, `FastAPI(...)` and `Starlette(...)` assignments, but not

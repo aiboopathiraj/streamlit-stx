@@ -1258,3 +1258,88 @@ def test_live_root_mount_serves_api_beside_streamlit(tmp_path: Path, source: str
         status, _, body = _get(base + "/unclaimed")
         assert status == 200
         assert b"<html" in body.lower()
+
+
+# ---------------------------------------------------------------------------
+# CloudProxyMiddleware & configure_fastapi
+# ---------------------------------------------------------------------------
+
+
+def test_cloud_proxy_middleware_restores_query_token_and_remaps_cloud_errors() -> None:
+    pytest.importorskip("fastapi")
+    from fastapi import Depends, FastAPI, HTTPException
+    from fastapi.security import HTTPBearer
+    from starlette.testclient import TestClient
+
+    api = FastAPI()
+    bearer_dep = Depends(HTTPBearer(auto_error=False))
+
+    @api.get("/api/me")
+    def me(creds: Any = bearer_dep) -> dict[str, str]:
+        if creds is None or creds.credentials != "good-jwt":
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid token",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        return {"token": creds.credentials}
+
+    stx.configure_fastapi(api)
+    # Calling twice stays idempotent.
+    stx.configure_fastapi(api)
+    assert sum(1 for m in api.user_middleware if m.cls is stx.CloudProxyMiddleware) == 1
+
+    client = TestClient(api)
+
+    # Local host preserves native 401 and standard Authorization: Bearer header.
+    local_401 = client.get("/api/me", headers={"Host": "127.0.0.1:8501"})
+    assert local_401.status_code == 401
+    assert client.get("/api/me", headers={"Authorization": "Bearer good-jwt"}).status_code == 200
+
+    # ?access_token= restores Authorization: Bearer for stock HTTPBearer.
+    q_ok = client.get("/api/me", params={"access_token": "good-jwt"})
+    assert q_ok.status_code == 200
+    assert q_ok.json() == {"token": "good-jwt"}
+
+    # Behind *.streamlit.app, blocked 401/403/422/429 codes remap to 400 JSON.
+    cloud_401 = client.get("/api/me", headers={"Host": "demo.streamlit.app"})
+    assert cloud_401.status_code == 400
+    assert cloud_401.json()["original_status"] == 401
+    assert "www-authenticate" not in {k.lower() for k in cloud_401.headers}
+
+    # Stock FastAPI /docs receives the Cloud Swagger prefix + auth shim.
+    docs = client.get("/docs")
+    assert docs.status_code == 200
+    assert b"data-stx-cloud-swagger" in docs.content
+    assert b"SwaggerUIBundle" in docs.content
+
+
+def test_root_mount_automatically_wraps_mounted_api_with_cloud_proxy_middleware(
+    tmp_path: Path,
+) -> None:
+    pytest.importorskip("fastapi")
+    from fastapi import Depends, FastAPI
+    from fastapi.security import HTTPBearer
+    from starlette.testclient import TestClient
+
+    api = FastAPI()
+    bearer_dep = Depends(HTTPBearer())
+
+    @api.get("/api/protected")
+    def protected(creds: Any = bearer_dep) -> dict[str, str]:
+        return {"sub": creds.credentials}
+
+    page = tmp_path / "page.py"
+    page.write_text("import streamlit as st\nst.title('ok')\n", encoding="utf-8")
+    streamlit_app = st.App(page)
+    streamlit_app.mount("/", api)
+
+    root_route = streamlit_app._user_routes[-1]
+    assert isinstance(root_route.app, stx.CloudProxyMiddleware)
+
+    client = TestClient(root_route.app)
+    assert client.get("/api/protected", params={"access_token": "tok123"}).json() == {"sub": "tok123"}
+    cloud_err = client.get("/api/protected", headers={"Host": "demo.streamlit.app"})
+    assert cloud_err.status_code == 400
+    assert cloud_err.json()["original_status"] in {401, 403}
+

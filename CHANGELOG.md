@@ -5,25 +5,33 @@ All notable changes to `streamlit-stx` are documented here. The format follows
 to follow [Semantic Versioning](https://semver.org/) from 1.0 onward. Pre-1.0
 releases may change APIs.
 
-## [Unreleased]
+## [1.1.3] — 2026-12-27
 
 ### Added
 
-- [`docs/mounting-and-multipage.md`](docs/mounting-and-multipage.md): a
-  developer guide with a topology chooser, two verified step-by-step mounting
-  tutorials (`streamlit_app.mount("/", api)` and
-  `api.mount("/", streamlit_app)`), mount-path notes, native multipage mounting
-  (layout, shared state/theme, Community Cloud URLs) and a troubleshooting
-  table.
-- [`docs/community-cloud.md`](docs/community-cloud.md): quick-answer block with
-  the demo's `/~/+/docs`, `/~/+/openapi.json`, `/~/+/api/health` and
-  `/~/+/healthz` links, command-line checks against the live deployment, and
-  multipage URL mapping.
-- README: prominent links to the new guide and explicit "Where is Swagger UI
-  on Streamlit Community Cloud?" callout plus multipage mounting notes.
-- Prototype repo README: "Where to see Swagger UI on Streamlit Community
-  Cloud" section, mounting explanation for `app.py` / `asgi_app.py` / `api.py`,
-  and a multipage how-to.
+- `CloudProxyMiddleware`, `cloud_proxy_middleware()`, and
+  `configure_fastapi(api)` in `stx.app` (exported at top level `stx.*`) to make
+  FastAPI `/docs`, OAuth2, and `HTTPBearer` authorization work behind Streamlit
+  Community Cloud's `/~/+/` proxy while keeping local/self-hosted requests
+  unchanged.
+  - Restores `?access_token=` into ASGI `Authorization: Bearer <token>` headers
+    before FastAPI runs (Community Cloud's proxy strips `Authorization`,
+    `Cookie`, and custom `X-*` request headers).
+  - Remaps proxy-blocked error status codes (`401`, `403`, `422`, `429`) to
+    `400` JSON with `"original_status"` when served behind `*.streamlit.app` (or
+    `STX_CLOUD_PROXY=1`), preserving native status codes locally.
+  - Patches FastAPI Swagger UI HTML under `/docs` to rewrite `/openapi.json`,
+    `spec.servers`, OAuth2 `tokenUrl`/`authorizationUrl`/`refreshUrl`,
+    `oauth2RedirectUrl`, and Cloud-bound auth headers cleanly.
+  - `st.App.mount(...)` and `stx.App.mount(...)` automatically wrap mounted
+    sub-apps in `CloudProxyMiddleware`.
+- [`docs/mounting-and-multipage.md`](docs/mounting-and-multipage.md) and
+  [`docs/community-cloud.md`](docs/community-cloud.md): documented the verified
+  Cloud proxy constraints, `/auth` mount prefix reservation,
+  `stx.configure_fastapi(api)`, and OAuth2-aware Swagger UI recipe.
+- Version `1.1.3` across `pyproject.toml`, `src/stx/pyproject.toml`,
+  `stx.__version__`, frontend `package.json`, and `runtime.ts`
+  (`window.stx.version === "1.1.3"`).
 
 ## [1.1.2] — 2026-12-27
 

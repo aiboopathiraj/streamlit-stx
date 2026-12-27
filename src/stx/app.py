@@ -26,15 +26,17 @@ paths and ``stx.App(page)`` (a zero-argument callable) work.
 from __future__ import annotations
 
 import inspect
+import json
 import os
 import re
 import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs
 
 import streamlit as st
-from starlette.datastructures import MutableHeaders
+from starlette.datastructures import Headers, MutableHeaders
 from starlette.middleware import Middleware
 from starlette.responses import JSONResponse
 from starlette.routing import BaseRoute, Match, Mount, Route
@@ -50,6 +52,381 @@ DEFAULT_SECURITY_HEADERS: dict[str, str] = {
 }
 
 _RESERVED_PREFIXES = ("/_stcore/", "/media/", "/component/", "/static/")
+_CLOUD_BLOCKED_STATUSES = frozenset({401, 403, 422, 429})
+
+_SWAGGER_CLOUD_SHIM = r"""<script data-stx-cloud-swagger>
+(function () {
+  if (window.__stxCloudSwaggerPatched || typeof window.SwaggerUIBundle !== "function") return;
+  window.__stxCloudSwaggerPatched = true;
+
+  var OrigSwaggerUI = window.SwaggerUIBundle;
+  var pathname = window.location.pathname || "/";
+  var cloudPrefix = pathname.indexOf("/~/+/") === 0 || pathname === "/~/+" ? "/~/+" : "";
+  var docsBase = pathname.replace(/\/docs\/?$/, "/");
+  var docsPrefix = docsBase === "/" ? "" : docsBase.replace(/\/$/, "");
+  var isCloudProxy =
+    window.location.hostname.endsWith(".streamlit.app") || Boolean(cloudPrefix);
+
+  function addPrefix(val, basePrefix) {
+    if (typeof val !== "string" || !val || /^https?:\/\//i.test(val)) return val;
+    if (cloudPrefix) {
+      if (val === cloudPrefix || val.indexOf(cloudPrefix + "/") === 0) return val;
+      return cloudPrefix + "/" + val.replace(/^\/+/, "");
+    }
+    if (!basePrefix) return val;
+    if (val === basePrefix || val.indexOf(basePrefix + "/") === 0) return val;
+    return basePrefix + "/" + val.replace(/^\/+/, "");
+  }
+
+  function patchSpec(spec) {
+    if (!spec || typeof spec !== "object") return spec;
+    var activePrefix = cloudPrefix || docsPrefix;
+    if (activePrefix) {
+      spec.servers = [{ url: activePrefix }];
+    }
+    if (spec.components && spec.components.securitySchemes) {
+      Object.keys(spec.components.securitySchemes).forEach(function (name) {
+        var scheme = spec.components.securitySchemes[name];
+        if (!scheme || !scheme.flows) return;
+        Object.keys(scheme.flows).forEach(function (flowName) {
+          var flow = scheme.flows[flowName];
+          if (!flow) return;
+          ["tokenUrl", "authorizationUrl", "refreshUrl"].forEach(function (field) {
+            if (typeof flow[field] === "string" && flow[field]) {
+              flow[field] = addPrefix(flow[field], activePrefix);
+            }
+          });
+        });
+      });
+    }
+    return spec;
+  }
+
+  window.SwaggerUIBundle = function (cfg) {
+    cfg = cfg ? Object.assign({}, cfg) : {};
+    var activePrefix = cloudPrefix || docsPrefix;
+    if (typeof cfg.url === "string" && activePrefix) {
+      cfg.url = addPrefix(cfg.url, activePrefix);
+    }
+    if (activePrefix && !cfg.oauth2RedirectUrl) {
+      cfg.oauth2RedirectUrl = window.location.origin + activePrefix + "/docs/oauth2-redirect";
+    }
+    if (cfg.spec) {
+      cfg.spec = patchSpec(cfg.spec);
+    }
+
+    var userReq = cfg.requestInterceptor;
+    cfg.requestInterceptor = function (req) {
+      if (typeof userReq === "function") {
+        req = userReq(req) || req;
+      }
+      if (!req) return req;
+      req.credentials = "same-origin";
+
+      if (cloudPrefix && typeof req.url === "string") {
+        try {
+          var u = new URL(req.url, window.location.origin);
+          if (u.origin === window.location.origin && u.pathname.indexOf(cloudPrefix + "/") !== 0) {
+            u.pathname = cloudPrefix + u.pathname;
+            req.url = u.pathname + u.search + u.hash;
+          }
+        } catch (err) {}
+      }
+
+      if (isCloudProxy && req.headers) {
+        var auth = null;
+        var xAuth = null;
+        Object.keys(req.headers).forEach(function (k) {
+          var low = k.toLowerCase();
+          if (low === "authorization") {
+            if (auth === null) auth = req.headers[k];
+            delete req.headers[k];
+          } else if (low === "x-auth-token") {
+            if (xAuth === null) xAuth = req.headers[k];
+            delete req.headers[k];
+          }
+        });
+        var token = null;
+        if (typeof auth === "string") {
+          if (/^Bearer\s+Bearer\s+/i.test(auth)) {
+            auth = auth.replace(/^Bearer\s+Bearer\s+/i, "Bearer ");
+          }
+          if (/^Bearer\s+/i.test(auth)) {
+            token = auth.replace(/^Bearer\s+/i, "").trim() || null;
+          }
+        }
+        if (!token && typeof xAuth === "string" && xAuth.trim()) {
+          token = xAuth.replace(/^Bearer\s+/i, "").trim() || null;
+        }
+        if (token && typeof req.url === "string") {
+          try {
+            var authUrl = new URL(req.url, window.location.origin);
+            if (!authUrl.searchParams.has("access_token")) {
+              authUrl.searchParams.set("access_token", token);
+            }
+            req.url = authUrl.pathname + authUrl.search + authUrl.hash;
+          } catch (err) {}
+        }
+      }
+      return req;
+    };
+
+    var userRes = cfg.responseInterceptor;
+    cfg.responseInterceptor = function (res) {
+      if (
+        res &&
+        res.ok &&
+        res.body &&
+        typeof res.body === "object" &&
+        (res.body.openapi || res.body.swagger || res.body.paths)
+      ) {
+        patchSpec(res.body);
+        res.obj = res.body;
+        try {
+          res.text = JSON.stringify(res.body);
+          res.data = res.text;
+        } catch (err) {}
+      }
+      if (typeof userRes === "function") {
+        return userRes(res) || res;
+      }
+      return res;
+    };
+
+    return OrigSwaggerUI(cfg);
+  };
+  Object.keys(OrigSwaggerUI).forEach(function (k) {
+    window.SwaggerUIBundle[k] = OrigSwaggerUI[k];
+  });
+})();
+</script>"""
+
+
+def _inject_swagger_cloud_shim(html_body: bytes) -> bytes:
+    """Inject the Community Cloud Swagger UI prefix & auth shim once."""
+    if b"data-stx-cloud-swagger" in html_body:
+        return html_body
+    bundle_idx = html_body.find(b"SwaggerUIBundle(")
+    if bundle_idx == -1:
+        return html_body
+    script_idx = html_body.rfind(b"<script", 0, bundle_idx)
+    insert_at = script_idx if script_idx != -1 else bundle_idx
+    return html_body[:insert_at] + _SWAGGER_CLOUD_SHIM.encode("utf-8") + html_body[insert_at:]
+
+
+def _is_cloud_proxy_scope(scope: Mapping[str, Any], cloud_proxy: bool | None) -> bool:
+    if cloud_proxy is not None:
+        return bool(cloud_proxy)
+    env_flag = os.environ.get("STX_CLOUD_PROXY", "").strip().lower()
+    if env_flag in {"1", "true", "yes", "on"}:
+        return True
+    if env_flag in {"0", "false", "no", "off"}:
+        return False
+    headers = Headers(scope=scope)
+    host = headers.get("host", "").split(":", 1)[0].strip().lower()
+    if host.endswith(".streamlit.app"):
+        return True
+    for header_name in ("referer", "origin"):
+        value = headers.get(header_name, "").lower()
+        if ".streamlit.app" in value or "/~/+/" in value:
+            return True
+    return False
+
+
+def _inject_query_auth_headers(
+    scope: Mapping[str, Any],
+    *,
+    token_query_param: str | None = "access_token",
+) -> dict[str, Any]:
+    """Copy a proxy-safe query token into ``Authorization: Bearer`` if absent."""
+    if not token_query_param:
+        return dict(scope)
+    raw_qs = scope.get("query_string", b"")
+    if not raw_qs:
+        return dict(scope)
+    headers = list(scope.get("headers") or ())
+    if any(k.lower() == b"authorization" for k, _ in headers):
+        return dict(scope)
+    qs_text = raw_qs.decode("latin-1") if isinstance(raw_qs, (bytes, bytearray)) else str(raw_qs)
+    values = parse_qs(qs_text, keep_blank_values=False).get(token_query_param)
+    if not values:
+        return dict(scope)
+    raw_token = values[0].strip()
+    if not raw_token:
+        return dict(scope)
+    auth_value = raw_token if raw_token.lower().startswith("bearer ") else f"Bearer {raw_token}"
+    try:
+        encoded = auth_value.encode("latin-1")
+    except UnicodeEncodeError:
+        return dict(scope)
+    updated = dict(scope)
+    headers.append((b"authorization", encoded))
+    updated["headers"] = headers
+    return updated
+
+
+class CloudProxyMiddleware:
+    """ASGI middleware making FastAPI auth and ``/docs`` work behind ``/~/+/``.
+
+    Bridges Streamlit Community Cloud proxy limits while leaving local and
+    self-hosted traffic untouched:
+
+    * When ``Authorization`` is absent and ``?access_token=...`` is present on
+      the request, injects ``Authorization: Bearer <token>`` into the ASGI scope
+      so standard FastAPI ``HTTPBearer`` / ``OAuth2PasswordBearer`` dependencies
+      work without custom app code.
+    * When running behind ``*.streamlit.app`` (or ``STX_CLOUD_PROXY=1``),
+      remaps proxy-blocked status codes (``401``, ``403``, ``422``, ``429``) to
+      ``400`` JSON preserving ``"original_status"`` so Community Cloud does not
+      replace them with ``500 Internal server error.``.
+    * Patches stock FastAPI Swagger UI HTML on ``GET`` responses so
+      ``/openapi.json``, ``servers``, OAuth2 ``tokenUrl``, and ``Authorize``
+      tokens work cleanly under ``/~/+/docs``.
+    """
+
+    def __init__(
+        self,
+        app: Any,
+        *,
+        cloud_proxy: bool | None = None,
+        token_query_param: str | None = "access_token",
+        rewrite_swagger_docs: bool = True,
+    ) -> None:
+        self.app = app
+        self.cloud_proxy = cloud_proxy
+        self.token_query_param = token_query_param
+        self.rewrite_swagger_docs = bool(rewrite_swagger_docs)
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+
+        effective_scope = _inject_query_auth_headers(
+            scope, token_query_param=self.token_query_param
+        )
+        is_cloud = _is_cloud_proxy_scope(effective_scope, self.cloud_proxy)
+        method = str(effective_scope.get("method", "GET")).upper()
+        path = str(effective_scope.get("path", ""))
+
+        buffer_mode: str | None = None
+        original_status = 200
+        start_message: dict[str, Any] | None = None
+        body_chunks: list[bytes] = []
+
+        async def send_wrapped(message: dict[str, Any]) -> None:
+            nonlocal buffer_mode, original_status, start_message, body_chunks
+            mtype = message.get("type")
+            if mtype == "http.response.start":
+                status_code = int(message.get("status", 200))
+                headers = MutableHeaders(scope=message)
+                content_type = headers.get("content-type", "").lower()
+
+                if is_cloud and status_code in _CLOUD_BLOCKED_STATUSES:
+                    buffer_mode = "status"
+                    original_status = status_code
+                    start_message = dict(message)
+                    body_chunks = []
+                    return
+                if (
+                    self.rewrite_swagger_docs
+                    and method == "GET"
+                    and status_code == 200
+                    and "text/html" in content_type
+                    and "content-encoding" not in headers
+                    and path.rstrip("/").endswith("/docs")
+                ):
+                    buffer_mode = "swagger"
+                    start_message = dict(message)
+                    body_chunks = []
+                    return
+                await send(message)
+                return
+
+            if mtype == "http.response.body" and buffer_mode is not None:
+                body_chunks.append(message.get("body", b""))
+                if message.get("more_body", False):
+                    return
+                assert start_message is not None
+                raw_body = b"".join(body_chunks)
+                new_start = dict(start_message)
+                new_headers = MutableHeaders(scope=new_start)
+
+                if buffer_mode == "status":
+                    try:
+                        parsed = json.loads(raw_body.decode("utf-8"))
+                        payload: dict[str, Any] = (
+                            parsed if isinstance(parsed, dict) else {"detail": parsed}
+                        )
+                    except Exception:
+                        payload = {"detail": raw_body.decode("utf-8", errors="replace")}
+                    payload.setdefault("original_status", original_status)
+                    if original_status == 401 and path.endswith("/token"):
+                        payload.setdefault("error", "invalid_grant")
+                        if "detail" in payload:
+                            payload.setdefault("error_description", str(payload["detail"]))
+                    out_body = json.dumps(payload).encode("utf-8")
+                    new_start["status"] = 400
+                    new_headers["content-type"] = "application/json"
+                    new_headers["content-length"] = str(len(out_body))
+                    if "www-authenticate" in new_headers:
+                        del new_headers["www-authenticate"]
+                else:
+                    out_body = _inject_swagger_cloud_shim(raw_body)
+                    if out_body is not raw_body:
+                        new_headers["content-length"] = str(len(out_body))
+                        if "etag" in new_headers:
+                            del new_headers["etag"]
+                        if "referrer-policy" not in new_headers:
+                            new_headers["referrer-policy"] = "no-referrer"
+
+                buffer_mode = None
+                await send(new_start)
+                await send({"type": "http.response.body", "body": out_body, "more_body": False})
+                return
+
+            await send(message)
+
+        await self.app(effective_scope, receive, send_wrapped)
+
+
+def cloud_proxy_middleware(
+    *,
+    cloud_proxy: bool | None = None,
+    token_query_param: str | None = "access_token",
+    rewrite_swagger_docs: bool = True,
+) -> Middleware:
+    """Return a Starlette ``Middleware`` wrapping FastAPI with :class:`CloudProxyMiddleware`."""
+    return Middleware(
+        CloudProxyMiddleware,
+        cloud_proxy=cloud_proxy,
+        token_query_param=token_query_param,
+        rewrite_swagger_docs=rewrite_swagger_docs,
+    )
+
+
+def configure_fastapi(
+    api: Any,
+    *,
+    cloud_proxy: bool | None = None,
+    token_query_param: str | None = "access_token",
+    rewrite_swagger_docs: bool = True,
+) -> Any:
+    """Add :class:`CloudProxyMiddleware` to a FastAPI/Starlette parent app idempotently.
+
+    Use this when FastAPI owns ``/`` (``api.mount("/", streamlit_app)``) so
+    FastAPI routes and ``/docs`` work behind Streamlit Community Cloud's
+    ``/~/+/`` proxy as well as locally.
+    """
+    existing = getattr(api, "user_middleware", ())
+    if not any(getattr(m, "cls", None) is CloudProxyMiddleware for m in existing):
+        api.add_middleware(
+            CloudProxyMiddleware,
+            cloud_proxy=cloud_proxy,
+            token_query_param=token_query_param,
+            rewrite_swagger_docs=rewrite_swagger_docs,
+        )
+    return api
 
 
 class SecurityHeadersMiddleware:
@@ -177,10 +554,10 @@ class _RootMountRoute(BaseRoute):
     path = "/"
 
     def __init__(self, app: Any, name: str | None = None) -> None:
-        self.app = app
-        self.name = name
         routes = getattr(app, "routes", None)
         self._routes: list[Any] | None = list(routes) if routes is not None else None
+        self.app = app if isinstance(app, CloudProxyMiddleware) else CloudProxyMiddleware(app)
+        self.name = name
         prefixes: list[str] = []
         for route in self._routes or ():
             prefix = _top_level_prefix(str(getattr(route, "path", "") or ""))
@@ -250,7 +627,8 @@ def _streamlit_app_mount(
     if path.rstrip("/") == "":
         mounted = _RootMountRoute(app, name=name)
     else:
-        mounted = Mount(path, app=app, name=name)
+        wrapped = app if isinstance(app, CloudProxyMiddleware) else CloudProxyMiddleware(app)
+        mounted = Mount(path, app=wrapped, name=name)
     user_routes = getattr(self, "_user_routes", None)
     if not isinstance(user_routes, list):
         raise RuntimeError("This Streamlit App does not support mounting routes.")
@@ -573,9 +951,12 @@ else:  # pragma: no cover - exercised only on old Streamlit
 
 __all__ = [
     "App",
+    "CloudProxyMiddleware",
     "DEFAULT_SECURITY_HEADERS",
     "SecurityHeadersMiddleware",
     "browser_compat_middleware",
+    "cloud_proxy_middleware",
+    "configure_fastapi",
     "health_payload",
     "health_route",
     "security_headers_middleware",

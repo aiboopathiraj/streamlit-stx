@@ -17,13 +17,16 @@ and ``st.App``. See the README and docs/ for the full API.
 
 from __future__ import annotations
 
-__version__ = "1.1.2"
+__version__ = "1.1.3"
 
 from . import theme as theme  # noqa: E402
 from .app import (  # noqa: E402
     DEFAULT_SECURITY_HEADERS,
     App,
+    CloudProxyMiddleware,
     browser_compat_middleware,
+    cloud_proxy_middleware,
+    configure_fastapi,
     health_payload,
     health_route,
     security_headers_middleware,
@@ -91,6 +94,7 @@ __all__ = [
     "DEFAULT_SECURITY_HEADERS",
     "DEFAULT_THEME",
     "App",
+    "CloudProxyMiddleware",
     "__version__",
     "accordion",
     "alert",
@@ -104,8 +108,10 @@ __all__ = [
     "card",
     "checkbox",
     "checkbox_group",
+    "cloud_proxy_middleware",
     "combobox",
     "command_palette",
+    "configure_fastapi",
     "data_grid",
     "data_grid_page",
     "date_picker",

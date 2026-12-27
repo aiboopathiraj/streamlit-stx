@@ -64,24 +64,29 @@ curl -sI "$BASE/docs"             # redirect to Cloud auth / Cloud shell, not Sw
 `curl` against a running local or self-hosted app uses the unprefixed paths
 (`/docs`, `/openapi.json`, `/api/health`, `/healthz`).
 
-## Why stock FastAPI `/docs` is not enough under `/~/+/`
+## Why stock FastAPI `/docs` and `Authorization` fail under `/~/+/`
 
-FastAPI's default Swagger UI page bakes in root-relative URLs:
+FastAPI's default Swagger UI and standard header authentication fail under Community Cloud's proxy for four reasons:
 
-- it fetches `/openapi.json`, which on Community Cloud hits the Cloud shell;
-- "Try it out" calls `/api/...` at the origin root, which also hits the Cloud
-  shell;
-- its OAuth2 redirect URL points at `/docs/oauth2-redirect`.
+1. **Root-relative URLs**: stock `/docs` fetches `/openapi.json`, calls `/api/...` at the origin root, and posts OAuth2 credentials to `tokenUrl` without `/~/+/`, hitting the Cloud shell instead of your app.
+2. **Proxy strips auth headers & cookies**: Community Cloud's `/~/+/` edge proxy strips `Authorization` (`Bearer` and `Basic`), `Cookie`, and custom `X-*` headers (such as `X-Auth-Token`, `X-Api-Key`) before requests reach FastAPI.
+3. **Proxy blocks non-allowlisted 4xx status codes**: Community Cloud forwards `200`, `201`, `204`, `400`, `404`, `405`, and `409`, but replaces `401`, `403`, `422`, and `429` responses with plain-text `HTTP 500 Internal server error.`.
+4. **Reserved `/auth` route prefix on `st.App.mount("/", api)`**: Streamlit reserves `/auth/*` for built-in OIDC login, so mounted FastAPI auth endpoints should live under `/api/auth/*` (or use `api.mount("/", streamlit_app)`).
 
-So `https://<app>.streamlit.app/~/+/docs` may render the Swagger UI heading,
-but the operation list stays empty and requests fail. Locally at `/docs` the
-same root-relative URLs work, which is why local tests pass without extra
-work.
+## Automatic framework support (`CloudProxyMiddleware` & `stx.configure_fastapi`)
 
-The OpenAPI endpoint itself is correct at `/~/+/openapi.json`; only the docs
-page needs to compute the prefix in the browser.
+* **Streamlit parent (`streamlit_app.mount("/", api)`)**: `stx` automatically wraps the mounted app in `stx.CloudProxyMiddleware`.
+* **FastAPI parent (`api.mount("/", streamlit_app)`)**: call `stx.configure_fastapi(api)` before mounting `streamlit_app`.
 
-## Prefix-aware Swagger UI recipe
+`CloudProxyMiddleware`:
+
+* patches stock FastAPI `/docs` HTML so `openapi.json`, `servers`, OAuth2 `tokenUrl`, and `oauth2RedirectUrl` include `/~/+/`, and moves Swagger UI's `Bearer` / `X-Auth-Token` headers onto `?access_token=` only when served from `*.streamlit.app` or `/~/+/`;
+* copies `?access_token=<token>` into `Authorization: Bearer <token>` in the ASGI scope so unmodified `HTTPBearer` and `OAuth2PasswordBearer` dependencies work on Community Cloud while local/self-hosted clients still pass `Authorization: Bearer`;
+* remaps `401`, `403`, `422`, and `429` to `400` JSON (`{"detail": ..., "original_status": ...}`) when `Host` is `*.streamlit.app` (or `STX_CLOUD_PROXY=1`), preserving native HTTP codes locally.
+
+> **Security note:** Query-string tokens are a workaround for Community Cloud's header stripping and can appear in browser history. Keep standard `Authorization: Bearer` headers on local/self-hosted deployments.
+
+## Manual prefix-aware Swagger UI recipe
 
 Serve a custom `/docs` page that derives the prefix from
 `window.location.pathname`, fetches `<prefix>/openapi.json`, and sets the
@@ -123,11 +128,26 @@ _DOCS_TEMPLATE = """<!DOCTYPE html>
     }})
     .then(function (spec) {{
       spec.servers = [{{ url: serverUrl }}];
+      if (spec.components && spec.components.securitySchemes) {{
+        Object.keys(spec.components.securitySchemes).forEach(function (name) {{
+          var flows = spec.components.securitySchemes[name] && spec.components.securitySchemes[name].flows;
+          if (!flows) return;
+          Object.keys(flows).forEach(function (flowName) {{
+            var flow = flows[flowName];
+            ["tokenUrl", "authorizationUrl", "refreshUrl"].forEach(function (field) {{
+              if (flow && typeof flow[field] === "string" && flow[field] && !/^https?:\\/\\//i.test(flow[field])) {{
+                flow[field] = base + flow[field].replace(/^\\/+/, "");
+              }}
+            }});
+          }});
+        }});
+      }}
       window.ui = SwaggerUIBundle({{
         spec: spec,
         dom_id: "#swagger-ui",
         layout: "BaseLayout",
         deepLinking: true,
+        oauth2RedirectUrl: window.location.origin + base + "docs/oauth2-redirect",
         presets: [SwaggerUIBundle.presets.apis, SwaggerUIBundle.SwaggerUIStandalonePreset]
       }});
     }})
