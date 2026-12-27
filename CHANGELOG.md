@@ -7,6 +7,18 @@ releases may change APIs.
 
 ## [Unreleased]
 
+### Changed
+
+- Docs: added deployment guidance for Streamlit Community Cloud versus
+  self-hosted uvicorn/EC2/Docker. Community Cloud only runs
+  `streamlit run <entrypoint>` (plain Streamlit script, e.g. `app.py`), so
+  FastAPI routes, Swagger UI (`/docs`), `stx.App`'s `/healthz`, security
+  headers and browser-compat polyfill are unavailable there; use Streamlit
+  `>=1.60,<1.68` (1.67.0) on Community Cloud for Safari before 18.4, and
+  self-host `api.py`/`stx.App` for FastAPI + Swagger. Documented in `README.md`,
+  `docs/compatibility.md`, `docs/capabilities-and-limitations.md` and
+  `docs/architecture.md`.
+
 ## [1.0.0] — 2026-12-27
 
 First stable release. Existing APIs (66 themes, 44 components, auto-mount

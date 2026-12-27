@@ -415,6 +415,15 @@ on 1.69 because of its `api = FastAPI(...)` assignment. Normal
 one `stx.App` per process is supported, matching `st.App`'s process-global
 script-path model.
 
+**Deployment platforms.** Streamlit Community Cloud only executes
+`streamlit run <entrypoint>` (for example `streamlit run app.py`); it never
+runs `api.py` or an ASGI mount. On Community Cloud, `stx.*` components, themes
+and auto-mount work, but `stx.App`'s `/healthz`, security headers,
+browser-compat shim, FastAPI routes and Swagger UI (`/docs`) are unavailable.
+For safe Safari < 18.4 support there, pin `streamlit>=1.60,<1.68` (1.67.0) in
+`requirements.txt`. Run `stx.App` / FastAPI under uvicorn on a self-hosted
+host (EC2, Docker, local) when you need those features.
+
 **FastAPI mounting.** `examples/showcase_api.py` and
 `examples/multipage/api.py` use script-path `stx.App(Path(__file__).with_name(...))`
 so they work on Streamlit 1.60+:

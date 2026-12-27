@@ -309,9 +309,11 @@ leaves a blank page. `stx`'s components do not need those helpers.
 - Serving through `stx.App` — `python app.py`, `uvicorn api:api`, or a FastAPI
   mount — fixes this automatically on Streamlit 1.69 (verified with the
   WebKit 17.4 engine: all 44 kinds mount and interactions commit).
-- For plain `streamlit run app.py` on Safari before 18.4, run **Streamlit
-  1.67.0** (the newest release without Iterator Helpers in its shell); this is
-  independent of `stx`, which supports Streamlit 1.60+.
+- For plain `streamlit run app.py` on Safari before 18.4 (which is also the only
+  mode Streamlit Community Cloud can run), use **Streamlit 1.67.0** (the newest
+  release without Iterator Helpers in its shell); this is independent of `stx`,
+  which supports Streamlit 1.60+. Pin it in `requirements.txt` as
+  `streamlit>=1.60,<1.68`.
 
 ### Mounting in FastAPI
 
@@ -365,6 +367,34 @@ uvicorn api:api --port 8501
   and the mounted app using `PORT` (default 8501); `python examples/api_app.py`
   starts its standalone `stx.App`, while `uvicorn examples.api_app:api`
   serves the FastAPI routes plus the mount.
+
+### Deployment: Streamlit Community Cloud vs. self-hosted
+
+**Streamlit Community Cloud only runs `streamlit run <entrypoint>`** (the main
+file selected in app settings, e.g. `app.py`). It does **not** run an ASGI
+wrapper such as `api.py`, mount `stx.App` or FastAPI, or expose any custom
+routes. FastAPI routes, Swagger UI (`/docs`), `/healthz`, `stx.App`'s security
+headers and its browser-compat polyfill work only when you host the ASGI
+server yourself.
+
+| Host | Entrypoint | What works |
+| --- | --- | --- |
+| **Streamlit Community Cloud** | plain Streamlit script (`app.py`) via `streamlit run app.py` | All `stx.*` components, themes and auto-mount. No FastAPI routes, Swagger UI (`/docs`), `/healthz`, `stx.App` headers or `stx.App` polyfill — those live in ASGI routes/middleware that Community Cloud never serves. |
+| **Self-hosted / EC2 / Docker / local** (FastAPI + Swagger) | `api.py` via `uvicorn api:api --host 0.0.0.0 --port 8501` or `python api.py` | Everything in the first row **plus** FastAPI routes (`/api/*`), Swagger UI (`/docs`), `/healthz`, security headers and `stx.App`'s Safari < 18.4 polyfill. |
+
+- **Community Cloud / plain `streamlit run`:** use a plain Streamlit script
+  (`streamlit run app.py`) and do not rely on `stx.App(...)`, `FastAPI(...)`
+  or `api.py`; `streamlit run` does not serve `stx.App` and Community Cloud
+  cannot reach FastAPI routes or `/docs`. For Safari before 18.4, pin Streamlit
+  in `requirements.txt`: `streamlit>=1.60,<1.68` (1.67.0 is the newest shell
+  that works without a polyfill; all `stx.*` components work on 1.60+).
+- **Self-hosted with FastAPI + Swagger:** install the `[app]` extra
+  (`pip install "streamlit-stx[app]"`), keep the page (`app.py`) separate from
+  the FastAPI wrapper (`api.py`) as in
+  [`examples/showcase_api.py`](examples/showcase_api.py), and run
+  `uvicorn api:api --host 0.0.0.0 --port 8501` (or `python api.py`). `/`,
+  `/api/*`, `/docs`, `/healthz` and the Safari polyfill all work on that server
+  (Streamlit 1.68/1.69 included).
 
 ### Multipage apps
 

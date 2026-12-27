@@ -183,6 +183,13 @@ stores per-run state as attributes on that context object, keyed by a token of
   `python app.py` or `uvicorn`. Normal `streamlit run script.py` apps are
   unaffected, and plain `st.App(...)` scripts served by `streamlit run` can
   use `stx.health_route()`.
+- **Streamlit Community Cloud cannot serve `stx.App`, FastAPI or Swagger UI.**
+  Community Cloud only runs `streamlit run <entrypoint>`, so the `/healthz`
+  route, security headers, browser-compat shim, custom FastAPI routes and
+  `/docs` are unreachable there. Deploy a plain Streamlit script to Community
+  Cloud and self-host `api.py` under uvicorn (EC2, Docker, local) when you need
+  those features. On Community Cloud, Safari before 18.4 support relies on
+  pinning Streamlit to `>=1.60,<1.68` (1.67.0).
 - Callable entrypoints (`stx.App(page)`) need Streamlit 1.69+, where upstream
   `st.App` added them. On Streamlit 1.60–1.68 pass a script path
   (`stx.App("app.py")`); callables raise a `TypeError` with guidance.
