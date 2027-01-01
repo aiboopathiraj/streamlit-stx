@@ -129,6 +129,53 @@ def test_theme_export_writes_and_respects_force(
     assert "error:" in capsys.readouterr().err
 
 
+def test_typings_copies_files_and_respects_force(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "custom-types"
+    assert cli.main(["typings", "--out", str(out)]) == 0
+    printed = capsys.readouterr().out
+    assert "Copied TypeScript declarations" in printed
+    assert "Copied browser helpers" in printed
+    dts = out / "window-stx.d.ts"
+    helper = out / "stx-client.ts"
+    assert dts.is_file() and helper.is_file()
+    assert "interface Window" in dts.read_text(encoding="utf-8")
+    assert "stx:theme-change" in dts.read_text(encoding="utf-8")
+    helper_text = helper.read_text(encoding="utf-8")
+    assert "export function getStx" in helper_text
+    assert "export function onStxThemeChange" in helper_text
+
+    # Refuses to overwrite without --force.
+    helper.write_text("// edited by the project\n", encoding="utf-8")
+    assert cli.main(["typings", "--out", str(out)]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "already exists" in captured.err
+    assert "--force" in captured.err
+    assert helper.read_text(encoding="utf-8") == "// edited by the project\n"
+
+    assert cli.main(["typings", "--out", str(out), "--force"]) == 0
+    capsys.readouterr()
+    assert "export function getStx" in helper.read_text(encoding="utf-8")
+
+    # Default output directory is ./stx-types.
+    assert cli.main(["typings", "--out", str(tmp_path / "default-out")]) == 0
+    capsys.readouterr()
+    assert (tmp_path / "default-out" / "window-stx.d.ts").is_file()
+
+
+def test_typings_reports_missing_packaged_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(cli._renderer, "DIST_DIR", tmp_path)
+    assert cli.main(["typings", "--out", str(tmp_path / "out")]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "TypeScript files are missing" in captured.err
+    assert "Reinstall streamlit-stx" in captured.err
+
+
 def test_info_human_and_json(capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["info"]) == 0
     out = capsys.readouterr().out

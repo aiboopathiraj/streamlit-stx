@@ -4,8 +4,10 @@ include CHANGELOG.md
 include THIRD_PARTY_NOTICES.md
 include src/stx/pyproject.toml
 include src/stx/themes.json
-recursive-include src/stx/frontend/dist *.js *.css
+include src/stx/py.typed
+recursive-include src/stx/frontend/dist *.js *.css *.d.ts *.ts
+recursive-include src/stx/frontend/types *.d.ts *.ts
 recursive-include docs *.md
-recursive-include examples *.py
+recursive-include examples *.py *.ts *.json *.md
 recursive-include tests *.py *.mjs
 recursive-include scripts *.py

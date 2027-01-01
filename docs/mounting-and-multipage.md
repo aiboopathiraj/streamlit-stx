@@ -29,11 +29,12 @@ for native Streamlit multipage apps.
 | Multipage Streamlit app (with or without FastAPI) | either; mount the **multipage entrypoint** (`app.py`) once | same mount calls | [`examples/multipage/`](../examples/multipage) |
 | No FastAPI needed | plain Streamlit script | none | [`examples/quickstart.py`](../examples/quickstart.py) |
 
-Install the FastAPI extra when you mount FastAPI (1.3.0 is the latest release;
-1.2.0 added automatic Cloud proxy support, 1.1.2 added `.mount()`):
+Install the FastAPI extra when you mount FastAPI (1.4.0 is the latest release;
+1.3.0 added extras parity, 1.2.0 added automatic Cloud proxy support, 1.1.2
+added `.mount()`):
 
 ```bash
-pip install "streamlit-stx[app]>=1.3.0"
+pip install "streamlit-stx[app]>=1.4.0"
 ```
 
 ## How mounting works
@@ -355,9 +356,9 @@ Community Cloud runs **only** `streamlit run <main file>` with your
 `st.App(...)`, `FastAPI(...)` or `Starlette(...)` assignment and serves it with
 uvicorn in-process on the single public port.
 
-1. Put `streamlit>=1.60,<1.70` and `streamlit-stx[app]>=1.3.0` in
+1. Put `streamlit>=1.60,<1.70` and `streamlit-stx[app]>=1.4.0` in
    `requirements.txt` (the `[app]` extra installs FastAPI; uvicorn ships with
-   Streamlit). `>=1.2.0` also has the automatic Cloud middleware; `1.3.0` is the
+   Streamlit). `>=1.2.0` also has the automatic Cloud middleware; `1.4.0` is the
    latest release.
 2. Keep `app.py` as the page script and set the Community Cloud **Main file**
    to the ASGI wrapper: `asgi_app.py` (Streamlit parent) or `api.py` (FastAPI
@@ -398,7 +399,7 @@ deploy; its fronting proxy can also rewrite response headers. Full details:
 | `streamlit run asgi_app.py` renders the wrapper as a plain page or errors | `streamlit run` does not recognise `stx.App(...)`. Use a top-level `streamlit_app = st.App(...)` in the Streamlit-parent wrapper (and import `stx` for `.mount()`, `standard_routes()`, `standard_middleware()`). |
 | `missing ScriptRunContext` warnings in the terminal | Streamlit calls ran at import time in the ASGI wrapper. Move all `st.*` / `stx.*` calls into `app.py` or the callable passed to `st.App` / `stx.App`. |
 | FastAPI route returns Streamlit HTML or 404 | Register `@api.get(...)` routes **before** `api.mount("/", streamlit_app)`. In the Streamlit-parent topology FastAPI routes win over the root mount, but Streamlit always keeps its own paths (`/`, `/_stcore/*`, static assets). |
-| `/api/*` or `/docs` missing after install | FastAPI is optional: install `"streamlit-stx[app]>=1.3.0"`. |
+| `/api/*` or `/docs` missing after install | FastAPI is optional: install `"streamlit-stx[app]>=1.4.0"`. |
 | FastAPI startup/shutdown hooks do not run | Mounted child apps do not run their own lifespan. In the Streamlit-parent topology compose it in `st.App(..., lifespan=...)`; in the FastAPI-parent topology pass `FastAPI(lifespan=streamlit_app.lifespan())`. |
 | `stx.App(callable)` raises `TypeError` | Callable entrypoints need Streamlit ≥ 1.69. On 1.60–1.68 pass a script path (`stx.App("app.py")`). |
 | Multipage page 404 / not listed | Use `app_pages/` (not `pages/`), add one `st.Page(...)` per file with a unique `url_path`, and call `st.navigation(...).run()` in the entrypoint. |

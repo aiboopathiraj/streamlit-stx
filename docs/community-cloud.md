@@ -51,7 +51,7 @@ Against the live demo:
 ```bash
 BASE=https://prototype-app-dm3eviv6s8mwtoq8zuwk8a.streamlit.app
 
-curl -s "$BASE/~/+/healthz"       # {"status":"ok","service":"streamlit-stx","version":"1.3.0",...}
+curl -s "$BASE/~/+/healthz"       # {"status":"ok","service":"streamlit-stx","version":"<deployed>",...}
 curl -s "$BASE/~/+/api/health"    # {"status":"ok","rows":12}
 curl -s "$BASE/~/+/openapi.json"  # OpenAPI document
 curl -sI "$BASE/~/+/docs"         # 200 text/html: Swagger UI page
@@ -213,25 +213,27 @@ docs route therefore works locally, self-hosted and on Community Cloud, and
 
 ## Installing the right package version
 
-`pip install streamlit-stx` installs the latest release from PyPI (**1.3.0**),
-which adds `stx.stepper`, full `extra-streamlit-components` parity, a styled
-inline loading screen, the `stx info` install-name guard and the new guides on
-top of 1.2.0's symmetric `.mount()`, `CloudProxyMiddleware` and zero-config
-`/~/+/docs` + OAuth2/`HTTPBearer` support across both topologies.
+`pip install streamlit-stx` installs the latest release from PyPI (**1.4.0**),
+which adds PEP 561 typing (`py.typed`, `stx.types`), ambient TypeScript
+declarations for `window.stx`, the `stx typings` command and the
+TypeScript/custom-frontend guide on top of 1.3.0's `stx.stepper`, full
+`extra-streamlit-components` parity, styled loading screen, `stx info`
+install-name guard and guides.
 Pin `>=1.2.0` when you only need automatic Cloud `/~/+/docs` handling (or
-`>=1.1.2` for `.mount()` alone); `>=1.3.0` gets the latest features:
+`>=1.1.2` for `.mount()` alone); `>=1.3.0` adds the extras parity, and
+`>=1.4.0` gets the latest typing/TypeScript features:
 
 ```bash
-pip install "streamlit-stx[app]"                 # latest: 1.3.0 (adds FastAPI)
+pip install "streamlit-stx[app]"                 # latest: 1.4.0 (adds FastAPI)
 # or in requirements.txt:
-streamlit-stx[app]>=1.3.0
+streamlit-stx[app]>=1.4.0
 ```
 
 ## Community Cloud deployment checklist
 
 1. `requirements.txt` includes `streamlit>=1.60,<1.70` and
-   `streamlit-stx[app]>=1.3.0` (Streamlit 1.60.0/1.67.0 were verified with
-   release 1.1.2; 1.3.0 was verified on Streamlit 1.69.0 plus simulated
+   `streamlit-stx[app]>=1.4.0` (Streamlit 1.60.0/1.67.0 were verified with
+   release 1.1.2; 1.4.0 was verified on Streamlit 1.69.0 plus simulated
    `/~/+/` proxy tests).
 2. Set the Community Cloud **Main file** to an ASGI entrypoint wrapper
    (`app.py`, `asgi_app.py` or `api.py` in the demo). `streamlit run`'s ASGI

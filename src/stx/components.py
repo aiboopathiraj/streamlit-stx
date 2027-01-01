@@ -721,7 +721,7 @@ def slider(
         width=width,
         height=height,
     )
-    return result  # type: ignore[no-any-return]
+    return result
 
 
 def toggle_group(

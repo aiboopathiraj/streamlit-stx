@@ -80,6 +80,63 @@ deployment and operations.
   kind to this kit's frontend. The kit's own components are the reference
   implementation.
 
+### TypeScript components vs. a TypeScript app
+
+Streamlit supports TypeScript **custom components** — the whole
+`streamlit-stx` frontend is React + TypeScript built on Components V2 — and
+1.4.0 ships ambient `window.stx` declarations and browser helpers for that
+work (`stx typings`; see [`typescript.md`](typescript.md)). A component still
+runs inside Streamlit's page shell and needs the live Python server/websocket.
+
+A custom TypeScript **application** is a different trade-off: it is a
+standalone SPA/PWA that calls your FastAPI routes and owns routing, state,
+auth UI and bundling. Choose it when the UI itself is the product or when you
+need offline/PWA support, full client-side routing/SEO, or app-wide UX that
+Streamlit's shell cannot provide. Use the Python Streamlit UI + FastAPI seam
+when one Python codebase and fast iteration matter more.
+
+### Can I build a customer-facing SaaS or commercial web app?
+
+**Not as a turnkey SaaS platform — yes with the right split.** `streamlit-stx`
+is MIT-licensed, so commercial use is allowed, and it can be part of a
+commercial product. It does **not** ship accounts, billing/subscriptions,
+multi-tenancy or tenant isolation, RBAC, audit logs, email, rate limiting,
+compliance packages (SOC 2, GDPR/HIPAA), CI/CD or load-tested scale. Those
+remain your product engineering.
+
+Three workable shapes:
+
+1. **Standalone TypeScript SPA/PWA + FastAPI (the customer-facing SaaS path).**
+   Build the public app — signup/login, onboarding, billing, account settings —
+   as a standalone frontend (React, Vue, SvelteKit, etc.) that calls FastAPI
+   routes. Generate a typed client from `/openapi.json` (or
+   `/~/+/openapi.json` on Community Cloud) with `openapi-typescript`; see
+   [`typescript.md`](typescript.md). In this shape `streamlit-stx` is not the
+   customer-facing UI framework; at most it supplies backend plumbing
+   (`CloudProxyMiddleware`, `configure_fastapi`) and an optional
+   internal/admin/analytics console built with Streamlit + `stx` behind auth.
+2. **Streamlit + `stx` + FastAPI as an authenticated B2B dashboard/portal.**
+   This can be a customer-facing commercial product for invite-only or
+   authenticated B2B users when Streamlit's session model fits. You still need
+   real identity (OIDC/`st.login()` for the UI and JWT/OAuth2 for API routes),
+   sticky sessions plus external storage for per-process `st.session_state`,
+   your database, billing integration (for example Stripe), queues,
+   observability, backups, CI/CD, accessibility review and load testing.
+   Streamlit's own guidance points to a custom stack when the UI itself is the
+   product, the audience is large/public/mobile-first, or you need offline/PWA
+   or SEO.
+3. **Pilot / MVP.** Start with Streamlit + `stx` for speed, keep the API in
+   FastAPI behind OpenAPI, and move the customer-facing UI to a standalone
+   TypeScript frontend if the product outgrows Streamlit.
+
+Explicitly **not** included or verified: an auth/RBAC implementation, tenant
+isolation, billing, compliance certifications, high-availability storage,
+public-internet load or penetration testing, and a published npm package. The
+test suites run locally on one machine (see [`compatibility.md`](compatibility.md)
+and [`capabilities-and-limitations.md`](capabilities-and-limitations.md)); there
+is no multi-user load test. Treat the kit as a UI/FastAPI glue layer and budget
+for the rest of the SaaS stack.
+
 ## Reference architecture for a product-scale app
 
 ```text
@@ -122,7 +179,7 @@ product/
   api.py                 # FastAPI routes + auth + api.mount("/", stx.App("app.py"))
   auth.py                # JWT/OAuth2 dependencies (your policy)
   db.py                  # your database/cache layer
-  requirements.txt       # streamlit-stx[app]>=1.3.0, streamlit, your DB drivers
+  requirements.txt       # streamlit-stx[app]>=1.4.0, streamlit, your DB drivers
 ```
 
 ```python
@@ -196,7 +253,7 @@ for implementation details.
 
 - [ ] Keep page scripts in `app.py` / `app_pages/`; keep ASGI composition in
       `api.py` or `asgi_app.py`.
-- [ ] Pin dependencies (`streamlit-stx[app]>=1.3.0`, Streamlit version,
+- [ ] Pin dependencies (`streamlit-stx[app]>=1.4.0`, Streamlit version,
       database drivers) and run `stx info` in the build.
 - [ ] Configure real auth (OIDC `st.login()` for the UI; JWT/OAuth2 for API
       routes) with secrets from environment/mounted files — never commit them.

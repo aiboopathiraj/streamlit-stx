@@ -12,6 +12,7 @@ from typing import Any
 from . import __version__, _renderer, theme
 
 EXAMPLES_AFTER_INSTALL = "python -m streamlit run your_app.py"
+TYPINGS_FILES = ("window-stx.d.ts", "stx-client.ts")
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -53,6 +54,18 @@ def _build_parser() -> argparse.ArgumentParser:
 
     info_parser = sub.add_parser("info", help="show installation diagnostics")
     info_parser.add_argument("--json", action="store_true", help="print JSON")
+
+    typings_parser = sub.add_parser(
+        "typings", help="copy TypeScript declarations and browser helpers into a project"
+    )
+    typings_parser.add_argument(
+        "--out",
+        default="stx-types",
+        help="destination directory (default: stx-types)",
+    )
+    typings_parser.add_argument(
+        "--force", action="store_true", help="overwrite existing files"
+    )
 
     return parser
 
@@ -178,6 +191,36 @@ def _info(args: argparse.Namespace) -> int:
     return 0
 
 
+def _typings(args: argparse.Namespace) -> int:
+    source_dir = Path(_renderer.DIST_DIR)
+    missing = [name for name in TYPINGS_FILES if not (source_dir / name).is_file()]
+    if missing:
+        raise FileNotFoundError(
+            f"packaged TypeScript files are missing: {', '.join(missing)}. "
+            "Reinstall streamlit-stx (the wheel ships them)."
+        )
+    destination = Path(args.out)
+    targets = [destination / name for name in TYPINGS_FILES]
+    if not args.force:
+        for target in targets:
+            if target.exists():
+                raise FileExistsError(
+                    f"{target} already exists. Pass --force to overwrite it."
+                )
+    destination.mkdir(parents=True, exist_ok=True)
+    for target, name in zip(targets, TYPINGS_FILES, strict=True):
+        target.write_text(
+            (source_dir / name).read_text(encoding="utf-8"), encoding="utf-8"
+        )
+    print(f"Copied TypeScript declarations to {targets[0]}")
+    print(f"Copied browser helpers to {targets[1]}")
+    print(
+        f'Add "{args.out}" to tsconfig.json "include", '
+        f'then import from "{args.out}/stx-client".'
+    )
+    return 0
+
+
 def _renderer_components() -> list[str]:
     from .components import __all__ as component_names
 
@@ -205,6 +248,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "info":
             return _info(args)
+        if args.command == "typings":
+            return _typings(args)
     except KeyError as exc:
         print(f"error: {exc.args[0] if exc.args else exc}", file=sys.stderr)
         return 2

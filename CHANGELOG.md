@@ -5,6 +5,61 @@ All notable changes to `streamlit-stx` are documented here. The format follows
 to follow [Semantic Versioning](https://semver.org/) from 1.0 onward. Pre-1.0
 releases may change APIs.
 
+## [1.4.0] — 2027-01-01
+
+Adds PEP 561 typing, typed `stx.types` payloads, ambient `window.stx`
+TypeScript declarations, zero-dependency browser helpers, `stx typings`, and
+TypeScript/custom-frontend documentation. No runtime UI or API behavior
+changes; existing 1.3.0 apps work unchanged.
+
+### Added
+
+- **PEP 561 typing marker**: `src/stx/py.typed` ships in the wheel and sdist,
+  with `mypy` in the dev extra and configuration in `pyproject.toml`
+  (`check_untyped_defs`, unused-ignore warnings, no implicit optional).
+- **`stx.types`**: `TypedDict`/`Literal` definitions for stable payloads —
+  `HealthPayload`, `ThemePreview`, `ThemeSummary`, `ThemeRecord`, `ThemeSource`,
+  `ThemeMode`, `SetupState` and `SetupResult`. Public helpers are annotated
+  with them (`health_payload`, `get_theme`, `list_themes`, `setup`,
+  `setup_state`, `theme_names`); `Router` now has an explicit typed signature.
+  These names are intentionally not added to `stx.__all__` (still 77 names).
+- **Ambient browser types**: `window-stx.d.ts` declares `StxGlobal`,
+  `StxThemeChangeDetail`, `StxSetThemeOptions`, optional `Window.stx` and the
+  typed `stx:theme-change` event in `WindowEventMap`. `runtime.ts` is aligned
+  to the same declarations; `window-stx.typecheck.ts` includes positive and
+  `@ts-expect-error` negative checks run by `pnpm typecheck`.
+- **`stx-client.ts`** (zero dependencies): `getStx(): StxGlobal` (throws a
+  clear error before the runtime mounts) and `onStxThemeChange(handler)`
+  returning an unsubscribe function.
+- **`stx typings [--out DIR] [--force]`** CLI command copies
+  `window-stx.d.ts` and `stx-client.ts` from the packaged frontend assets into
+  a project (default `./stx-types`; refuses to overwrite without `--force`).
+  Both files are also present in `src/stx/frontend/dist/` in the wheel/sdist.
+- **Documentation**: [`docs/typescript.md`](docs/typescript.md) covers
+  TypeScript custom components vs. a standalone TypeScript frontend, Python
+  typing, `window.stx` helpers, generating typed clients from FastAPI OpenAPI
+  and the offline/PWA boundary. `examples/typescript-client/` is a
+  compile-checked health/theme example. The product-scale and capabilities
+  docs state explicitly that customer-facing SaaS/commercial apps are not a
+  turnkey mode: use a standalone TypeScript SPA/PWA + FastAPI for that, with
+  Streamlit + `stx` for authenticated B2B dashboards or internal consoles.
+- **Tests**: `tests/test_typing.py` (marker, typed payloads, valid/invalid
+  consumer mypy fixtures, sample project compilation with copied typings and
+  the TypeScript example), CLI `typings` tests, typed runtime helper Vitest
+  cases, and the `@ts-expect-error` type fixture.
+
+### Changed
+
+- Version `1.4.0` across `pyproject.toml`, `src/stx/pyproject.toml`,
+  `src/stx/__init__.py`, frontend `package.json`, `runtime.ts`
+  (`window.stx.version === "1.4.0"`) and the E2E health assertion.
+- `mypy src/stx` fixes: `Headers` scope copy in `app.py`, typed mount wrapper,
+  `_palette` accepts `Mapping`, and removed obsolete `type: ignore` comments.
+- README, development guide, product-scale guide, capabilities page,
+  compatibility, theming, benchmarks and the Cookbook updated for 1.4.0,
+  typing, TypeScript support and the new test counts. No npm package is
+  published (`stx typings` is the distribution path).
+
 ## [1.3.0] — 2027-01-01
 
 Adds `stx.stepper`, full `extra-streamlit-components` parity, a styled inline
@@ -566,7 +621,8 @@ First beta release; published to PyPI and installable from GitHub / source.
 - No public custom-theme registration API, native chrome does not follow
   client-side switching, no `prefers-color-scheme` auto-switching.
 
-[Unreleased]: https://github.com/aiboopathiraj/streamlit-stx/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/aiboopathiraj/streamlit-stx/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.4.0
 [1.3.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.3.0
 [1.2.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.2.0
 [1.1.3]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.1.3

@@ -1,9 +1,11 @@
+import { copyFile, mkdir } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { build } from "vite"
 
 const root = path.dirname(fileURLToPath(import.meta.url))
 const projectRoot = path.resolve(root, "..")
+const TYPE_FILES = ["window-stx.d.ts", "stx-client.ts"]
 
 async function main() {
   // 1) Kit bundle: React app + compiled Tailwind/DaisyUI CSS.
@@ -33,6 +35,13 @@ async function main() {
       },
     },
   })
+
+  // 3) TypeScript declarations + helper for `stx typings` / browser projects.
+  const distDir = path.join(projectRoot, "dist")
+  await mkdir(distDir, { recursive: true })
+  for (const name of TYPE_FILES) {
+    await copyFile(path.join(projectRoot, "types", name), path.join(distDir, name))
+  }
 }
 
 main().catch((error) => {

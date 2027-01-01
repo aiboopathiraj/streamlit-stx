@@ -8,6 +8,7 @@ import streamlit as st
 
 from . import _renderer
 from .theme import DEFAULT_THEME, is_theme, list_themes
+from .types import SetupResult, SetupState, ThemeMode, ThemeSource
 
 _SETUP_KEY = "__stx_setup__"
 _TOAST_SEQ_KEY = "__stx_toast_seq__"
@@ -34,7 +35,7 @@ def setup(
     storage_key: str = "stx-theme",
     force: bool = False,
     mount: bool = True,
-) -> dict[str, Any]:
+) -> SetupResult:
     """Configure the client theme runtime (optional in normal use).
 
     Calling this is **optional**: the first ``stx.*`` component call in a
@@ -86,7 +87,7 @@ def setup(
     else:
         normalized = normalize_theme_name(theme)
 
-    config = {
+    config: SetupState = {
         "theme": normalized,
         "persist": persist,
         "storage_key": storage_key,
@@ -109,18 +110,25 @@ def setup(
     }
 
 
-def setup_state() -> dict[str, Any]:
+def setup_state() -> SetupState:
     """Return the setup configuration stored for this session."""
     if not _renderer.has_script_run_context():
         return {"theme": None, "persist": True, "storage_key": "stx-theme"}
     raw = st.session_state.get(_SETUP_KEY)
     if isinstance(raw, dict):
-        return dict(raw)
+        return {
+            "theme": raw.get("theme"),
+            "persist": bool(raw.get("persist", True)),
+            "storage_key": str(raw.get("storage_key", "stx-theme")),
+        }
     return {"theme": None, "persist": True, "storage_key": "stx-theme"}
 
 
 def theme_names(
-    *, source: str | None = None, mode: str | None = None, search: str | None = None
+    *,
+    source: ThemeSource | None = None,
+    mode: ThemeMode | None = None,
+    search: str | None = None,
 ) -> list[str]:
     """Convenience wrapper around :func:`stx.theme.theme_names` / ``list_themes``."""
     return [t["name"] for t in list_themes(source=source, mode=mode, search=search)]

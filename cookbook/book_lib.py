@@ -39,7 +39,7 @@ RECIPES = CB / "recipes"
 SCREENSHOTS = CB / "screenshots"
 FIGURES = CB / "rendered" / "figures"
 
-EDITION = "1.3.0"
+EDITION = "1.4.0"
 PAGES: list[dict] = []
 
 YOUTUBE = "https://youtu.be/y-g38hxzCmk"
@@ -433,7 +433,7 @@ def assemble_html(css_text: str) -> str:
         "<title>The streamlit-stx Cookbook</title>"
         '<meta name="author" content="boopathiraj">'
         '<meta name="description" content="14 tested recipes for polished, minimal-rerun '
-        'Streamlit apps with streamlit-stx 1.3.0">'
+        'Streamlit apps with streamlit-stx 1.4.0">'
         f"<style>{css_text}\n{pygments_css('.code-body')}</style>"
         "</head><body>"
         f"{sheets}"
@@ -943,16 +943,16 @@ def page_components() -> None:
 
 def page_verified() -> None:
     verified_items = [
-        "<strong>Python tests</strong> — 252 passed on Python 3.13.5 / Streamlit 1.69.0; 1.67.0/1.60.0 last checked on 1.1.2 (228 passed, 3 callable-entrypoint tests skipped), not re-run for 1.3.0.",
-        "<strong>Frontend</strong> — 206 Vitest tests passed across 11 files; <code class=\"inline\">pnpm typecheck</code> clean; production build reproducible.",
-        "<strong>Real-browser E2E</strong> — 22/22 Playwright scenarios in Chromium on macOS 12.7.6 (x86_64): all 47 frontend kinds, the styled HTML+CSS boot loader with separately delayed CSS/JS, extras compatibility (Router, CookieManager, TabBar, StepperBar, BouncingImage), theme switching with 0 reruns, persistence, rerun counts, FilterBar, client/server DataGrid, toast lifecycle, zero-call auto-mount, axe structural scan, <code class=\"inline\">stx.App</code>, both FastAPI mount topologies and multipage navigation. Focused WebKit 17.4 showcase smokes were last run on 1.1.2 (44 kinds), not re-run for 1.3.0.",
-        "<strong>Packaging</strong> — wheel + sdist built and inspected, <code class=\"inline\">twine check</code> passes, clean-venv installs smoke-tested; PyPI release 1.3.0 installed from PyPI and checked.",
+        "<strong>Python tests</strong> — 260 passed on Python 3.13.5 / Streamlit 1.69.0; <code class=\"inline\">mypy src/stx</code> clean; 1.67.0/1.60.0 last checked on 1.1.2 (228 passed, 3 skipped), not re-run for 1.4.0.",
+        "<strong>Frontend</strong> — 209 Vitest tests across 11 files; <code class=\"inline\">pnpm typecheck</code> clean (incl. <code class=\"inline\">window.stx</code> checks); build reproducible.",
+        "<strong>Real-browser E2E</strong> — 22/22 Playwright scenarios in Chromium on macOS 12.7.6 (x86_64): all 47 frontend kinds, the styled HTML+CSS boot loader with separately delayed CSS/JS, extras compatibility (Router, CookieManager, TabBar, StepperBar, BouncingImage), theme switching with 0 reruns, persistence, rerun counts, FilterBar, client/server DataGrid, toast lifecycle, zero-call auto-mount, axe structural scan, <code class=\"inline\">stx.App</code>, both FastAPI mount topologies and multipage navigation. WebKit 17.4 showcase smokes last run on 1.1.2 (44 kinds), not re-run for 1.4.0.",
+        "<strong>Packaging</strong> — wheel + sdist inspected, <code class=\"inline\">twine check</code> passes, clean-venv installs tested; PyPI 1.4.0 installed and checked (incl. <code class=\"inline\">stx typings</code>).",
     ]
     not_items = [
-        "<strong>Other runtimes</strong> — Python 3.12 / 3.14 and Streamlit versions other than 1.69.0 were not run for 1.3.0 (1.67.0/1.60.0 last verified on 1.1.2); there is no CI matrix. Only macOS 12.7.6 was used locally.",
+        "<strong>Other runtimes</strong> — Python 3.12 / 3.14 and Streamlit versions other than 1.69.0 were not run for 1.4.0 (1.67.0/1.60.0 last verified on 1.1.2); there is no CI matrix. Only macOS 12.7.6 was used locally.",
         "<strong>Other desktops and browsers</strong> — Windows, Linux desktops, Firefox and mobile are untested (the E2E script includes Linux Chrome paths, but only macOS was run). WebKit 17.4 passed focused showcase smokes only (last run on 1.1.2), not the full E2E suite.",
         "<strong>Accessibility</strong> — no screen-reader testing or full WCAG conformance claim. The axe scan is structural, with <code class=\"inline\">color-contrast</code> and <code class=\"inline\">region</code> disabled; some muted theme tokens sit below 4.5:1 (e.g. Nord <code class=\"inline\">#6d727c</code> ≈ 3.96–4.19:1).",
-        "<strong>Production load</strong> — no multi-user stress, soak or scaling tests yet.",
+        "<strong>Production &amp; SaaS</strong> — no multi-user load, soak or scaling tests; no accounts, billing, multi-tenancy, RBAC or compliance packages. A customer-facing commercial SaaS needs a standalone TypeScript SPA/PWA + FastAPI (docs/typescript.md).",
     ]
     gtks = [
         ("01", "Callable stx.App needs 1.69+", "The <code class=\"inline\">stx.App(page)</code> callable form needs Streamlit 1.69+. On 1.60–1.68 pass a script path: <code class=\"inline\">stx.App(\"app.py\")</code>."),

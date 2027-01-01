@@ -1,5 +1,5 @@
 // src/runtime.ts
-var e = "stx-theme", t = "1.3.0", n = {
+var e = "stx-theme", t = "1.4.0", n = {
 	storageKey: e,
 	persist: !0
 };
@@ -26,23 +26,20 @@ function o(e) {
 	window.dispatchEvent(new CustomEvent("stx:theme-change", { detail: { theme: e } }));
 }
 var s = (s) => {
-	{
-		let e = window;
-		e.stx && e.stx.version === t || (e.stx = {
-			version: t,
-			getTheme: () => {
-				try {
-					return r(n)?.getItem(n.storageKey) ?? null;
-				} catch {
-					return null;
-				}
-			},
-			setTheme: (e, t) => {
-				let r = String(e);
-				a(n, n.storageKey, r), t?.force && a(n, `${n.storageKey}:setup`, r), o(r);
+	window.stx && window.stx.version === t || (window.stx = {
+		version: t,
+		getTheme: () => {
+			try {
+				return r(n)?.getItem(n.storageKey) ?? null;
+			} catch {
+				return null;
 			}
-		});
-	}
+		},
+		setTheme: (e, t) => {
+			let r = String(e);
+			a(n, n.storageKey, r), t?.force && a(n, `${n.storageKey}:setup`, r), o(r);
+		}
+	});
 	let c = (s.data ?? {}) || {};
 	n = {
 		storageKey: c.storageKey || e,

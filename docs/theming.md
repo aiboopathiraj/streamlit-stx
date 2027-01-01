@@ -87,11 +87,18 @@ With the default `storage_key="stx-theme"`:
 - Global helper installed by the runtime:
 
   ```js
-  window.stx.version            // "1.3.0"
+  window.stx.version            // "1.4.0"
   window.stx.getTheme()         // current stored theme name or null
   window.stx.setTheme("dracula")              // client-side switch, 0 reruns
   window.stx.setTheme("dracula", {force: true}) // also pins <storageKey>:setup
   ```
+
+- TypeScript declarations for `window.stx` and `stx:theme-change`, plus the
+  zero-dependency `getStx()` / `onStxThemeChange()` helpers, are copied into
+  a project with `stx typings --out DIR`. See [`typescript.md`](typescript.md).
+- Python helpers return named payload types from `stx.types`:
+  `stx.get_theme(name) -> ThemeRecord`, `stx.list_themes(...) ->
+  list[ThemeSummary]`, and `stx.setup_state() -> SetupState`.
 
 - If `localStorage`/`sessionStorage` is unavailable (sandboxed iframe, privacy
   mode), storage errors are swallowed and the in-memory theme still switches.

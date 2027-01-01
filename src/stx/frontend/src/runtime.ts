@@ -1,3 +1,5 @@
+/// <reference path="../types/window-stx.d.ts" />
+
 import type {
   FrontendRenderer,
   FrontendRendererArgs,
@@ -21,7 +23,7 @@ type RuntimeData = {
 }
 
 const DEFAULT_STORAGE_KEY = "stx-theme"
-const VERSION = "1.3.0"
+const VERSION = "1.4.0"
 
 let current: { storageKey: string; persist: boolean } = {
   storageKey: DEFAULT_STORAGE_KEY,
@@ -58,15 +60,8 @@ function dispatchTheme(theme: string): void {
 }
 
 function installGlobal(): void {
-  const w = window as unknown as {
-    stx?: {
-      version: string
-      getTheme: () => string | null
-      setTheme: (name: string, options?: { force?: boolean }) => void
-    }
-  }
-  if (w.stx && w.stx.version === VERSION) return
-  w.stx = {
+  if (window.stx && window.stx.version === VERSION) return
+  const api: StxGlobal = {
     version: VERSION,
     getTheme: () => {
       try {
@@ -75,13 +70,14 @@ function installGlobal(): void {
         return null
       }
     },
-    setTheme: (name: string, options?: { force?: boolean }) => {
+    setTheme: (name: string, options?: StxSetThemeOptions) => {
       const value = String(name)
       write(current, current.storageKey, value)
       if (options?.force) write(current, `${current.storageKey}:setup`, value)
       dispatchTheme(value)
     },
   }
+  window.stx = api
 }
 
 const runtime: FrontendRenderer = (args: FrontendRendererArgs) => {

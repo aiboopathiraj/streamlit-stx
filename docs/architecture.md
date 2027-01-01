@@ -543,6 +543,17 @@ storage across page changes, and `st.session_state` is shared by all pages.
 [`mounting-and-multipage.md#multipage-apps`](mounting-and-multipage.md#multipage-apps)
 for the multipage layout, mounting snippets and Community Cloud URLs.
 
+## Typing and TypeScript surface (1.4.0)
+
+- `src/stx/py.typed` marks the Python package as PEP 561 typed; stable payload
+  shapes are named in `stx/types.py` and re-exported as `stx.types` without
+  changing `stx.__all__` (77 names).
+- `src/stx/frontend/types/window-stx.d.ts` declares `window.stx` and the
+  `stx:theme-change` event; `stx-client.ts` adds zero-dependency `getStx()`
+  and `onStxThemeChange()` helpers. `scripts/build.mjs` copies both into
+  `frontend/dist/` so the wheel ships them and `stx typings` can copy them
+  into a user project. See [`typescript.md`](typescript.md).
+
 ## What is not done
 
 - No Streamlit internals are patched, and no Python-side proxy intercepts
@@ -558,6 +569,6 @@ for the multipage layout, mounting snippets and Community Cloud URLs.
   `examples/multipage/`), auth, database/admin tooling, tunnelling,
   mobile/desktop packaging, or scheduled jobs.
 - Published to PyPI as `streamlit-stx` (0.1.0, 0.1.1, 0.1.2, 0.1.3, 1.0.0,
-  1.1.0, 1.1.1, 1.1.2, 1.1.3, 1.2.0 and 1.3.0; uploaded manually with
-  `twine`); no public custom-theme registration API in 1.3.0. No CI/CD
+  1.1.0, 1.1.1, 1.1.2, 1.1.3, 1.2.0, 1.3.0 and 1.4.0; uploaded manually with
+  `twine`); no public custom-theme registration API in 1.4.0. No CI/CD
   workflow is included.

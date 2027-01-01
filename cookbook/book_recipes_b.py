@@ -545,7 +545,7 @@ def recipe_13() -> None:
             "Serve REST endpoints and the Streamlit page from one process — <strong>either framework can own "
             "<code class=\"inline\">/</code></strong>. <code class=\"inline\">api.py</code> mounts the page under "
             "FastAPI; <code class=\"inline\">asgi_app.py</code> mounts FastAPI under a plain "
-            "<code class=\"inline\">st.App</code>. Mounting is symmetric in streamlit-stx 1.3.0 — Streamlit "
+            "<code class=\"inline\">st.App</code>. Mounting is symmetric in streamlit-stx 1.4.0 — Streamlit "
             "stays batteries-included for the UI; FastAPI adds the product-scale API seam.",
             (("1 origin", "r0"), ("1 lifespan", "rn")),
         )
@@ -624,7 +624,7 @@ def recipe_13() -> None:
 
 def recipe_14() -> None:
     sample_json = """<span class="jp">{</span>
-  <span class="jk">"streamlit_stx"</span><span class="jp">:</span> <span class="js">"1.3.0"</span><span class="jp">,</span>
+  <span class="jk">"streamlit_stx"</span><span class="jp">:</span> <span class="js">"1.4.0"</span><span class="jp">,</span>
   <span class="jk">"streamlit"</span><span class="jp">:</span> <span class="js">"1.69.0"</span><span class="jp">,</span>
   <span class="jk">"themes"</span><span class="jp">:</span> <span class="jn">66</span><span class="jp">,</span>
   <span class="jk">"run_counter"</span><span class="jp">:</span> <span class="jn">3</span><span class="jp">,</span>
@@ -750,7 +750,7 @@ def recipe_14() -> None:
         right_head(
             "RECIPE 14 · KEEP THE RECEIPT",
             "The rerun cheat sheet",
-            "What actually triggers a Streamlit rerun in streamlit-stx 1.3.0 — the rules behind every pill in "
+            "What actually triggers a Streamlit rerun in streamlit-stx 1.4.0 — the rules behind every pill in "
             "this book. These are the behaviours the real-browser E2E suite asserts, not estimates.",
             (("Measured in Chromium", "rn"),),
         )

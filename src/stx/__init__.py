@@ -17,9 +17,10 @@ and ``st.App``. See the README and docs/ for the full API.
 
 from __future__ import annotations
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 
 from . import theme as theme  # noqa: E402
+from . import types as types  # noqa: E402
 from .app import (  # noqa: E402
     DEFAULT_SECURITY_HEADERS,
     App,

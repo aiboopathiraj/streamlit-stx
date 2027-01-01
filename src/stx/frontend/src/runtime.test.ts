@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import runtime from "@/runtime"
 import { THEME_EVENT } from "@/lib/theme"
+import { getStx, onStxThemeChange } from "../types/stx-client"
 
 type RuntimeWindow = {
   stx?: {
@@ -38,6 +39,7 @@ function captureThemeEvents(): { events: string[]; stop: () => void } {
 }
 
 beforeEach(() => {
+  vi.restoreAllMocks()
   window.localStorage.clear()
   window.sessionStorage.clear()
   delete (window as unknown as RuntimeWindow).stx
@@ -49,7 +51,7 @@ describe("theme runtime (runtime.ts)", () => {
     const cleanup = run({ theme: "nord", persist: true, storageKey: "stx-theme" })
     expect(typeof cleanup).toBe("function")
     const api = (window as unknown as RuntimeWindow).stx!
-    expect(api.version).toBe("1.3.0")
+    expect(api.version).toBe("1.4.0")
     expect(api.getTheme()).toBe("nord")
     expect(window.localStorage.getItem("stx-theme")).toBe("nord")
     expect(window.localStorage.getItem("stx-theme:setup")).toBe("nord")
@@ -184,5 +186,34 @@ describe("theme runtime (runtime.ts)", () => {
     const second = run({})
     expect(typeof first === "function" ? first() : undefined).toBeUndefined()
     expect(typeof second === "function" ? second() : undefined).toBeUndefined()
+  })
+})
+
+describe("stx-client helpers", () => {
+  it("getStx throws a clear error before the runtime mounts", () => {
+    expect(() => getStx()).toThrow(/streamlit-stx runtime is not mounted yet/)
+  })
+
+  it("getStx returns the mounted runtime and supports force", () => {
+    run({ theme: "nord" })
+    const api = getStx()
+    expect(api).toBe(window.stx)
+    expect(api.getTheme()).toBe("nord")
+    api.setTheme("dracula", { force: true })
+    expect(api.getTheme()).toBe("dracula")
+    expect(window.localStorage.getItem("stx-theme:setup")).toBe("dracula")
+  })
+
+  it("onStxThemeChange delivers detail/event and unsubscribes", () => {
+    run({ theme: "nord" })
+    const seen: Array<{ theme: string; type: string }> = []
+    const stop = onStxThemeChange((detail, event) => {
+      seen.push({ theme: detail.theme, type: event.type })
+    })
+    window.stx?.setTheme("forest")
+    expect(seen).toEqual([{ theme: "forest", type: THEME_EVENT }])
+    stop()
+    window.stx?.setTheme("ocean")
+    expect(seen).toEqual([{ theme: "forest", type: THEME_EVENT }])
   })
 })

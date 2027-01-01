@@ -17,7 +17,7 @@ Everything needed to set up, test, change and package `streamlit-stx`.
 
 ## Prerequisites
 
-- Python 3.11+ (3.13.5 was used for 1.3.0).
+- Python 3.11+ (3.13.5 was used for 1.4.0).
 - Node.js 24 + pnpm 11 — **only** if you change the frontend. Users never need
   Node: compiled assets live in `src/stx/frontend/dist/` and ship in the wheel.
 - Google Chrome / Chromium — only for the Playwright E2E suite.
@@ -55,7 +55,8 @@ Run from the repository root:
 
 ```bash
 .venv/bin/ruff check src tests scripts examples cookbook   # lint (line length 100, rules E,F,I,UP,B; E501 ignored)
-.venv/bin/pytest -q                                  # 252 tests (3 callable-entrypoint tests skip on Streamlit < 1.69)
+.venv/bin/python -m mypy src/stx                     # PEP 561 inline annotations / public surface
+.venv/bin/pytest -q                                  # 260 tests (3 callable-entrypoint tests skip on Streamlit < 1.69)
 node tests/e2e/run.mjs                               # 22 real-browser Playwright scenarios
 .venv/bin/python scripts/benchmark.py                # real timings + asset sizes
 ```
@@ -63,9 +64,9 @@ node tests/e2e/run.mjs                               # 22 real-browser Playwrigh
 Frontend (from `src/stx/frontend`):
 
 ```bash
-pnpm typecheck    # tsc --noEmit (strict)
-pnpm test         # vitest run: 11 files, 206 tests
-pnpm build        # builds kit + runtime bundles into dist/
+pnpm typecheck    # tsc --noEmit (strict), includes types/window-stx.typecheck.ts
+pnpm test         # vitest run: 11 files, 209 tests
+pnpm build        # builds kit + runtime bundles, copies type files into dist/
 ```
 
 Run the examples:
@@ -99,7 +100,19 @@ needed for custom docs HTML.
 
 - **Public API** lives in `stx/__init__.py`; keep `__all__` in sync and update
   `tests/test_components.py::test_public_component_exports` and
-  `tests/test_theme.py::test_public_exports` when adding names.
+  `tests/test_theme.py::test_public_exports` when adding names. The
+  `stx.types` payload definitions are re-exported as `stx.types` but are
+  intentionally **not** in `stx.__all__` (the top-level count stays 77).
+- **Typing** — `src/stx/py.typed` marks the package as typed; keep public
+  annotations accurate and run `mypy src/stx`. Add or update `TypedDict`/
+  `Literal` payloads in `src/stx/types.py` when a stable public dict shape
+  changes, and keep `tests/typing/valid_consumer.py` /
+  `invalid_consumer.py` in sync. The browser runtime declarations live in
+  `src/stx/frontend/types/window-stx.d.ts` (ambient `window.stx`) and
+  `stx-client.ts` (`getStx()`, `onStxThemeChange()`); both are copied to
+  `dist/` by `pnpm build` and shipped so `stx typings` can distribute them.
+  `types/window-stx.typecheck.ts` holds positive and `@ts-expect-error`
+  checks run by `pnpm typecheck`.
 - **Components** are thin Python wrappers around `_renderer.mount()`. Validate
   arguments eagerly (`TypeError` for wrong types, `ValueError` for invalid
   enum-like values). Stateful controls use `_stateful()` which passes one
@@ -136,7 +149,7 @@ pnpm build
 ```
 
 `package.json`'s `build` runs `node scripts/build.mjs`, which performs two
-Vite builds:
+Vite builds and a copy step:
 
 1. **Kit bundle** (`vite.config.ts`): library build of `src/kit.tsx` into
    `dist/` — emits `kit-[hash].js` and `style-[hash].css` (Tailwind 4 via
@@ -145,6 +158,8 @@ Vite builds:
 2. **Runtime bundle** (inline config): library build of `src/runtime.ts` into
    the same `dist/` (`emptyOutDir: false`) — emits `runtime-[hash].js` with no
    CSS and no dependencies.
+3. **Type files**: copies `types/window-stx.d.ts` and `types/stx-client.ts`
+   into `dist/` for `stx typings` and browser projects.
 
 Python never hard-codes hashes: `_renderer.py` resolves `style-*.css`,
 `kit-*.js`, `runtime-*.js` by glob inside the manifest's `asset_dir`. Commit
@@ -276,7 +291,7 @@ What it starts:
 - `python -m uvicorn examples.multipage.api:api` on a third free port
   (the multipage example mounted beside FastAPI routes).
 
-`tests/e2e/run.mjs` checks `/healthz` reports version `1.3.0`.
+`tests/e2e/run.mjs` checks `/healthz` reports version `1.4.0`.
 
 Environment variables:
 
@@ -346,15 +361,16 @@ node cookbook/render_pdf.mjs                  # prints cookbook/rendered/cookboo
 
 Version numbers live in: `pyproject.toml` (`[project].version`),
 `src/stx/pyproject.toml`, `src/stx/__init__.py` (`__version__`),
-`src/stx/frontend/package.json`, and `src/stx/frontend/src/runtime.ts`
-(`VERSION`, exposed as `window.stx.version`). Keep them in sync and add a
-`CHANGELOG.md` entry.
+`src/stx/frontend/package.json`, `src/stx/frontend/src/runtime.ts` (`VERSION`,
+exposed as `window.stx.version`), and the E2E health assertion in
+`tests/e2e/run.mjs`. Keep them in sync and add a `CHANGELOG.md` entry.
 
 Checklist before tagging:
 
 ```bash
 # 1. clean test state
 .venv/bin/ruff check src tests scripts examples cookbook
+.venv/bin/python -m mypy src/stx
 .venv/bin/pytest -q
 (cd src/stx/frontend && pnpm typecheck && pnpm test && pnpm build)
 node tests/e2e/run.mjs
@@ -364,18 +380,21 @@ node tests/e2e/run.mjs
 .venv/bin/python -m twine check dist/*
 
 # 3. inspect the wheel contents
-unzip -l dist/streamlit_stx-1.3.0-py3-none-any.whl
+unzip -l dist/streamlit_stx-1.4.0-py3-none-any.whl
 # expect: stx/frontend/dist/{kit-*.js,runtime-*.js,style-*.css},
-#         stx/themes.json, stx/pyproject.toml, stx/*.py (incl. _compat.py),
-#         streamlit_stx.py, streamlit_stx-1.3.0.dist-info/*
+#         stx/frontend/dist/{window-stx.d.ts,stx-client.ts},
+#         stx/py.typed, stx/types.py, stx/themes.json, stx/pyproject.toml,
+#         stx/*.py (incl. _compat.py), streamlit_stx.py,
+#         streamlit_stx-1.4.0.dist-info/*
 #         and a separate pyproject.toml entry for V2 plugin discovery;
 #         no tests/ or examples/
 
 # 4. smoke-test the wheel in a throwaway venv (not the dev venv)
 python3 -m venv /tmp/stx-wheel-venv
-/tmp/stx-wheel-venv/bin/pip install dist/streamlit_stx-1.3.0-py3-none-any.whl
-/tmp/stx-wheel-venv/bin/python -c "import stx, streamlit_stx; print(stx.__version__, stx.theme_count())"
+/tmp/stx-wheel-venv/bin/pip install dist/streamlit_stx-1.4.0-py3-none-any.whl
+/tmp/stx-wheel-venv/bin/python -c "import stx, streamlit_stx; print(stx.__version__, stx.theme_count(), len(stx.__all__))"
 /tmp/stx-wheel-venv/bin/stx info
+/tmp/stx-wheel-venv/bin/stx typings --out /tmp/stx-wheel-types
 ```
 
 In the throwaway venv, also verify manifest resolution by rendering a
@@ -388,15 +407,15 @@ Use the API token from the environment (`TWINE_PASSWORD`, username
 `__token__`) or `~/.pypirc`:
 
 ```bash
-.venv/bin/python -m twine upload dist/streamlit_stx-1.3.0-py3-none-any.whl dist/streamlit_stx-1.3.0.tar.gz \
+.venv/bin/python -m twine upload dist/streamlit_stx-1.4.0-py3-none-any.whl dist/streamlit_stx-1.4.0.tar.gz \
   --username __token__
-pip install "streamlit-stx==1.3.0"   # then smoke-test in a clean venv
+pip install "streamlit-stx==1.4.0"   # then smoke-test in a clean venv
 ```
 
 Also verify the sdist installs and renders without Node (the sdist ships
 `dist/` too). `streamlit-stx` 0.1.0, 0.1.1, 0.1.2, 0.1.3, 1.0.0, 1.1.0, 1.1.1,
-1.1.2, 1.1.3, 1.2.0 and 1.3.0 are published on PyPI; plain
-`pip install streamlit-stx` resolves the latest release (1.3.0). GitHub installs
+1.1.2, 1.1.3, 1.2.0, 1.3.0 and 1.4.0 are published on PyPI; plain
+`pip install streamlit-stx` resolves the latest release (1.4.0). GitHub installs
 (`pip install "git+https://github.com/aiboopathiraj/streamlit-stx.git"`) work
 too.
 
@@ -404,19 +423,20 @@ too.
 
 This repository intentionally includes no CI/CD workflow. Run the checks
 above locally before every push and release. Results recorded while releasing
-1.3.0 on macOS 12.7.6 (x86_64), Node 24.22.3, pnpm 11.0.9:
+1.4.0 on macOS 12.7.6 (x86_64), Node 24.22.3, pnpm 11.0.9:
 
 - **Python 3.13.5 / Streamlit 1.69.0**: `ruff check src tests scripts examples
-  cookbook` clean; `pytest -q` → 252 passed; frontend `pnpm typecheck` clean,
-  `pnpm test` → 206 passed across 11 files, `pnpm build` succeeds; `node
-  tests/e2e/run.mjs` → 22/22 scenarios (all 47 frontend kinds); `cookbook/verify_recipes.py`
-  passes; `python -m build` + `twine check` passed.
+  cookbook` clean; `mypy src/stx` clean; `pytest -q` → 260 passed; frontend
+  `pnpm typecheck` clean, `pnpm test` → 209 passed across 11 files, `pnpm
+  build` succeeds; `node tests/e2e/run.mjs` → 22/22 scenarios (all 47 frontend
+  kinds); `cookbook/verify_recipes.py` passes; `python -m build` + `twine
+  check` passed.
 - **Python 3.13.5 / Streamlit 1.67.0 and 1.60.0**: last run on 1.1.2 —
   `pytest -q` → 228 passed, 3 skipped (the three callable-entrypoint live
   tests, because upstream `st.App` lacks callables before 1.69); both
   `streamlit run examples/showcase_asgi.py` and `streamlit run
   examples/showcase_api.py` served all endpoints 200 with zero log errors.
-  **Not re-run for 1.3.0.**
+  **Not re-run for 1.4.0.**
 - **Older Safari / WebKit**: last run on 1.1.2 — Playwright WebKit 17.4
   (1.45.3, with `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1`) rendered the
   full 44-kind showcase and committed a button click (1 rerun, no
@@ -425,12 +445,13 @@ above locally before every push and release. Results recorded while releasing
   topologies (`stx.App` in FastAPI via `api.mount("/", streamlit_app)`;
   reverse plain `st.App` + `stx.standard_middleware()` via
   `streamlit_app.mount("/", api)`) on Streamlit 1.60.0, 1.67.0 and 1.69.0
-  with the injected polyfill. **Not re-run for 1.3.0.**
+  with the injected polyfill. **Not re-run for 1.4.0.**
 - **Packaging**: wheel, sdist and PyPI installs smoke-tested in clean Python
   3.13.5 / Streamlit 1.69.0 venvs (`stx info`, `AppTest` auto-mount for
-  `stepper`/`tabs`, E2E against the wheel).
+  `stepper`/`tabs`, `stx typings`, `py.typed`/declaration presence, E2E
+  against the wheel).
 - **Not run locally**: Python 3.12/3.14, Linux, Windows, Firefox, mobile
-  browsers and Streamlit versions other than 1.69.0 for 1.3.0 (1.60.0/1.67.0
+  browsers and Streamlit versions other than 1.69.0 for 1.4.0 (1.60.0/1.67.0
   last verified on 1.1.2).
 
 ### `stx.App` entrypoint tests

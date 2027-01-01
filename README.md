@@ -10,15 +10,17 @@ CSS 4 and DaisyUI 5, a tiny client runtime that **auto-mounts on the first
 `stx.*` call**, a styled inline HTML+CSS loading screen, and a minimal-rerun
 interaction model — all using Streamlit's public APIs.
 
-> Status: **v1.3.0, available on PyPI as [`streamlit-stx`](https://pypi.org/project/streamlit-stx/).**
+> Status: **v1.4.0, available on PyPI as [`streamlit-stx`](https://pypi.org/project/streamlit-stx/).**
 > Install with `pip install streamlit-stx` (or from GitHub / a local clone; see
-> [Install](#install)). Plain `pip install streamlit-stx` resolves 1.3.0, the
-> latest release. 1.3.0 adds `stx.stepper`, full
+> [Install](#install)). Plain `pip install streamlit-stx` resolves 1.4.0, the
+> latest release. 1.4.0 adds PEP 561 typing (`py.typed` + `stx.types`),
+> ambient TypeScript declarations for `window.stx` and `stx:theme-change`,
+> zero-dependency browser helpers, the `stx typings` CLI command, and a
+> TypeScript/custom-frontend guide on top of 1.3.0's `stx.stepper`, full
 > `extra-streamlit-components` parity (Router, CookieManager, TabBar,
-> StepperBar, BouncingImage), a styled inline loading screen, an install-name
-> guard in `stx info`, and the new deployment, testing, FastAPI auth, AI chat,
-> product-scale and migration guides on top of 1.2.0's zero-config Cloud
-> `/~/+/docs` support. Never run
+> StepperBar, BouncingImage), styled inline loading screen, `stx info`
+> install-name guard, and the deployment, testing, FastAPI auth, AI chat,
+> product-scale and migration guides. Never run
 > `pip install stx`: that is an unrelated package. Everything below was verified
 > by the test suites in this repository; see
 > [Verified vs. not verified](#verified-vs-not-verified).
@@ -62,6 +64,13 @@ Watch the walkthrough on YouTube: https://youtu.be/y-g38hxzCmk
   a client DataGrid, typing, and drafting filters are local browser state (0
   reruns). Committed values rerun once; FilterBar commits every changed field
   together in exactly one rerun.
+- **Typing and TypeScript (1.4.0)**: `stx` ships `py.typed` with named
+  `TypedDict` payloads in `stx.types` (`HealthPayload`, `ThemeRecord`,
+  `SetupState`, …), plus ambient declarations for `window.stx` and the typed
+  `stx:theme-change` event. `stx typings --out DIR` copies `window-stx.d.ts`
+  and zero-dependency helpers (`getStx()`, `onStxThemeChange()`) into a
+  frontend project. See [TypeScript & typing](docs/typescript.md) for
+  custom components vs. a standalone TypeScript frontend + FastAPI.
 - **Prebuilt frontend**: the compiled JS/CSS ships inside the wheel. Users need
   no Node.js; Node/pnpm are only needed to rebuild the frontend.
 - **Non-invasive**: built only on Components V2 (`st.components.v2.component`),
@@ -75,16 +84,17 @@ Watch the walkthrough on YouTube: https://youtu.be/y-g38hxzCmk
 From PyPI:
 
 ```bash
-pip install streamlit-stx            # latest: 1.3.0
+pip install streamlit-stx            # latest: 1.4.0
 # optional FastAPI extra (for the API mounting example):
-pip install "streamlit-stx[app]"     # latest: 1.3.0 + FastAPI
+pip install "streamlit-stx[app]"     # latest: 1.4.0 + FastAPI
 ```
 
-> 1.3.0 is the latest release: it adds `stx.stepper`, full
-> `extra-streamlit-components` parity, a styled loading screen, the `stx info`
-> package-collision guard, and the new guides on top of 1.2.0's symmetric root
-> mount and zero-config Cloud `/~/+/docs` support. Pin
-> `streamlit-stx[app]>=1.3.0` for the full set (or `>=1.2.0` if you only need
+> 1.4.0 is the latest release: it adds PEP 561 typing, `stx.types`, ambient
+> TypeScript declarations for `window.stx`, the `stx typings` command and the
+> TypeScript/custom-frontend guide on top of 1.3.0's `stx.stepper`, full
+> `extra-streamlit-components` parity, styled loading screen, `stx info`
+> package-collision guard, and guides. Pin
+> `streamlit-stx[app]>=1.4.0` for the full set (or `>=1.2.0` if you only need
 > `CloudProxyMiddleware`).
 >
 > **Install-name warning:** this package is `streamlit-stx` (it imports as
@@ -111,8 +121,9 @@ python -m venv .venv && . .venv/bin/activate
 pip install -e .
 ```
 
-Requirements: Python ≥ 3.11, Streamlit ≥ 1.60 (tested on 3.13.5 with 1.69.0,
-1.67.0 and 1.60.0). `stx.App` needs Streamlit's `st.App` (1.60+). The callable
+Requirements: Python ≥ 3.11, Streamlit ≥ 1.60 (1.4.0 tested on 3.13.5 with
+1.69.0; 1.67.0 and 1.60.0 were last verified on 1.1.2). `stx.App` needs
+Streamlit's `st.App` (1.60+). The callable
 form `stx.App(page)` needs **Streamlit ≥ 1.69** (Streamlit added callable
 `st.App` entrypoints in 1.69); on Streamlit 1.60–1.68 pass a script path,
 `stx.App("app.py")`. FastAPI is optional and only used by the API example /
@@ -158,6 +169,7 @@ Working examples live in [`examples/`](examples):
 | `examples/showcase_api.py` | FastAPI API (`/api/health`, `/api/items`) serving the complete 47-kind showcase through script-path `stx.App(Path(...))` (`uvicorn examples.showcase_api:api --port 8501`, works on Streamlit 1.60+). |
 | `examples/showcase_asgi.py` | Reverse topology: upstream `st.App` serves the complete 47-kind showcase at `/` and FastAPI is attached with `streamlit_app.mount("/", api)` (`/api/health`, `/api/items`, Swagger `/docs`, OpenAPI `/openapi.json`), plus `/healthz`, headers and polyfill via `stx.standard_routes()` / `stx.standard_middleware()`. Run with `streamlit run examples/showcase_asgi.py` (ASGI discovery; verified on 1.60.0, 1.67.0 and 1.69.0), `python examples/showcase_asgi.py` or `uvicorn examples.showcase_asgi:app --port 8501`. |
 | `examples/multipage/` | Native multipage app (`st.navigation` + `st.Page`): `app.py`, `app_pages/{home,analytics,settings}.py`, shared session state and persistent theme, plus `api.py` mounting it in FastAPI (`uvicorn examples.multipage.api:api --port 8502`). |
+| `examples/typescript-client/` | TypeScript browser client: typed `GET /healthz` fetch matching `stx.types.HealthPayload` and typed `window.stx`/`stx:theme-change` helpers generated with `stx typings`. |
 
 ```bash
 streamlit run examples/showcase.py                 # plain Streamlit script
@@ -271,8 +283,18 @@ Does it make product-scale easy? **Yes for the UI + FastAPI seam and for
 internal/data/workflow/AI apps; no magic full product platform.** Streamlit
 state stays per process (multi-worker deployments need sticky sessions and
 external storage), and auth policy, data model, cache/queues, observability
-and CI/CD remain yours. Full architecture, component choices, skeleton and
-checklist: [`docs/product-scale-fastapi.md`](docs/product-scale-fastapi.md).
+and CI/CD remain yours.
+
+**Customer-facing SaaS / commercial web app?** Not a turnkey SaaS mode. The
+MIT license allows commercial use, but the kit ships no accounts, billing,
+multi-tenancy, RBAC, compliance packages or load-tested scale. For a
+customer-facing commercial product where the UI is the product, use a
+standalone TypeScript SPA/PWA + FastAPI; keep Streamlit + `stx` for an
+authenticated B2B dashboard/portal or an internal/admin console. See
+[the SaaS boundary](docs/product-scale-fastapi.md#can-i-build-a-customer-facing-saas-or-commercial-web-app)
+and [`docs/typescript.md`](docs/typescript.md). Full architecture, component
+choices, skeleton and checklist:
+[`docs/product-scale-fastapi.md`](docs/product-scale-fastapi.md).
 The repository also ships [`docs/fastapi-auth.md`](docs/fastapi-auth.md),
 [`docs/deployment.md`](docs/deployment.md), [`docs/testing.md`](docs/testing.md)
 and [`docs/ai-chat.md`](docs/ai-chat.md).
@@ -376,7 +398,7 @@ if __name__ == "__main__":
 > Streamlit raises a `TypeError` explaining the 1.69 requirement.
 > `examples/api_app.py` uses the callable form, so it needs Streamlit 1.69+.
 
-- `GET /healthz` → `{"status":"ok","service":"streamlit-stx","version":"1.3.0","streamlit":"…","uptime_seconds":…}`
+- `GET /healthz` → `{"status":"ok","service":"streamlit-stx","version":"1.4.0","streamlit":"…","uptime_seconds":…}`
   with `Cache-Control: no-store`. Configure with `healthz=False` or
   `healthz_path="/livez"`. A user route with the same path wins.
 - Adds security headers when missing: `x-content-type-options: nosniff`,
@@ -422,7 +444,7 @@ leaves a blank page. `stx`'s components do not need those helpers.
 
 ### Mounting in FastAPI
 
-**Topology: FastAPI owns `/`** — install `"streamlit-stx[app]>=1.3.0"` and
+**Topology: FastAPI owns `/`** — install `"streamlit-stx[app]>=1.4.0"` and
 mount Streamlit inside FastAPI with `api.mount("/", streamlit_app)`. Step-by-step
 walkthrough in [`docs/mounting-and-multipage.md`](docs/mounting-and-multipage.md).
 
@@ -623,7 +645,7 @@ deploy; both topologies are verified locally with `streamlit run` on 1.60.0,
 | **Self-hosted / EC2 / Docker / local** | `uvicorn asgi_app:app --host 0.0.0.0 --port 8501` / `python asgi_app.py` (Streamlit parent, `streamlit_app.mount("/", api)`) or `uvicorn api:api --host 0.0.0.0 --port 8501` / `python api.py` (FastAPI parent, `api.mount("/", streamlit_app)`) | Everything, fully supported and documented: `/`, `/api/*`, Swagger UI at `/docs`, `/healthz`, security headers and the Safari polyfill. |
 
 - **Community Cloud (either topology):** install the `[app]` extra
-  (`pip install "streamlit-stx[app]>=1.3.0"`, which adds FastAPI; uvicorn ships
+  (`pip install "streamlit-stx[app]>=1.4.0"`, which adds FastAPI; uvicorn ships
   with Streamlit), keep the page (`app.py`) separate from the ASGI wrapper,
   and set the Community Cloud main file to the wrapper
   ([`examples/showcase_asgi.py`](examples/showcase_asgi.py) or
@@ -734,20 +756,18 @@ page.run()
 
 Verified locally (macOS 12.7.6, Intel i7-4770HQ, Node 24.22.3, pnpm 11.0.9):
 
-- **Python tests**: 252 passed on Python 3.13.5 / Streamlit 1.69.0 (`pytest
-  -q`). Streamlit 1.67.0 and 1.60.0 were last run on 1.1.2 (228 passed, 3
-  callable-entrypoint live tests skipped) and were not re-run for 1.3.0. The
-  1.3.0 suite covers bare-mode silence, auto-mount, asset manifest resolution,
-  `stx.App` in-process and live-server tests (script path, callable, health,
-  headers, injected browser-compat script), `CloudProxyMiddleware` across both
-  mount topologies (including a Cloud `/~/+/` proxy emulator and Node `vm`
-  Swagger-shim test), the plain-`st.App` helpers and reverse-topology example
-  (AST discovery, live `uvicorn` and live `streamlit run`), FastAPI-mounted
-  showcase and multipage examples, native multipage page switching (including
-  all three pages in `examples/multipage/`), `stx.stepper`, validation, CLI
-  (including the unrelated-`stx` distribution warning) and example smoke tests.
-- **Frontend tests**: 206 passed across 11 files (`pnpm test`), `pnpm typecheck`
-  clean, production build succeeds.
+- **Python tests**: 260 passed on Python 3.13.5 / Streamlit 1.69.0 (`pytest
+  -q`), and `mypy src/stx` is clean. Streamlit 1.67.0 and 1.60.0 were last
+  checked on 1.1.2 (228 passed, 3 callable-entrypoint live tests skipped) and
+  were not re-run for 1.4.0. The 1.4.0 suite adds PEP 561/`stx.types` checks,
+  valid/invalid mypy consumer fixtures, `stx typings` copy/force/error tests, a
+  compiled sample TypeScript project and the `examples/typescript-client/`
+  compile check, on top of the existing bare-mode, auto-mount, asset manifest,
+  `stx.App`, `CloudProxyMiddleware`, plain-`st.App` helpers, FastAPI/multipage
+  examples, `stx.stepper`, validation, CLI and example smoke tests.
+- **Frontend tests**: 209 passed across 11 files (`pnpm test`), `pnpm typecheck`
+  clean (including the ambient `window.stx` type fixture with
+  `@ts-expect-error` negative checks), production build succeeds.
 - **Real-browser E2E**: 22/22 scenarios passed in Chromium via Playwright on
   Python 3.13.5 / Streamlit 1.69.0 — all 47 frontend kinds render, the styled
   inline HTML+CSS boot loader is verified with separately delayed CSS/JS, the
@@ -763,16 +783,16 @@ Verified locally (macOS 12.7.6, Intel i7-4770HQ, Node 24.22.3, pnpm 11.0.9):
   [Multipage apps](#multipage-apps).)
 - **Packaging & PyPI**: wheel + sdist build, contents inspected, `twine check`
   passes; both were installed into clean Python 3.13.5 / Streamlit 1.69.0
-  environments (the wheel also on Streamlit 1.60.0) and checked for import,
-  manifest resolution (`stx info`, `AppTest` mount), E2E against the wheel and
-  an sdist `AppTest` smoke run.
+  environments and checked for import, manifest resolution (`stx info`,
+  `AppTest` mount), `stx typings`, `py.typed`/declaration presence, E2E against
+  the wheel and an sdist `AppTest` smoke run.
   Releases are uploaded manually with `twine` (no CI/CD workflow is included);
   the published PyPI release was installed from PyPI in a clean venv and
-  smoke-tested (`stx info`, `AppTest` auto-mount). The 1.3.0 wheel, sdist and
-  PyPI release are smoke-tested the same way.
+  smoke-tested (`stx info`, `AppTest` auto-mount, `stx typings`). The 1.4.0
+  wheel, sdist and PyPI release are smoke-tested the same way.
 - **Older Safari / WebKit**: Playwright WebKit 17.4 (the Safari 17.x engine,
   Playwright 1.45.3) rendered the full 44-kind showcase (the last WebKit run,
-  on 1.1.2; not re-run for 1.3.0), mounted all 44 component roots and
+  on 1.1.2; not re-run for 1.4.0), mounted all 44 component roots and
   committed a button click (1 rerun, no console/page errors) for plain
   `streamlit run app.py` on Streamlit 1.60.0 and 1.67.0 (1.69.0's own shell
   lacks the polyfill and fails without stx middleware), and for both
@@ -785,7 +805,7 @@ Verified locally (macOS 12.7.6, Intel i7-4770HQ, Node 24.22.3, pnpm 11.0.9):
 Not verified yet (be honest):
 
 - Python 3.12 and 3.14, and Streamlit versions other than 1.60.0, 1.67.0 and
-  1.69.0 for 1.3.0 (the 1.3.0 suite was run on 1.69.0 only; there is no CI
+  1.69.0 for 1.4.0 (the 1.4.0 suite was run on 1.69.0 only; there is no CI
   matrix, and only macOS 12.7.6 was used locally).
 - Windows and Linux desktops (the E2E script includes Linux Chrome paths, but
   only macOS was run locally).
@@ -796,6 +816,11 @@ Not verified yet (be honest):
 - The full 22-scenario E2E suite ran in Chromium; WebKit was checked with the
   focused showcase smoke above, not the whole suite. Firefox, mobile devices,
   production load and multi-user stress were not tested.
+- SaaS/commercial product features: auth policy/RBAC, billing/subscriptions,
+  multi-tenancy/tenant isolation, audit logs, compliance packages and
+  public-internet load testing are not built or verified here, so there is no
+  verified turnkey customer-facing SaaS configuration. See
+  [docs/product-scale-fastapi.md](docs/product-scale-fastapi.md#can-i-build-a-customer-facing-saas-or-commercial-web-app).
 
 ## Documentation
 
@@ -804,8 +829,11 @@ Not verified yet (be honest):
 - [Streamlit Community Cloud guide](docs/community-cloud.md) — `/~/+/` URLs,
   automatic `/~/+/docs` from 1.2.0, manual recipe, deploy checklist
 - [Product-scale Streamlit + FastAPI](docs/product-scale-fastapi.md) — Streamlit's
-  batteries-included positioning, where stx fits, architecture, component map
-  and an honest answer to "will it scale?"
+  batteries-included positioning, where stx fits, architecture, component map,
+  an honest answer to "will it scale?" and the customer-facing SaaS boundary
+- [TypeScript & typing](docs/typescript.md) — PEP 561/`stx.types`, ambient
+  `window.stx` declarations and helpers, `stx typings`, `openapi-typescript`
+  clients, and when to use a component vs. a standalone TypeScript frontend
 - [FastAPI auth guide](docs/fastapi-auth.md) — JWT/OAuth2/`HTTPBearer`, the
   Cloud query-token channel and `CloudProxyMiddleware` behavior
 - [Self-hosted deployment guide](docs/deployment.md) — uvicorn, Docker,
@@ -833,6 +861,7 @@ Not verified yet (be honest):
 # Python (uv recommended; pip works too)
 uv venv .venv && uv pip install --python .venv/bin/python -e ".[dev]"
 .venv/bin/ruff check src tests scripts examples cookbook
+.venv/bin/python -m mypy src/stx
 .venv/bin/pytest -q
 
 # Frontend (only if you change src/stx/frontend/src)

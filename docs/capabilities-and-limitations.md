@@ -1,6 +1,6 @@
 # Capabilities and limitations
 
-This page is the honest inventory: what `streamlit-stx` 1.3.0 does, how it was
+This page is the honest inventory: what `streamlit-stx` 1.4.0 does, how it was
 verified, and what it deliberately does **not** do.
 
 ## Capabilities
@@ -142,21 +142,44 @@ separately to verify this.
   persistent client theme, optional FastAPI mount). `stx` provides no separate
   multipage wrapper; pages are ordinary Streamlit scripts.
 
+### Typing and TypeScript (1.4.0)
+
+- The wheel and sdist ship `stx/py.typed`, so mypy and pyright consume the
+  inline annotations. Stable payload shapes are named in `stx.types`:
+  `HealthPayload`, `ThemePreview`, `ThemeSummary`, `ThemeRecord`,
+  `ThemeSource`, `ThemeMode`, `SetupState` and `SetupResult`. These names are
+  not added to `stx.__all__` (still 77 names).
+- Ambient declarations (`window-stx.d.ts`) type `window.stx` (`version`,
+  `getTheme()`, `setTheme(name, { force? })`) and the `stx:theme-change`
+  `CustomEvent<{ theme: string }>`. `stx-client.ts` adds zero-dependency
+  `getStx()` and `onStxThemeChange()` helpers.
+- `stx typings [--out DIR] [--force]` copies both files from
+  `stx/frontend/dist/` into a project (default `./stx-types`).
+- `docs/typescript.md` covers TypeScript custom components inside Streamlit
+  vs. a standalone TypeScript SPA + FastAPI, plus `openapi-typescript`
+  clients generated from `/openapi.json` (or `/~/+/openapi.json` on Cloud).
+- There is **no npm package** (`@streamlit-stx/client`) and no published npm
+  distribution of the declarations; `stx typings` is the supported path.
+  Streamlit supports TypeScript custom components, but a standalone TypeScript
+  **application** is a separate stack — offline/PWA, full routing/SEO and
+  app-wide UX still require building an SPA against FastAPI.
+
 ### Packaging and tooling
 
 - One wheel/sdist with prebuilt frontend assets; users need no Node.js.
 - Published on PyPI as `streamlit-stx` (0.1.0, 0.1.1, 0.1.2, 0.1.3, 1.0.0,
-  1.1.0, 1.1.1, 1.1.2, 1.1.3, 1.2.0 and 1.3.0). Releases are uploaded manually
-  with `twine`; the repository includes no CI/CD workflow.
+  1.1.0, 1.1.1, 1.1.2, 1.1.3, 1.2.0, 1.3.0 and 1.4.0). Releases are uploaded
+  manually with `twine`; the repository includes no CI/CD workflow.
 - `stx info` checks the wheel's asset manifest and warns when the unrelated
   PyPI distribution `stx` (STX Language) is installed alongside this package.
 - `stx` console script and `python -m stx`; `import streamlit_stx` works as
   an alias of `import stx`.
-- 252 Python tests on Python 3.13.5 / Streamlit 1.69.0 (228 + 3 skipped on
-  Streamlit 1.67.0/1.60.0 was last checked on 1.1.2, not re-run for 1.3.0),
-  206 frontend tests in 11 files (Vitest + Testing Library), and a 22-scenario
-  Playwright Chromium E2E suite covering all 47 frontend kinds. Focused WebKit
-  17.4 showcase smokes were last run on 1.1.2 (44 kinds).
+- 260 Python tests on Python 3.13.5 / Streamlit 1.69.0 (228 + 3 skipped on
+  Streamlit 1.67.0/1.60.0 was last checked on 1.1.2, not re-run for 1.4.0),
+  209 frontend tests in 11 files (Vitest + Testing Library), a clean
+  `mypy src/stx`, and a 22-scenario Playwright Chromium E2E suite covering all
+  47 frontend kinds. Focused WebKit 17.4 showcase smokes were last run on
+  1.1.2 (44 kinds).
 
 ## Limitations
 
@@ -327,12 +350,12 @@ stores per-run state as attributes on that context object, keyed by a token of
 - All 47 frontend kinds ship in one `kit` bundle: 850,718 B raw / 208,279 B
   gzip-9, plus 309,723 B raw / 36,408 B gzip-9 CSS served locally by
   Streamlit. There is no per-component code splitting; the first page load
-  fetches the full bundle. The runtime bundle is 1,294 B raw / 600 B gzip-9.
+  fetches the full bundle. The runtime bundle is 1,271 B raw / 584 B gzip-9.
 - When FastAPI is installed, `import stx` imports it eagerly (to patch
   `FastAPI.mount` for automatic `CloudProxyMiddleware` wiring), which added
   ~497 ms to import time in the 1.3.0 benchmark run (1425 ms vs 929 ms for
   `import streamlit` alone on a loaded machine). Without FastAPI installed the
-  import is skipped.
+  import is skipped. This code path is unchanged in 1.4.0.
 - `scripts/benchmark.py` measures Python import time, theme helpers and
   AppTest script-run wall time. Browser paint, interaction latency, memory and
   multi-user load were **not** benchmarked. See [benchmarks.md](benchmarks.md).
@@ -340,12 +363,13 @@ stores per-run state as attributes on that context object, keyed by a token of
 ### Platform and version coverage
 
 - Verified locally on macOS 12.7.6 (x86_64), Python 3.13.5 with Streamlit
-  1.69.0 (252 pytest tests + full Chromium E2E, all 47 frontend kinds). Node 24.22.3,
-  pnpm 11.0.9 and Chromium via Playwright 1.66 were used for the
-  frontend/E2E checks. Streamlit 1.67.0 and 1.60.0 (228 passed + 3
-  callable-entrypoint tests skipped; both `streamlit run` examples serving
-  all endpoints 200 with zero log errors) and Playwright WebKit 17.4 smokes
-  (44 kinds) were last verified on 1.1.2 and were **not** re-run for 1.3.0.
+  1.69.0 (260 pytest tests + clean `mypy src/stx` + full Chromium E2E, all 47
+  frontend kinds). Node 24.22.3, pnpm 11.0.9 and Chromium via Playwright 1.66
+  were used for the frontend/E2E checks. Streamlit 1.67.0 and 1.60.0 (228
+  passed + 3 callable-entrypoint tests skipped; both `streamlit run` examples
+  serving all endpoints 200 with zero log errors) and Playwright WebKit 17.4
+  smokes (44 kinds) were last verified on 1.1.2 and were **not** re-run for
+  1.4.0.
 - WebKit 17.4 (1.45.3) passed focused showcase smokes on 1.1.2 (all 44 kinds
   mounted and a button click committed): plain `streamlit run` on Streamlit
   1.60.0 and 1.67.0, and both full-stack topologies (FastAPI-mounted `stx.App`;
@@ -357,12 +381,27 @@ stores per-run state as attributes on that context object, keyed by a token of
   and keeps the stored theme (verified in Chromium on 1.69.0; client-side
   navigation produces no such probes).
 - Python 3.12, 3.14 and Streamlit versions other than 1.69.0 were **not run
-  locally** with 1.3.0 (1.60.0/1.67.0 were last run on 1.1.2); there is no
+  locally** with 1.4.0 (1.60.0/1.67.0 were last run on 1.1.2); there is no
   CI/CD workflow in the repository.
 - Firefox, mobile browsers, Linux and Windows were not tested locally. WebKit
   17.4 was only exercised by the focused showcase smoke, not by the full E2E
   suite.
 - The E2E script includes Linux Chrome paths, but only macOS was exercised.
+
+### Commercial / SaaS use
+
+The MIT license allows commercial use. `streamlit-stx` is a UI + FastAPI seam
+kit, **not** a SaaS platform: accounts, billing/subscriptions, multi-tenancy
+and tenant isolation, RBAC, audit logs, email, rate limiting, compliance
+packages (SOC 2/GDPR/HIPAA) and public-internet load testing are neither
+included nor verified. An authenticated B2B Streamlit dashboard/portal can be
+customer-facing in a commercial product when Streamlit's per-process session
+model fits. For a customer-facing SaaS where the UI itself is the product
+(public signup, mobile-first, offline/PWA, SEO, large public scale), build a
+standalone TypeScript SPA/PWA against your FastAPI backend and use `stx` at
+most for API plumbing or an internal/admin console. See
+[`product-scale-fastapi.md`](product-scale-fastapi.md#can-i-build-a-customer-facing-saas-or-commercial-web-app)
+for the trade-offs and what remains yours.
 
 ### Out of scope for v1
 
@@ -372,11 +411,15 @@ stores per-run state as attributes on that context object, keyed by a token of
   `st.Page` multipage is supported and shown in `examples/multipage/`),
   authentication, chat streaming transport, or an actual LLM client (the AI
   example uses an offline local responder).
+- A published npm package (`@streamlit-stx/client`) or a bundled TypeScript
+  application framework. TypeScript custom components are supported; a
+  standalone SPA/PWA remains a separate project against your FastAPI backend.
 - CI/CD automation: tests and PyPI uploads are run manually.
-- Version 1.0.0 was the first stable release; 1.3.0 is the current stable
+- Version 1.0.0 was the first stable release; 1.4.0 is the current stable
   release. 1.1.1 predates `.mount()` (depend on `>=1.1.2` for it); 1.2.0 added
   automatic `CloudProxyMiddleware` and `/~/+/docs` support (depend on
-  `>=1.2.0` for it); 1.3.0 adds `stx.stepper`, full
+  `>=1.2.0` for it); 1.3.0 added `stx.stepper`, full
   `extra-streamlit-components` parity, the styled loading screen and the `stx
-  info` collision guard. Pre-1.0 releases (0.1.0–0.1.3) were beta and are kept
-  in the changelog for history.
+  info` collision guard; 1.4.0 adds PEP 561 typing, `stx.types`, ambient
+  TypeScript declarations, `stx typings` and the TypeScript guide. Pre-1.0
+  releases (0.1.0–0.1.3) were beta and are kept in the changelog for history.

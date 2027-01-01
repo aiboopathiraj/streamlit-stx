@@ -43,6 +43,7 @@ from starlette.routing import BaseRoute, Match, Mount, Route
 
 from . import __version__
 from ._compat import BrowserCompatMiddleware
+from .types import HealthPayload
 
 #: Headers ``stx.App`` adds unless the downstream app already set them.
 DEFAULT_SECURITY_HEADERS: dict[str, str] = {
@@ -248,7 +249,7 @@ def _is_cloud_proxy_scope(scope: Mapping[str, Any], cloud_proxy: bool | None) ->
         return True
     if env_flag in {"0", "false", "no", "off"}:
         return False
-    headers = Headers(scope=scope)
+    headers = Headers(scope=dict(scope))
     host = headers.get("host", "").split(":", 1)[0].strip().lower()
     if host.endswith(".streamlit.app"):
         return True
@@ -653,7 +654,7 @@ def _streamlit_app_mount(
     if path.rstrip("/") == "":
         mounted = _RootMountRoute(app, name=name)
     else:
-        wrapped = app if isinstance(app, CloudProxyMiddleware) else CloudProxyMiddleware(app)
+        wrapped: Any = app if isinstance(app, CloudProxyMiddleware) else CloudProxyMiddleware(app)
         mounted = Mount(path, app=wrapped, name=name)
     user_routes = getattr(self, "_user_routes", None)
     if not isinstance(user_routes, list):
@@ -699,7 +700,7 @@ def _callable_entrypoints_supported() -> bool:
 _CALLABLE_ENTRYPOINTS_SUPPORTED = _callable_entrypoints_supported()
 
 
-def health_payload(started_at: float | None = None) -> dict[str, Any]:
+def health_payload(started_at: float | None = None) -> HealthPayload:
     """Return the JSON body served by the built-in health endpoint."""
     now = time.monotonic()
     baseline = now if started_at is None else started_at

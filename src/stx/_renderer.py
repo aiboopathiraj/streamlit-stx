@@ -100,7 +100,7 @@ def _script_run_ctx() -> object | None:
         )
     except Exception:
         try:
-            from streamlit.runtime.scriptrunner import (  # type: ignore[no-redef]
+            from streamlit.runtime.scriptrunner import (
                 get_script_run_ctx,
             )
         except Exception:

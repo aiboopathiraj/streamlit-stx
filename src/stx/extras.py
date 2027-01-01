@@ -33,6 +33,7 @@ __all__ = [
 
 _COOKIE_NAME_RE = re.compile(r"^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$")
 _SAME_SITE_VALUES = {"strict", "lax", "none"}
+_UNSET = object()
 
 
 def _normalize_route(route: Any) -> str:
@@ -67,18 +68,15 @@ class Router:
     def __init__(
         self,
         routes: Mapping[str, Callable[[], Any]],
-        **kwargs: Any,
+        *,
+        default: str | None = None,
+        query_param: str = "nav",
+        key: object = _UNSET,
     ) -> None:
-        default = kwargs.pop("default", None)
-        query_param = kwargs.pop("query_param", "nav")
-        if "key" in kwargs:
-            kwargs.pop("key")
+        if key is not _UNSET:
             st.warning(
                 "No need for a key for initialization, this is not a rendered component."
             )
-        if kwargs:
-            unexpected = next(iter(kwargs))
-            raise TypeError(f"Router got an unexpected keyword argument {unexpected!r}")
         if not isinstance(routes, Mapping):
             raise TypeError("routes must be a mapping of path -> callable")
         if not routes:
@@ -168,7 +166,7 @@ class Router:
             return None
         return handler()
 
-    def route(self, new_route: Any, *, rerun: bool = True) -> str:
+    def route(self, new_route: str, *, rerun: bool = True) -> str:
         """Navigate to ``new_route`` (updates the query parameter and reruns)."""
         route = _normalize_route(new_route)
         self._store_session_route(route)
@@ -336,7 +334,7 @@ class CookieManager:
         same_site: bool | str | None = "strict",
     ) -> None:
         """Set a browser cookie (expires in one day by default)."""
-        if cookie is None or cookie == "":  # type: ignore[comparison-overlap]
+        if cookie is None or cookie == "":
             return
         name = _validate_cookie_name(cookie)
         if not isinstance(val, (str, int, float, bool)):
@@ -392,7 +390,7 @@ class CookieManager:
         same_site: bool | str | None = "strict",
     ) -> None:
         """Delete a browser cookie."""
-        if cookie is None or cookie == "":  # type: ignore[comparison-overlap]
+        if cookie is None or cookie == "":
             return
         name = _validate_cookie_name(cookie)
         options = _cookie_options(

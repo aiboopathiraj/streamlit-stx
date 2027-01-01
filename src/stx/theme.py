@@ -12,9 +12,12 @@ import difflib
 import json
 import math
 import re
+from collections.abc import Mapping
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
+
+from .types import ThemeMode, ThemeRecord, ThemeSource, ThemeSummary
 
 DEFAULT_THEME = "light"
 _THEMES_FILE = Path(__file__).resolve().parent / "themes.json"
@@ -42,17 +45,17 @@ def theme_count() -> int:
 
 def list_themes(
     *,
-    source: str | None = None,
-    mode: str | None = None,
+    source: ThemeSource | None = None,
+    mode: ThemeMode | None = None,
     search: str | None = None,
-) -> list[dict[str, Any]]:
+) -> list[ThemeSummary]:
     """List theme metadata, optionally filtered by source, mode, or text."""
     if source is not None and source not in {"daisyui", "curated"}:
         raise ValueError("source must be 'daisyui', 'curated', or None")
     if mode is not None and mode not in {"light", "dark"}:
         raise ValueError("mode must be 'light', 'dark', or None")
     query = (search or "").strip().lower()
-    out: list[dict[str, Any]] = []
+    out: list[ThemeSummary] = []
     for theme in _registry()["themes"]:
         if source is not None and theme["source"] != source:
             continue
@@ -62,27 +65,30 @@ def list_themes(
         if query and query not in haystack:
             continue
         out.append(
-            {
-                "name": theme["name"],
-                "label": theme["label"],
-                "category": theme["category"],
-                "source": theme["source"],
-                "mode": theme["mode"],
-                "description": theme.get("description", ""),
-                "preview": dict(theme.get("preview", {})),
-            }
+            cast(
+                ThemeSummary,
+                {
+                    "name": theme["name"],
+                    "label": theme["label"],
+                    "category": theme["category"],
+                    "source": theme["source"],
+                    "mode": theme["mode"],
+                    "description": theme.get("description", ""),
+                    "preview": dict(theme.get("preview", {})),
+                },
+            )
         )
     return out
 
 
-def get_theme(name: str) -> dict[str, Any]:
+def get_theme(name: str) -> ThemeRecord:
     """Return a full theme definition. Raises ``KeyError`` for unknown names."""
     if not isinstance(name, str):
         raise TypeError(f"theme name must be a string, got {type(name).__name__}")
     by_name = _registry()["by_name"]
     key = name.strip().lower()
     if key in by_name:
-        return json.loads(json.dumps(by_name[key]))
+        return cast(ThemeRecord, json.loads(json.dumps(by_name[key])))
     close = difflib.get_close_matches(key, list(by_name), n=3, cutoff=0.4)
     hint = f" Did you mean: {', '.join(close)}?" if close else ""
     raise KeyError(f"Unknown theme {name!r}.{hint} Run `stx theme list` to see all themes.")
@@ -166,7 +172,7 @@ def mix_hex(color_a: str, color_b: str, weight_a: float) -> str:
     return f"#{_mix(ar, br):02x}{_mix(ag, bg):02x}{_mix(ab, bb):02x}"
 
 
-def _palette(theme: dict[str, Any]) -> dict[str, str]:
+def _palette(theme: Mapping[str, Any]) -> dict[str, str]:
     daisy = theme.get("daisy", {})
     return {k: to_hex(str(v)) for k, v in daisy.items() if isinstance(v, str) and v.startswith(("#", "oklch"))}
 
