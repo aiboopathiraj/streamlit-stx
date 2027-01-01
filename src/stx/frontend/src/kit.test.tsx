@@ -157,6 +157,72 @@ describe("kit renderer entrypoint", () => {
     expect(parent.textContent).toContain("Unknown streamlit-stx component kind")
   })
 
+  it("keeps the inline-CSS boot loader until the stylesheet loads, then removes it", async () => {
+    const parent = document.createElement("div")
+    const style = document.createElement("style")
+    style.textContent = "[data-stx-boot]{display:flex}"
+    const boot = document.createElement("div")
+    boot.setAttribute("data-stx-boot", "")
+    boot.innerHTML = '<span data-stx-boot-spinner></span><span data-stx-boot-label>Loading...</span>'
+    const link = document.createElement("link")
+    link.rel = "stylesheet"
+    link.href = "style-test.css"
+    const anchor = document.createElement("div")
+    anchor.setAttribute("data-stx-kit-anchor", "")
+    parent.append(style, boot, link, anchor)
+    document.body.appendChild(parent)
+
+    await act(async () => {
+      renderer(
+        args(parent, { kind: "button", props: { label: "Ready" }, state: {}, events: [] }) as never,
+      )
+    })
+    await flush()
+    // JS is ready but CSS is still loading: no unstyled kit HTML may render.
+    expect(parent.querySelector("[data-stx-root]")).toBeNull()
+    expect(parent.querySelector("[data-stx-boot]")).not.toBeNull()
+
+    await act(async () => {
+      link.dispatchEvent(new Event("load"))
+      await Promise.resolve()
+    })
+    await flush()
+    expect(parent.querySelector("[data-stx-root]")).not.toBeNull()
+    expect(parent.textContent).toContain("Ready")
+    expect(parent.querySelector("[data-stx-boot]")).toBeNull()
+  })
+
+  it("shows a styled error instead of unstyled HTML when CSS fails", async () => {
+    const parent = document.createElement("div")
+    const boot = document.createElement("div")
+    boot.setAttribute("data-stx-boot", "")
+    boot.innerHTML = '<span data-stx-boot-spinner></span><span data-stx-boot-label>Loading...</span>'
+    const link = document.createElement("link")
+    link.rel = "stylesheet"
+    link.href = "style-missing.css"
+    parent.append(boot, link)
+    document.body.appendChild(parent)
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined)
+
+    await act(async () => {
+      renderer(
+        args(parent, { kind: "button", props: { label: "Should not render" }, state: {}, events: [] }) as never,
+      )
+    })
+    await act(async () => {
+      link.dispatchEvent(new Event("error"))
+      await Promise.resolve()
+    })
+    await flush()
+    expect(parent.querySelector("[data-stx-root]")).toBeNull()
+    const errorBoot = parent.querySelector("[data-stx-boot]")!
+    expect(errorBoot.getAttribute("data-stx-boot-error")).toBe("true")
+    expect(errorBoot.getAttribute("role")).toBe("alert")
+    expect(errorBoot.textContent).toContain("styles failed to load")
+    expect(parent.querySelector("[data-stx-boot-spinner]")).toBeNull()
+    expect(errors).toHaveBeenCalled()
+  })
+
   it("child checkboxes get unique ids per mount prefix", async () => {
     const one = document.createElement("div")
     const two = document.createElement("div")

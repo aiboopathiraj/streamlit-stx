@@ -51,7 +51,7 @@ Against the live demo:
 ```bash
 BASE=https://prototype-app-dm3eviv6s8mwtoq8zuwk8a.streamlit.app
 
-curl -s "$BASE/~/+/healthz"       # {"status":"ok","service":"streamlit-stx","version":"1.1.2",...}
+curl -s "$BASE/~/+/healthz"       # {"status":"ok","service":"streamlit-stx","version":"1.3.0",...}
 curl -s "$BASE/~/+/api/health"    # {"status":"ok","rows":12}
 curl -s "$BASE/~/+/openapi.json"  # OpenAPI document
 curl -sI "$BASE/~/+/docs"         # 200 text/html: Swagger UI page
@@ -213,22 +213,26 @@ docs route therefore works locally, self-hosted and on Community Cloud, and
 
 ## Installing the right package version
 
-`pip install streamlit-stx` installs the latest release from PyPI (**1.2.0**),
-which includes symmetric `.mount()`, `CloudProxyMiddleware`, and zero-config
-`/~/+/docs` + OAuth2/`HTTPBearer` support across both topologies. Pin `>=1.2.0`
-when relying on automatic Cloud `/~/+/docs` handling (or `>=1.1.2` for `.mount()` alone):
+`pip install streamlit-stx` installs the latest release from PyPI (**1.3.0**),
+which adds `stx.stepper`, full `extra-streamlit-components` parity, a styled
+inline loading screen, the `stx info` install-name guard and the new guides on
+top of 1.2.0's symmetric `.mount()`, `CloudProxyMiddleware` and zero-config
+`/~/+/docs` + OAuth2/`HTTPBearer` support across both topologies.
+Pin `>=1.2.0` when you only need automatic Cloud `/~/+/docs` handling (or
+`>=1.1.2` for `.mount()` alone); `>=1.3.0` gets the latest features:
 
 ```bash
-pip install "streamlit-stx[app]"                 # latest: 1.2.0 (adds FastAPI)
+pip install "streamlit-stx[app]"                 # latest: 1.3.0 (adds FastAPI)
 # or in requirements.txt:
-streamlit-stx[app]>=1.2.0
+streamlit-stx[app]>=1.3.0
 ```
 
 ## Community Cloud deployment checklist
 
 1. `requirements.txt` includes `streamlit>=1.60,<1.70` and
-   `streamlit-stx[app]>=1.2.0` (verified with Streamlit 1.60.0, 1.67.0 and
-   1.69.0).
+   `streamlit-stx[app]>=1.3.0` (Streamlit 1.60.0/1.67.0 were verified with
+   release 1.1.2; 1.3.0 was verified on Streamlit 1.69.0 plus simulated
+   `/~/+/` proxy tests).
 2. Set the Community Cloud **Main file** to an ASGI entrypoint wrapper
    (`app.py`, `asgi_app.py` or `api.py` in the demo). `streamlit run`'s ASGI
    discovery (Streamlit 1.60+) serves it in-process with uvicorn on the single
@@ -240,7 +244,9 @@ streamlit-stx[app]>=1.2.0
    `https://<app>.streamlit.app/~/+/docs`).
 5. See [`mounting-and-multipage.md`](mounting-and-multipage.md) for the
    step-by-step mounting tutorials, multipage entrypoint setup and
-   troubleshooting table.
+   troubleshooting table, [`fastapi-auth.md`](fastapi-auth.md) for JWT/OAuth2/
+   `HTTPBearer` auth and the `?access_token=` channel, and
+   [`deployment.md`](deployment.md) for self-hosted uvicorn/Docker/Nginx/TLS.
 
 Community Cloud does not officially document ASGI hosting, so verify after
 deploy. Its fronting proxy can also rewrite response headers; the

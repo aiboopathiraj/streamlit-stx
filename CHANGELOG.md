@@ -5,6 +5,123 @@ All notable changes to `streamlit-stx` are documented here. The format follows
 to follow [Semantic Versioning](https://semver.org/) from 1.0 onward. Pre-1.0
 releases may change APIs.
 
+## [1.3.0] — 2027-01-01
+
+Adds `stx.stepper`, full `extra-streamlit-components` parity, a styled inline
+loading screen, an install-name collision guard, product-scale/FastAPI and
+production guides, and the Cookbook.
+
+### Added
+
+- **`stx.stepper(items, *, value=None, on_change=None, clickable=True,
+  linear=False, orientation="horizontal", label=None, key=None,
+  width="stretch", height="content") -> str`**: accessible horizontal/vertical
+  step indicator and progress control (complete / current / upcoming states,
+  optional click-to-select, `linear=True` sequence locking, arrow-key
+  navigation). Backed by `StepperKit` in `disclosure.tsx`; one of the 44
+  component kinds in `KIT_REGISTRY` (47 frontend kinds total including
+  `rerun_badge`, `toaster` and the hidden `cookie_manager` bridge).
+- **`extra-streamlit-components` parity** — the five legacy exports now have
+  drop-in equivalents under `import stx`:
+  - `stx.Router(routes, *, default=None, query_param="nav")` — pure Python
+    `?nav=` router with `show_route_view()`, `route(new_route, *, rerun=True)`,
+    `get_nav_query_param()` and `get_url_route()`. Route paths are normalised
+    and validated; the URL query parameter is prioritised over session state;
+    unknown routes fall back to the configured default; `key=` triggers the
+    same ignored-key warning as the legacy package; unknown kwargs raise
+    `TypeError`; route changes no longer use the legacy `time.sleep` hack.
+  - `stx.CookieManager(key="init")` — hidden zero-height `cookie_manager`
+    component bridge supporting `get()`, `set()`, `batch_set()`, `delete()` and
+    `get_all()` with `extra-streamlit-components`-compatible values/options
+    (dates, `max_age`, `domain`, `secure`, `same_site`) and validated names.
+    Reads only `document.cookie` (HttpOnly cookies are never visible); do not
+    use for auth on Community Cloud where incoming `Cookie` headers are
+    stripped.
+  - `stx.TabBarItemData` and `stx.tab_bar(data, default=None, return_type=str,
+    key=None, *, on_change=None, variant="line", label=None, width="stretch",
+    height="content")` — frozen/ordered/hashable dataclass and adapter over the
+    accessible `stx.tabs` component; returns the selected id converted with
+    `return_type`.
+  - `stx.stepper_bar(steps, is_vertical=False, lock_sequence=True, default=0,
+    *, key=None) -> int` — adapter over `stx.stepper`, mapping
+    `lock_sequence` to `linear` and returning the zero-based active index.
+  - `stx.bouncing_image(image_source, animate=True, animation_time=1500,
+    height=200, width=600, *, alt=None, key=None)` — animated image component
+    kind; local image files are embedded as base64 data URIs, animation time
+    and dimensions are validated, and the CSS animation respects
+    `prefers-reduced-motion`.
+  - New `src/stx/extras.py`, `src/stx/frontend/src/components/extras.tsx`,
+    `tests/test_extras.py`, `examples/extras_compat.py`, and an E2E extras
+    scenario covering Router navigation, TabBar ids/descriptions, locked
+    StepperBar progression, CookieManager set/get_all/delete through
+    `document.cookie`, and BouncingImage rendering/animation.
+- **Styled loading screen (HTML + CSS)** — every `streamlit-stx.kit` mount
+  ships inline critical CSS and an accessible boot loader (`role="status"`,
+  animated spinner, "Loading…" label) directly in its component HTML;
+  `kit.tsx` waits for the shadow-root stylesheet to load before rendering
+  React (no flash of unstyled component HTML) and shows a styled inline error
+  (`role="alert"`) if the stylesheet fails. The loader is removed after mount;
+  `prefers-reduced-motion` disables animation. E2E scenarios delay CSS and JS
+  separately to assert the styled loader stays visible with zero kit roots
+  until assets are ready.
+- **`stx info` install-name guard**: warns when the unrelated PyPI distribution
+  `stx` (STX Language) is installed in the same environment, with
+  `pip uninstall stx` guidance. JSON output includes
+  `unrelated_stx_distribution`; the warning does not change the exit status.
+  `streamlit-stx` imports as `stx` and `extra-streamlit-components` also
+  conventionally aliases its import as `stx`, so keep environments separate.
+- **Guides**:
+  - [`docs/product-scale-fastapi.md`](docs/product-scale-fastapi.md) —
+    Streamlit's batteries-included vs custom-stack positioning
+    (`streamlit.io/why-streamlit`), where `stx` fits, reference architecture,
+    honest limits, component selection map and productization checklist;
+  - [`docs/fastapi-auth.md`](docs/fastapi-auth.md) (JWT/OAuth2/`HTTPBearer`,
+    the Cloud `?access_token=` channel and `CloudProxyMiddleware`);
+  - [`docs/deployment.md`](docs/deployment.md) (uvicorn, Docker, Nginx/TLS,
+    health checks, scaling and security checklist);
+  - [`docs/testing.md`](docs/testing.md) (`AppTest`, payload assertions,
+    Playwright E2E);
+  - [`docs/ai-chat.md`](docs/ai-chat.md) (chat UI, streaming, prompt chips,
+    thinking blocks);
+  - [`docs/migrating-extra-streamlit-components.md`](docs/migrating-extra-streamlit-components.md)
+    rewritten as the full parity and migration guide (drop-in usage, behavior
+    differences, Cloud cookie limitations, install-name warnings and native
+    recommendations).
+- **The streamlit-stx Cookbook**: 36-page A4 PDF
+  (`cookbook/cookbook.pdf`) plus its sources in `cookbook/` — quickstart,
+  theming, settings, dialogs, views, grids, metrics, command palette, AI chat,
+  multipage, FastAPI mount and debug recipes, a component map, theme gallery
+  and verified/limitations field notes, updated for 1.3.0.
+
+### Changed
+
+- Version `1.3.0` across `pyproject.toml`, `src/stx/pyproject.toml`,
+  `src/stx/__init__.py`, frontend `package.json`, `runtime.ts`
+  (`window.stx.version === "1.3.0"`) and the E2E health assertion.
+- Component counts: 44 component functions + `rerun_badge`/`toast` =
+  **46 public UI functions**; `stx.components.__all__` has 45 names (including
+  the `data_grid_page` helper); top-level `stx.__all__` has 77 names.
+- `examples/showcase.py` adds a "Wizard steps" section and the animated image;
+  the all-kinds E2E fixture includes `stepper`, `bouncing_image` and
+  `cookie_manager` and asserts all 47 kinds.
+- README, components, architecture, compatibility, capabilities,
+  development, benchmarks, mounting, Cloud and theming docs refreshed for
+  1.3.0 counts, APIs, loading behavior and asset sizes.
+
+### Tests
+
+- Python: 252 passed (`pytest -q`) on Python 3.13.5 / Streamlit 1.69.0
+  (including `tests/test_extras.py` and `examples/extras_compat.py`).
+- Frontend: 206 passed across 11 files (`pnpm test`), `pnpm typecheck` clean,
+  `pnpm build` succeeds.
+- E2E: 22/22 scenarios in Chromium, all 47 component kinds mounted, loading
+  screen verified with delayed CSS/JS, extras compatibility verified.
+- Cookbook recipes verified (`cookbook/verify_recipes.py`); HTML/PDF rebuilt
+  and audited (36 pages, fonts/Type3/Arial checks).
+- `stx.stepper`, extras parity, loading screen, `stx info` collision warning
+  and the new guides were added without changing 1.2.0's Cloud proxy behavior;
+  Streamlit 1.67/1.60 were not re-run for 1.3.0 (last verified on 1.1.2).
+
 ## [1.2.0] — 2026-12-27
 
 Zero-config Streamlit Community Cloud `/~/+/docs` and FastAPI authorization support across both mounting topologies.
@@ -449,7 +566,10 @@ First beta release; published to PyPI and installable from GitHub / source.
 - No public custom-theme registration API, native chrome does not follow
   client-side switching, no `prefers-color-scheme` auto-switching.
 
-[Unreleased]: https://github.com/aiboopathiraj/streamlit-stx/compare/v1.1.2...HEAD
+[Unreleased]: https://github.com/aiboopathiraj/streamlit-stx/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.3.0
+[1.2.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.2.0
+[1.1.3]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.1.3
 [1.1.2]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.1.2
 [1.1.1]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.1.1
 [1.1.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.1.0

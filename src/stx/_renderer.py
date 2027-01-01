@@ -27,7 +27,32 @@ DIST_DIR = PACKAGE_DIR / "frontend" / "dist"
 KIT_COMPONENT = "streamlit-stx.kit"
 RUNTIME_COMPONENT = "streamlit-stx.runtime"
 
-KIT_HTML = '<div data-stx-kit-anchor></div>'
+_STX_BOOT_STYLE = (
+    "[data-stx-boot]{display:flex;align-items:center;gap:10px;min-height:44px;"
+    "padding:10px 14px;border-radius:10px;box-sizing:border-box;"
+    "color:var(--st-text-color,#31333f);"
+    "background:rgba(127,127,127,.08);"
+    "background:color-mix(in srgb,var(--st-secondary-background-color,#f0f2f6) 70%,transparent);"
+    "font-family:var(--st-font,system-ui,-apple-system,'Segoe UI',sans-serif);"
+    "font-size:13px;line-height:1.4;animation:stx-boot-fade .18s ease-out both}"
+    "[data-stx-boot-spinner]{width:16px;height:16px;flex:0 0 auto;border-radius:999px;"
+    "border:2px solid currentColor;border-right-color:transparent;opacity:.75;"
+    "animation:stx-boot-spin .8s linear infinite}"
+    "[data-stx-boot][data-stx-boot-error='true']{color:#b42318}"
+    "@keyframes stx-boot-spin{to{transform:rotate(360deg)}}"
+    "@keyframes stx-boot-fade{from{opacity:0}to{opacity:1}}"
+    "@media (prefers-reduced-motion:reduce){[data-stx-boot],[data-stx-boot-spinner]{animation:none}}"
+)
+# The boot loader is inline HTML + critical CSS so it paints immediately,
+# before the external stylesheet and JS bundle finish loading. The kit removes
+# it only after the stylesheet has loaded and React has committed a render.
+KIT_HTML = (
+    f'<style data-stx-boot-style>{_STX_BOOT_STYLE}</style>'
+    '<div data-stx-boot role="status" aria-live="polite" data-stx-boot-error="false">'
+    '<span data-stx-boot-spinner aria-hidden="true"></span>'
+    '<span data-stx-boot-label>Loading...</span>'
+    '</div><div data-stx-kit-anchor></div>'
+)
 RUNTIME_HTML = '<div data-stx-runtime-anchor></div>'
 
 STATE_PREFIX = "_stx_"

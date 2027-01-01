@@ -19,6 +19,9 @@ const KINDS: Array<[string, Record<string, unknown>]> = [
   ["toggle_group", { label: "View", value: "grid", options: ["grid", "list"] }],
   ["date_picker", { label: "Date", value: "2026-12-26" }],
   ["tabs", { items: [{ label: "Overview", value: "overview", content: "One" }] }],
+  ["stepper", { items: [{ label: "Account", value: "account" }, { label: "Plan", value: "plan" }] }],
+  ["bouncing_image", { src: "https://example.com/logo.png", animate: true, animation_time: 1500, height: 200, width: 600 }],
+  ["cookie_manager", { method: "getAll" }],
   ["accordion", { items: [{ label: "Q1", value: "q1", content: "A1" }] }],
   ["dialog", { trigger_label: "Open", title: "Confirm", body: "Proceed?" }],
   ["alert_dialog", { trigger_label: "Delete", title: "Sure?", body: "This is permanent." }],
@@ -105,9 +108,9 @@ describe("KitApp registry", () => {
     errorSpy.mockRestore()
   })
 
-  it("covers the full registry (44 kinds)", () => {
-    expect(KINDS).toHaveLength(44)
-    expect(new Set(KINDS.map(([kind]) => kind)).size).toBe(44)
+  it("covers the full registry (47 kinds)", () => {
+    expect(KINDS).toHaveLength(47)
+    expect(new Set(KINDS.map(([kind]) => kind)).size).toBe(47)
   })
 
   it("renders an accessible error for unknown kinds", () => {

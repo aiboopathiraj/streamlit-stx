@@ -1,17 +1,21 @@
 # Components reference
 
-`import stx` exposes **44 public UI functions**: 42 component functions plus
-the `data_grid_page` helper (43 exports from `stx.components`) and
-`rerun_badge` / `toast` from `stx.runtime`. Every component renders through
-one prebuilt client bundle (`streamlit-stx.kit`) containing 44 kinds (42
-component kinds + `rerun_badge` + the internal `toaster` used by `stx.toast`).
-There is no per-component iframe — one root is created per component call.
+`import stx` exposes **46 public UI functions**: 44 component functions from
+`stx.components` plus `rerun_badge` / `toast` from `stx.runtime`. The
+`stx.components` module has 45 exports including the `data_grid_page` helper.
+Every component renders through one prebuilt client bundle
+(`streamlit-stx.kit`) containing **47 frontend kinds**: the 44 component kinds
+plus `rerun_badge`, the internal `toaster` used by `stx.toast`, and the hidden
+`cookie_manager` bridge used by `stx.CookieManager`. There is no per-component
+iframe — one root is created per component call. `import stx` also exposes the
+five `extra-streamlit-components` compatibility exports (see
+[Compatibility exports](#compatibility-exports)).
 
 - [Conventions](#conventions)
 - [Rerun model](#rerun-model)
 - [Controls (16)](#controls-16)
-- [Disclosure and overlays (9)](#disclosure-and-overlays-9)
-- [Display and layout (15)](#display-and-layout-15)
+- [Disclosure and overlays (10)](#disclosure-and-overlays-10)
+- [Display and layout (16)](#display-and-layout-16)
 - [Data and AI composites (4)](#data-and-ai-composites-4)
 - [Runtime helpers](#runtime-helpers)
 - [Icons](#icons)
@@ -58,8 +62,16 @@ value of the wrapper; read raw state only for debugging (`stx.debug()` shows
 it).
 
 **Layout.** Each component is a normal Streamlit element: use `st.columns`,
-`st.tabs`, `st.expander`, `st.container` etc. to arrange them. `stx.tabs` is a
-tab **bar** only; render the panel below it yourself.
+`st.tabs`, `st.expander`, `st.container` etc. to arrange them. `stx.tabs` and
+`stx.stepper` are navigation **bars** only; render the panel below them
+yourself.
+
+**Loading screen.** Each mount ships inline HTML + critical CSS for a styled
+boot loader (`role="status"`, spinner, "Loading…") in its component HTML. The
+kit waits for the shadow-root stylesheet to load before rendering React, so
+unstyled component HTML never flashes; a failed stylesheet shows a styled
+inline error (`role="alert"`) instead. See
+[`architecture.md`](architecture.md#loading-screen-and-anti-fouc).
 
 ## Rerun model
 
@@ -80,7 +92,7 @@ fires a **trigger** event. What the real-browser suite verifies:
 | Client `data_grid`: sort, filter, page | 0 |
 | Client `data_grid`: Apply selection / row click | 1 each |
 | Server `data_grid`: page change | 1 |
-| Stateful controls (`checkbox`, `switch`, `select`, `combobox`, `slider`, `number_input`, `date_picker`, `tabs`, `accordion`, `toggle_group`, groups) | 1 per committed change |
+| Stateful controls (`checkbox`, `switch`, `select`, `combobox`, `slider`, `number_input`, `date_picker`, `tabs`, `stepper`, `accordion`, `toggle_group`, groups) | 1 per committed change |
 
 "0 reruns" means Python does not execute. Returning values such as
 `stx.button(...)` are `True`/selected only on the rerun caused by that action;
@@ -287,7 +299,7 @@ Light/dark toggle. Remembers the last light and last dark non-default theme
 picked (`<storage_key>:last-light` / `:last-dark` in `localStorage`). 0 reruns
 unless `on_change` is passed. See [theming.md](theming.md).
 
-## Disclosure and overlays (9)
+## Disclosure and overlays (10)
 
 ### `tabs`
 
@@ -309,6 +321,28 @@ if tab == "Overview":
 else:
     ...
 ```
+
+### `stepper`
+
+```python
+stx.stepper(items, *, value=None, on_change=None, clickable=True,
+            linear=False, orientation="horizontal", label=None, key=None,
+            width="stretch", height="content") -> str
+```
+
+Accessible wizard/progress steps (added in 1.3.0). `items` accepts strings,
+numbers, `(label, value)` tuples, or dicts with `label`, `value`, optional
+`description`, `icon` and `disabled`. Completed steps show a check mark, the
+active step carries `aria-current="step"`, and upcoming steps are muted.
+Clicking an enabled, non-active step commits the value and reruns once;
+`clickable=False` makes the stepper display-only. `linear=True` restricts
+clicks to the next step and already-reached earlier steps (used by
+`stx.stepper_bar(..., lock_sequence=True)`). `orientation` is
+`"horizontal"` or `"vertical"`. `label` sets the `nav` accessible name
+(`"Progress"` by default). Returns the active step value (or `""` for an empty
+list); render step content from the returned value. See
+[`migrating-extra-streamlit-components.md`](migrating-extra-streamlit-components.md)
+for a wizard example.
 
 ### `accordion`
 
@@ -421,7 +455,7 @@ items is also accepted. Filtering is local (0 reruns); selecting fires `select`
 and reruns once. The trigger button opens it; `trigger_label` is its text.
 Returns the selected item's value on that run.
 
-## Display and layout (15)
+## Display and layout (16)
 
 ### `card`
 
@@ -510,6 +544,22 @@ Avatar with initials fallback, optional image `src` (falls back to initials
 if the image fails to load), and optional `subtitle`. `size`: `xs`, `sm`,
 `md`, `lg`, `xl`. `status` adds a presence dot: `online`/`success` (green),
 `busy`/`destructive` (red), `away`/`warning` (amber), anything else muted.
+
+### `bouncing_image`
+
+```python
+stx.bouncing_image(image_source, animate=True, animation_time=1500,
+                   height=200, width=600, *, alt=None, key=None) -> None
+```
+
+Animated image compatible with `extra-streamlit-components`. `image_source`
+accepts an `http(s)://` URL, a `data:`/`blob:` URI, or a local image file path
+(embedded as a base64 data URI by Python; non-image local files raise
+`ValueError`). `animation_time` is one bounce cycle in milliseconds, `height`
+and `width` are pixel dimensions, and `animate=False` renders a static image.
+The CSS animation respects `prefers-reduced-motion: reduce`. `alt` is the
+accessible image description. Use native `st.image` for static images; see
+[`migrating-extra-streamlit-components.md`](migrating-extra-streamlit-components.md).
 
 ### `separator`
 
@@ -787,6 +837,21 @@ Theme registry functions (`list_themes`, `get_theme`, `is_theme`,
 [theming.md](theming.md). `stx.App`, `health_route`, `health_payload` and
 `DEFAULT_SECURITY_HEADERS` are documented in [architecture.md](architecture.md).
 
+## Compatibility exports
+
+Shipped in 1.3.0 for drop-in migration from `extra-streamlit-components`:
+
+| Export | Kind / implementation |
+| --- | --- |
+| `stx.Router` | Pure Python `?nav=` router |
+| `stx.CookieManager` | Hidden `cookie_manager` kind (zero-height component bridge) |
+| `stx.TabBarItemData`, `stx.tab_bar` | Adapter over `stx.tabs` |
+| `stx.stepper_bar` | Adapter over `stx.stepper` (`linear=lock_sequence`) |
+| `stx.bouncing_image` | `bouncing_image` kind (also listed under Display and layout) |
+
+Full parity notes, call signatures, differences and Cloud cookie caveats:
+[`migrating-extra-streamlit-components.md`](migrating-extra-streamlit-components.md).
+
 ## Icons
 
 `icon=`, `icon_right=`, `trigger_icon=`, `action_icon=` accept kebab-case,
@@ -816,7 +881,9 @@ Python wrappers validate eagerly and raise standard exceptions:
   `options`, non-serialisable `json_viewer` data, …).
 - `ValueError` for invalid enum-like options (unknown `variant`, bad
   `orientation`, duplicate filter field names, unknown `thinking_block`
-  status, bad `date_picker` strings, `page_size < 1`, unknown theme names).
+  status, bad `date_picker` strings, `page_size < 1`, unknown theme names,
+  non-image `bouncing_image` path, invalid `CookieManager` names/options,
+  invalid `Router` routes or defaults).
 - Duplicate component keys in a run raise Streamlit's own
   `StreamlitDuplicateElementKey` error.
 - Unknown component kinds cannot be reached through Python; the frontend's

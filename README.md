@@ -3,16 +3,25 @@
 PyDataUI-style polish for Streamlit, staying **Streamlit-first**.
 
 `streamlit-stx` (import name `stx`) is a standalone extension kit for Streamlit
-1.60+ on Python 3.11+. It adds 66 switchable themes, 44 polished components
-built with React 19, Radix UI, shadcn/ui-style primitives, Tailwind CSS 4 and
-DaisyUI 5, a tiny client runtime that **auto-mounts on the first `stx.*` call**,
-and a minimal-rerun interaction model — all using Streamlit's public APIs.
+1.60+ on Python 3.11+. It adds 66 switchable themes, 44 polished component
+functions (47 frontend kinds, including runtime helpers and a hidden cookie
+bridge) built with React 19, Radix UI, shadcn/ui-style primitives, Tailwind
+CSS 4 and DaisyUI 5, a tiny client runtime that **auto-mounts on the first
+`stx.*` call**, a styled inline HTML+CSS loading screen, and a minimal-rerun
+interaction model — all using Streamlit's public APIs.
 
-> Status: **v1.1.2, available on PyPI as [`streamlit-stx`](https://pypi.org/project/streamlit-stx/).**
+> Status: **v1.3.0, available on PyPI as [`streamlit-stx`](https://pypi.org/project/streamlit-stx/).**
 > Install with `pip install streamlit-stx` (or from GitHub / a local clone; see
-> [Install](#install)). Plain `pip install streamlit-stx` resolves 1.1.2, the
-> latest release. Everything below was verified by the test suites in this
-> repository; see [Verified vs. not verified](#verified-vs-not-verified).
+> [Install](#install)). Plain `pip install streamlit-stx` resolves 1.3.0, the
+> latest release. 1.3.0 adds `stx.stepper`, full
+> `extra-streamlit-components` parity (Router, CookieManager, TabBar,
+> StepperBar, BouncingImage), a styled inline loading screen, an install-name
+> guard in `stx info`, and the new deployment, testing, FastAPI auth, AI chat,
+> product-scale and migration guides on top of 1.2.0's zero-config Cloud
+> `/~/+/docs` support. Never run
+> `pip install stx`: that is an unrelated package. Everything below was verified
+> by the test suites in this repository; see
+> [Verified vs. not verified](#verified-vs-not-verified).
 
 ## Demo video
 
@@ -28,13 +37,27 @@ Watch the walkthrough on YouTube: https://youtu.be/y-g38hxzCmk
 - **66 themes** (35 DaisyUI palettes + 31 curated palettes; 43 light, 23 dark)
   with instant client-side switching, searchable picker, light/dark toggle and
   optional native Streamlit `config.toml` export.
-- **44 component kinds**: buttons, inputs, selects, sliders, tabs, dialogs,
-  sheets, command palette, toasts, metric/bento cards, a TanStack DataGrid,
-  FilterBar, AI chat building blocks and more. `stx.App` adds a JSON health
-  endpoint and security headers on top of Streamlit's public `st.App`;
-  `stx.standard_routes()` / `stx.standard_middleware()` add the same `/healthz`,
-  security headers and Safari < 18.4 polyfill to a plain `st.App` (which
-  `streamlit run` auto-detects) so FastAPI can be mounted inside Streamlit.
+- **44 component functions / 47 frontend kinds**: buttons, inputs, selects,
+  sliders, tabs, steppers, dialogs, sheets, command palette, toasts,
+  metric/bento cards, a TanStack DataGrid, FilterBar, animated images, AI chat
+  building blocks and more. `stx.App` adds a JSON health endpoint and security
+  headers on top of Streamlit's public `st.App`; `stx.standard_routes()` /
+  `stx.standard_middleware()` add the same `/healthz`, security headers and
+  Safari < 18.4 polyfill to a plain `st.App` (which `streamlit run`
+  auto-detects) so FastAPI can be mounted inside Streamlit.
+- **`extra-streamlit-components` parity (1.3.0)**: `stx.Router`,
+  `stx.CookieManager`, `stx.TabBarItemData` / `stx.tab_bar`,
+  `stx.stepper_bar` and `stx.bouncing_image` mirror the five legacy exports,
+  so existing apps can switch `import extra_streamlit_components as stx` to
+  `import stx` without rewriting their component calls.
+- **Styled loading screen**: every kit mount ships inline HTML + critical CSS
+  (`role="status"` spinner and "Loading…" label) and only renders components
+  after the shadow-root stylesheet loads — no unstyled HTML, no CSS-only
+  state, and a styled error if CSS fails.
+- **Product-scale FastAPI story**: the kit sits inside Streamlit's
+  batteries-included positioning and handles the UI↔API seam (mounts, health,
+  headers, Cloud `/~/+/` auth plumbing, deployment and testing guides). See
+  [Streamlit-first positioning and product-scale FastAPI](#streamlit-first-positioning-and-product-scale-fastapi).
 - **Minimal reruns**: opening dialogs, switching themes, sorting/filtering/paging
   a client DataGrid, typing, and drafting filters are local browser state (0
   reruns). Committed values rerun once; FilterBar commits every changed field
@@ -52,14 +75,24 @@ Watch the walkthrough on YouTube: https://youtu.be/y-g38hxzCmk
 From PyPI:
 
 ```bash
-pip install streamlit-stx            # latest: 1.1.2
+pip install streamlit-stx            # latest: 1.3.0
 # optional FastAPI extra (for the API mounting example):
-pip install "streamlit-stx[app]"     # latest: 1.1.2 + FastAPI
+pip install "streamlit-stx[app]"     # latest: 1.3.0 + FastAPI
 ```
 
-> 1.1.2 is the latest release and contains the symmetric root mount. 1.1.1 is
-> an older release published before `.mount()` existed; pin
-> `streamlit-stx[app]>=1.1.2` if you need to exclude it in a dependency range.
+> 1.3.0 is the latest release: it adds `stx.stepper`, full
+> `extra-streamlit-components` parity, a styled loading screen, the `stx info`
+> package-collision guard, and the new guides on top of 1.2.0's symmetric root
+> mount and zero-config Cloud `/~/+/docs` support. Pin
+> `streamlit-stx[app]>=1.3.0` for the full set (or `>=1.2.0` if you only need
+> `CloudProxyMiddleware`).
+>
+> **Install-name warning:** this package is `streamlit-stx` (it imports as
+> `stx`). The PyPI name `stx` is a different, unrelated project (STX Language),
+> and `extra-streamlit-components` also conventionally aliases its import as
+> `stx` — do not install or mix them in the same environment. Run `stx info`
+> after installing; it warns if the unrelated `stx` distribution is present.
+> See [Migrating from extra-streamlit-components](docs/migrating-extra-streamlit-components.md).
 
 Or from GitHub:
 
@@ -116,13 +149,14 @@ Working examples live in [`examples/`](examples):
 | File | What it shows |
 | --- | --- |
 | `examples/quickstart.py` | Smallest app: auto-mounted runtime, theme controls, rerun badge, input, toast. |
-| `examples/showcase.py` | Every one of the 44 component kinds on one page. |
+| `examples/showcase.py` | Every one of the 47 frontend kinds on one page. |
 | `examples/dashboard.py` | Ops dashboard: FilterBar drafts + apply once, client and server DataGrid, metric/bento cards. No `stx.setup()` call. |
 | `examples/settings.py` | Forms, confirm dialog, avatar, date/slider/number inputs, JSON viewer. |
 | `examples/ai_chat.py` | Offline AI-chat shell using `thinking_block`, `prompt_chips`, `command_palette`, `json_viewer`, toasts. |
 | `examples/api_app.py` | Callable `stx.App(page)` with `/healthz`, mounted in FastAPI (`uvicorn examples.api_app:api --port 8501`; the callable form needs Streamlit 1.69+). |
-| `examples/showcase_api.py` | FastAPI API (`/api/health`, `/api/items`) serving the complete 44-kind showcase through script-path `stx.App(Path(...))` (`uvicorn examples.showcase_api:api --port 8501`, works on Streamlit 1.60+). |
-| `examples/showcase_asgi.py` | Reverse topology: upstream `st.App` serves the complete 44-kind showcase at `/` and FastAPI is attached with `streamlit_app.mount("/", api)` (`/api/health`, `/api/items`, Swagger `/docs`, OpenAPI `/openapi.json`), plus `/healthz`, headers and polyfill via `stx.standard_routes()` / `stx.standard_middleware()`. Run with `streamlit run examples/showcase_asgi.py` (ASGI discovery; verified on 1.60.0, 1.67.0 and 1.69.0), `python examples/showcase_asgi.py` or `uvicorn examples.showcase_asgi:app --port 8501`. |
+| `examples/extras_compat.py` | Drop-in `extra-streamlit-components` compatibility demo: Router, CookieManager, TabBar, StepperBar and BouncingImage. |
+| `examples/showcase_api.py` | FastAPI API (`/api/health`, `/api/items`) serving the complete 47-kind showcase through script-path `stx.App(Path(...))` (`uvicorn examples.showcase_api:api --port 8501`, works on Streamlit 1.60+). |
+| `examples/showcase_asgi.py` | Reverse topology: upstream `st.App` serves the complete 47-kind showcase at `/` and FastAPI is attached with `streamlit_app.mount("/", api)` (`/api/health`, `/api/items`, Swagger `/docs`, OpenAPI `/openapi.json`), plus `/healthz`, headers and polyfill via `stx.standard_routes()` / `stx.standard_middleware()`. Run with `streamlit run examples/showcase_asgi.py` (ASGI discovery; verified on 1.60.0, 1.67.0 and 1.69.0), `python examples/showcase_asgi.py` or `uvicorn examples.showcase_asgi:app --port 8501`. |
 | `examples/multipage/` | Native multipage app (`st.navigation` + `st.Page`): `app.py`, `app_pages/{home,analytics,settings}.py`, shared session state and persistent theme, plus `api.py` mounting it in FastAPI (`uvicorn examples.multipage.api:api --port 8502`). |
 
 ```bash
@@ -179,29 +213,69 @@ what the real-browser E2E suite asserts in `tests/e2e/run.mjs`.
 | `stx.button` click | 1 |
 | `stx.toast` | 0; rendered on the run that mounts it, gone on the next rerun unless mounted again |
 
-Stateful controls (`tabs`, `accordion`, `select`, `combobox`, `slider`,
+Stateful controls (`tabs`, `stepper`, `accordion`, `select`, `combobox`, `slider`,
 `switch`, `checkbox`, `number_input`, `date_picker`, `toggle_group`, …) commit
 their value like native Streamlit widgets and rerun once per commit.
 
 ## Components
 
-`import stx` exposes **44 public UI functions**: 42 component functions plus
-the `data_grid_page` helper (43 exports from `stx.components`) and
-`rerun_badge` / `toast` from `stx.runtime`. Categories:
+`import stx` exposes **46 public UI functions**: 44 component functions plus
+`rerun_badge` and `toast` from `stx.runtime`. `stx.components.__all__` has 45
+names because it also exports the `data_grid_page` helper. Top-level `stx`
+adds the five `extra-streamlit-components` parity exports (`Router`,
+`CookieManager`, `TabBarItemData`, `tab_bar`, `stepper_bar`) and the theme/App
+APIs (77 names in `stx.__all__`). Categories:
 
 - **Controls**: `button`, `link_button`, `input`, `textarea`, `number_input`,
   `checkbox`, `switch`, `checkbox_group`, `radio_group`, `select`, `combobox`,
   `slider`, `toggle_group`, `date_picker`, `theme_picker`, `theme_toggle`
-- **Disclosure & overlays**: `tabs`, `accordion`, `dialog`, `alert_dialog`,
+- **Disclosure & overlays**: `tabs`, `stepper`, `accordion`, `dialog`, `alert_dialog`,
   `sheet`, `popover`, `tooltip`, `dropdown_menu`, `command_palette`
 - **Display & layout**: `card`, `metric_card`, `bento_card`, `bento_grid`,
-  `badge`, `alert`, `avatar`, `separator`, `skeleton`, `progress`, `kbd`,
-  `empty_state`, `json_viewer`, `rerun_badge`, `toast`
+  `badge`, `alert`, `avatar`, `bouncing_image`, `separator`, `skeleton`,
+  `progress`, `kbd`, `empty_state`, `json_viewer`, `rerun_badge`, `toast`
 - **Data & AI**: `data_grid` + `data_grid_page`, `filter_bar`, `prompt_chips`,
   `thinking_block`
 
 Full per-component reference (signatures, returns, callbacks, rerun behaviour,
-examples): [`docs/components.md`](docs/components.md).
+examples): [`docs/components.md`](docs/components.md). Compatibility helpers
+(Router, CookieManager, TabBar, StepperBar, BouncingImage):
+[`docs/migrating-extra-streamlit-components.md`](docs/migrating-extra-streamlit-components.md).
+
+### Styled loading screen (HTML + CSS)
+
+During initial load, each `streamlit-stx.kit` mount displays an inline
+**HTML + critical CSS** boot loader (`role="status"`, `aria-live="polite"`,
+animated spinner, "Loading…" label) shipped right inside the component HTML.
+The kit JavaScript waits for the shadow-root stylesheet to load before
+mounting React, so there is never a flash of unstyled component HTML and never
+a CSS-only placeholder without markup. If the stylesheet fails, the inline
+loader shows a styled error (`role="alert"`) instead of unstyled content.
+`prefers-reduced-motion` disables the spinner animation. The browser E2E suite
+delays CSS and JS separately to verify this behavior.
+
+### Streamlit-first positioning and product-scale FastAPI
+
+Streamlit's [`why-streamlit`](https://streamlit.io/why-streamlit) positioning
+is **batteries-included**: plain Python for UI, state, caching, theming and
+navigation, with a custom frontend/API stack only when the UI itself is the
+product, customer-facing at large scale, mobile-first/offline, or beyond
+Streamlit's design system even with custom components. `streamlit-stx` sits
+inside that position: it polishes the Streamlit UI (themes, 44 component
+functions, loading screen, `extra-streamlit-components` parity) and makes the
+FastAPI seam easy (`stx.App`, symmetric `.mount()`, health/headers,
+`CloudProxyMiddleware` for stock OAuth2/`HTTPBearer`/Swagger locally and on
+Community Cloud).
+
+Does it make product-scale easy? **Yes for the UI + FastAPI seam and for
+internal/data/workflow/AI apps; no magic full product platform.** Streamlit
+state stays per process (multi-worker deployments need sticky sessions and
+external storage), and auth policy, data model, cache/queues, observability
+and CI/CD remain yours. Full architecture, component choices, skeleton and
+checklist: [`docs/product-scale-fastapi.md`](docs/product-scale-fastapi.md).
+The repository also ships [`docs/fastapi-auth.md`](docs/fastapi-auth.md),
+[`docs/deployment.md`](docs/deployment.md), [`docs/testing.md`](docs/testing.md)
+and [`docs/ai-chat.md`](docs/ai-chat.md).
 
 ### DataGrid and FilterBar in 30 seconds
 
@@ -302,7 +376,7 @@ if __name__ == "__main__":
 > Streamlit raises a `TypeError` explaining the 1.69 requirement.
 > `examples/api_app.py` uses the callable form, so it needs Streamlit 1.69+.
 
-- `GET /healthz` → `{"status":"ok","service":"streamlit-stx","version":"1.1.2","streamlit":"…","uptime_seconds":…}`
+- `GET /healthz` → `{"status":"ok","service":"streamlit-stx","version":"1.3.0","streamlit":"…","uptime_seconds":…}`
   with `Cache-Control: no-store`. Configure with `healthz=False` or
   `healthz_path="/livez"`. A user route with the same path wins.
 - Adds security headers when missing: `x-content-type-options: nosniff`,
@@ -335,7 +409,7 @@ leaves a blank page. `stx`'s components do not need those helpers.
 
 - Serving through `stx.App` — `python app.py`, `uvicorn api:api`, or a FastAPI
   mount — injects the polyfill automatically (verified with WebKit 17.4 on
-  Streamlit 1.60.0, 1.67.0 and 1.69.0: all 44 kinds mount and interactions
+  Streamlit 1.60.0, 1.67.0 and 1.69.0: all 47 kinds mount and interactions
   commit). The same polyfill is applied to plain `st.App` through
   `stx.standard_middleware()` (or `stx.browser_compat_middleware()`), so the
   reverse topology (`streamlit run examples/showcase_asgi.py`) renders on
@@ -348,7 +422,7 @@ leaves a blank page. `stx`'s components do not need those helpers.
 
 ### Mounting in FastAPI
 
-**Topology: FastAPI owns `/`** — install `"streamlit-stx[app]>=1.1.2"` and
+**Topology: FastAPI owns `/`** — install `"streamlit-stx[app]>=1.3.0"` and
 mount Streamlit inside FastAPI with `api.mount("/", streamlit_app)`. Step-by-step
 walkthrough in [`docs/mounting-and-multipage.md`](docs/mounting-and-multipage.md).
 
@@ -397,7 +471,7 @@ uvicorn api:api --port 8501
   without a script run context and logging `missing ScriptRunContext`
   warnings. Keep the page (`app.py`) and wrapper (`api.py`) in separate files
   so `streamlit run app.py` and `uvicorn api:api` both stay clean.
-- Complete runnable versions: `examples/showcase_api.py` (all 44 kinds plus
+- Complete runnable versions: `examples/showcase_api.py` (all 47 kinds plus
   `/api/health` and `/api/items` with a real `_load_items()` helper) and
   `examples/api_app.py`. `python examples/showcase_api.py` serves both the API
   and the mounted app using `PORT` (default 8501); `python examples/api_app.py`
@@ -476,7 +550,7 @@ python asgi_app.py                   # or uvicorn asgi_app:app --port 8501
 - FastAPI stays optional (`pip install "streamlit-stx[app]"`); without it the
   page and `/healthz` still work with no API routes.
 - Complete runnable example: [`examples/showcase_asgi.py`](examples/showcase_asgi.py)
-  (44-kind showcase + `/api/health` + `/api/items`, using
+  (47-kind showcase + `/api/health` + `/api/items`, using
   `streamlit_app.mount("/", api)`). `examples/showcase.py` stays a plain
   script, so `streamlit run examples/showcase.py` remains UI-only and
   warning-free.
@@ -532,8 +606,10 @@ that. Open `https://<app>.streamlit.app/~/+/docs` instead. Starting in `1.2.0`,
 both `streamlit_app.mount("/", api)` and `api.mount("/", streamlit_app)`
 automatically wire `stx.CloudProxyMiddleware`, making stock FastAPI `/docs`
 and OAuth2/`HTTPBearer` auth prefix-aware and Cloud-proxy-safe under `/~/+/docs`.
-See [`docs/community-cloud.md`](docs/community-cloud.md) for details and the
-optional manual `/docs` recipe.
+See [`docs/community-cloud.md`](docs/community-cloud.md) for the URL map and
+optional manual `/docs` recipe, [`docs/fastapi-auth.md`](docs/fastapi-auth.md)
+for JWT/OAuth2/`HTTPBearer` auth and the Cloud query-token channel, and
+[`docs/deployment.md`](docs/deployment.md) for Docker/Nginx/TLS self-hosting.
 
 Community Cloud does not officially document ASGI hosting, so verify on
 deploy; both topologies are verified locally with `streamlit run` on 1.60.0,
@@ -541,13 +617,13 @@ deploy; both topologies are verified locally with `streamlit run` on 1.60.0,
 
 | Host | Entrypoint | What works |
 | --- | --- | --- |
-| **Streamlit Community Cloud (Streamlit parent)** | ASGI main file with a top-level `streamlit_app = st.App(...)` assignment (e.g. `examples/showcase_asgi.py`), Streamlit 1.60+ (verified 1.60.0, 1.67.0, 1.69.0) | App routes under the Cloud `/~/+/` prefix: Streamlit UI at `/~/+/`, `stx.*` components/themes, FastAPI routes (`/~/+/api/health`, `/~/+/api/items`) via `streamlit_app.mount("/", api)`, Swagger UI (`/~/+/docs` with prefix-aware docs), `/~/+/healthz`, and the Safari < 18.4 polyfill. |
-| **Streamlit Community Cloud (FastAPI parent)** | ASGI main file with a top-level `api = FastAPI(...)` assignment and `api.mount("/", streamlit_app)` (e.g. `examples/showcase_api.py`), Streamlit 1.60+ (verified 1.60.0, 1.67.0, 1.69.0) | App routes under the Cloud `/~/+/` prefix: Streamlit UI at `/~/+/`, `stx.*` components/themes, FastAPI routes (`/~/+/api/*`), Swagger UI (`/~/+/docs` with prefix-aware docs), `/~/+/healthz`, and `stx.App`'s Safari < 18.4 polyfill. |
+| **Streamlit Community Cloud (Streamlit parent)** | ASGI main file with a top-level `streamlit_app = st.App(...)` assignment (e.g. `examples/showcase_asgi.py`), Streamlit 1.60+ (verified 1.60.0, 1.67.0, 1.69.0) | App routes under the Cloud `/~/+/` prefix: Streamlit UI at `/~/+/`, `stx.*` components/themes, FastAPI routes (`/~/+/api/health`, `/~/+/api/items`) via `streamlit_app.mount("/", api)`, Swagger UI (`/~/+/docs`, prefix-aware automatically from 1.2.0), `/~/+/healthz`, and the Safari < 18.4 polyfill. |
+| **Streamlit Community Cloud (FastAPI parent)** | ASGI main file with a top-level `api = FastAPI(...)` assignment and `api.mount("/", streamlit_app)` (e.g. `examples/showcase_api.py`), Streamlit 1.60+ (verified 1.60.0, 1.67.0, 1.69.0) | App routes under the Cloud `/~/+/` prefix: Streamlit UI at `/~/+/`, `stx.*` components/themes, FastAPI routes (`/~/+/api/*`), Swagger UI (`/~/+/docs`, prefix-aware automatically from 1.2.0), `/~/+/healthz`, and `stx.App`'s Safari < 18.4 polyfill. |
 | **Streamlit Community Cloud (UI-only fallback)** | plain Streamlit script (`app.py`) via `streamlit run app.py` | All `stx.*` components, themes and auto-mount (under `/~/+/`). No FastAPI routes, Swagger UI, `/healthz`, security headers or polyfill. Pin `streamlit>=1.60,<1.68` in `requirements.txt` for Safari before 18.4 (1.67.0 is the newest plain shell that works without a polyfill). |
 | **Self-hosted / EC2 / Docker / local** | `uvicorn asgi_app:app --host 0.0.0.0 --port 8501` / `python asgi_app.py` (Streamlit parent, `streamlit_app.mount("/", api)`) or `uvicorn api:api --host 0.0.0.0 --port 8501` / `python api.py` (FastAPI parent, `api.mount("/", streamlit_app)`) | Everything, fully supported and documented: `/`, `/api/*`, Swagger UI at `/docs`, `/healthz`, security headers and the Safari polyfill. |
 
 - **Community Cloud (either topology):** install the `[app]` extra
-  (`pip install "streamlit-stx[app]>=1.2.0"`, which adds FastAPI; uvicorn ships
+  (`pip install "streamlit-stx[app]>=1.3.0"`, which adds FastAPI; uvicorn ships
   with Streamlit), keep the page (`app.py`) separate from the ASGI wrapper,
   and set the Community Cloud main file to the wrapper
   ([`examples/showcase_asgi.py`](examples/showcase_asgi.py) or
@@ -556,8 +632,9 @@ deploy; both topologies are verified locally with `streamlit run` on 1.60.0,
   `streamlit run examples/showcase_api.py` both serve `/`, `/api/health`,
   `/api/items`, `/docs`, `/openapi.json`, `/healthz` and `/_stcore/health`
   (all 200); both pages render on Safari 17.4 WebKit via the polyfill. On
-  Community Cloud use the `/~/+/`-prefixed URLs and prefix-aware docs from
-  [`docs/community-cloud.md`](docs/community-cloud.md). If Community Cloud does
+  Community Cloud use the `/~/+/`-prefixed URLs; both mount topologies wire
+  `CloudProxyMiddleware` automatically, so `/~/+/docs` is prefix-aware out of
+  the box (details in [`docs/community-cloud.md`](docs/community-cloud.md)). If Community Cloud does
   not accept an ASGI main file, fall back to a plain script there and
   self-host FastAPI.
 - **UI-only Community Cloud / plain `streamlit run`:** use a plain Streamlit
@@ -566,7 +643,9 @@ deploy; both topologies are verified locally with `streamlit run` on 1.60.0,
   serve FastAPI routes or the stx middleware. For Safari before 18.4, pin
   Streamlit in `requirements.txt`: `streamlit>=1.60,<1.68` (all `stx.*`
   components work on 1.60+).
-- **Self-hosted:** install the `[app]` extra and choose either wrapper. Run
+- **Self-hosted:** install the `[app]` extra and choose either wrapper (full
+  Docker, Nginx/TLS and scaling guidance: [`docs/deployment.md`](docs/deployment.md)).
+  Run
   `uvicorn asgi_app:app --host 0.0.0.0 --port 8501` (or `python asgi_app.py`)
   for the Streamlit parent with `streamlit_app.mount("/", api)`, or
   `uvicorn api:api --host 0.0.0.0 --port 8501` (or `python api.py`) for the
@@ -620,8 +699,8 @@ page.run()
   [`docs/mounting-and-multipage.md#mounting-a-multipage-app`](docs/mounting-and-multipage.md#mounting-a-multipage-app).
 - **Community Cloud:** every page URL carries the `/~/+/` prefix (`/~/+/`,
   `/~/+/analytics`, `/~/+/settings`); unprefixed page paths return the Cloud
-  shell. Swagger UI stays at `/~/+/docs` with prefix-aware docs, and FastAPI
-  routes at `/~/+/api/*`.
+  shell. Swagger UI stays at `/~/+/docs` (prefix-aware automatically from
+  1.2.0) and FastAPI routes at `/~/+/api/*`.
 - Name the pages directory `app_pages/`, not `pages/` (which triggers
   Streamlit's legacy auto-discovery). Add one `st.Page(...)` per file with a
   unique `url_path` (or filename).
@@ -655,23 +734,27 @@ page.run()
 
 Verified locally (macOS 12.7.6, Intel i7-4770HQ, Node 24.22.3, pnpm 11.0.9):
 
-- **Python tests**: 231 passed on Python 3.13.5 / Streamlit 1.69.0; 228
-  passed with 3 skipped (callable-entrypoint live tests) on Streamlit 1.67.0
-  and 1.60.0 (`pytest -q`). Covers
-  bare-mode silence, auto-mount, asset manifest resolution, `stx.App`
-  in-process and live-server tests (script path, callable, health, headers,
-  injected browser-compat script), the plain-`st.App` helpers and
-  reverse-topology example (AST discovery, live `uvicorn` and live
-  `streamlit run`), FastAPI-mounted showcase and multipage examples, native
-  multipage page switching (including all three pages in
-  `examples/multipage/`), validation, CLI and example smoke tests.
-- **Frontend tests**: 192 passed across 11 files (`pnpm test`), `pnpm typecheck`
+- **Python tests**: 252 passed on Python 3.13.5 / Streamlit 1.69.0 (`pytest
+  -q`). Streamlit 1.67.0 and 1.60.0 were last run on 1.1.2 (228 passed, 3
+  callable-entrypoint live tests skipped) and were not re-run for 1.3.0. The
+  1.3.0 suite covers bare-mode silence, auto-mount, asset manifest resolution,
+  `stx.App` in-process and live-server tests (script path, callable, health,
+  headers, injected browser-compat script), `CloudProxyMiddleware` across both
+  mount topologies (including a Cloud `/~/+/` proxy emulator and Node `vm`
+  Swagger-shim test), the plain-`st.App` helpers and reverse-topology example
+  (AST discovery, live `uvicorn` and live `streamlit run`), FastAPI-mounted
+  showcase and multipage examples, native multipage page switching (including
+  all three pages in `examples/multipage/`), `stx.stepper`, validation, CLI
+  (including the unrelated-`stx` distribution warning) and example smoke tests.
+- **Frontend tests**: 206 passed across 11 files (`pnpm test`), `pnpm typecheck`
   clean, production build succeeds.
-- **Real-browser E2E**: 20/20 scenarios passed in Chromium via Playwright on
-  Python 3.13.5 / Streamlit 1.69.0 — all 44 kinds render, theme switching with
-  0 reruns, reload persistence, dialog/command palette/select/combobox/chips/
-  FilterBar/DataGrid rerun counts, toast lifecycle, zero-call auto-mount,
-  axe-core structural scan (with `color-contrast` and `region` disabled — see
+- **Real-browser E2E**: 22/22 scenarios passed in Chromium via Playwright on
+  Python 3.13.5 / Streamlit 1.69.0 — all 47 frontend kinds render, the styled
+  inline HTML+CSS boot loader is verified with separately delayed CSS/JS, the
+  `extra-streamlit-components` compatibility components work end to end, theme
+  switching costs 0 reruns, reload persistence holds, dialog/command palette/
+  select/combobox/chips/FilterBar/DataGrid rerun counts match, toast lifecycle
+  and zero-call auto-mount pass, axe-core structural scan (with `color-contrast` and `region` disabled — see
   limitations), `stx.App` health and headers, FastAPI-mounted showcase and
   multipage routes, multipage navigation with persistent theme and shared
   session state, deep linking, zero console/kit errors on normal flows and all
@@ -685,30 +768,32 @@ Verified locally (macOS 12.7.6, Intel i7-4770HQ, Node 24.22.3, pnpm 11.0.9):
   an sdist `AppTest` smoke run.
   Releases are uploaded manually with `twine` (no CI/CD workflow is included);
   the published PyPI release was installed from PyPI in a clean venv and
-  smoke-tested (`stx info`, `AppTest` auto-mount).
+  smoke-tested (`stx info`, `AppTest` auto-mount). The 1.3.0 wheel, sdist and
+  PyPI release are smoke-tested the same way.
 - **Older Safari / WebKit**: Playwright WebKit 17.4 (the Safari 17.x engine,
-  Playwright 1.45.3) rendered the full 44-kind showcase, mounted all 44
-  component roots and committed a button click (1 rerun, no console/page
-  errors) for plain `streamlit run app.py` on Streamlit 1.60.0 and 1.67.0
-  (1.69.0's own shell lacks the polyfill and fails without stx middleware),
-  and for both full-stack topologies with the injected polyfill on Streamlit
-  1.60.0, 1.67.0 and 1.69.0 — `api.py` (`api.mount("/", streamlit_app)`) and
-  the reverse `showcase_asgi.py` / `asgi_app.py` (plain `st.App` +
+  Playwright 1.45.3) rendered the full 44-kind showcase (the last WebKit run,
+  on 1.1.2; not re-run for 1.3.0), mounted all 44 component roots and
+  committed a button click (1 rerun, no console/page errors) for plain
+  `streamlit run app.py` on Streamlit 1.60.0 and 1.67.0 (1.69.0's own shell
+  lacks the polyfill and fails without stx middleware), and for both
+  full-stack topologies with the injected polyfill on Streamlit 1.60.0, 1.67.0
+  and 1.69.0 — `api.py` (`api.mount("/", streamlit_app)`) and the reverse
+  `showcase_asgi.py` / `asgi_app.py` (plain `st.App` +
   `stx.standard_middleware()` with `streamlit_app.mount("/", api)`). Chromium
   on the same servers: zero console errors.
 
 Not verified yet (be honest):
 
 - Python 3.12 and 3.14, and Streamlit versions other than 1.60.0, 1.67.0 and
-  1.69.0 for 1.1.2 (there is no CI matrix; only macOS 12.7.6 was used
-  locally).
+  1.69.0 for 1.3.0 (the 1.3.0 suite was run on 1.69.0 only; there is no CI
+  matrix, and only macOS 12.7.6 was used locally).
 - Windows and Linux desktops (the E2E script includes Linux Chrome paths, but
   only macOS was run locally).
 - Screen-reader testing and full WCAG conformance: the axe scan is a
   structural scan; `color-contrast` is disabled because some muted theme tokens
   fall below 4.5:1 (e.g. Nord `#6d727c` ≈ 3.96–4.19:1). See
   [`docs/capabilities-and-limitations.md`](docs/capabilities-and-limitations.md).
-- The full 20-scenario E2E suite ran in Chromium; WebKit was checked with the
+- The full 22-scenario E2E suite ran in Chromium; WebKit was checked with the
   focused showcase smoke above, not the whole suite. Firefox, mobile devices,
   production load and multi-user stress were not tested.
 
@@ -717,7 +802,21 @@ Not verified yet (be honest):
 - [Mounting & multipage guide](docs/mounting-and-multipage.md) — step-by-step
   tutorials, topologies, multipage mounting and troubleshooting
 - [Streamlit Community Cloud guide](docs/community-cloud.md) — `/~/+/` URLs,
-  Swagger UI at `/~/+/docs`, prefix-aware docs recipe, deploy checklist
+  automatic `/~/+/docs` from 1.2.0, manual recipe, deploy checklist
+- [Product-scale Streamlit + FastAPI](docs/product-scale-fastapi.md) — Streamlit's
+  batteries-included positioning, where stx fits, architecture, component map
+  and an honest answer to "will it scale?"
+- [FastAPI auth guide](docs/fastapi-auth.md) — JWT/OAuth2/`HTTPBearer`, the
+  Cloud query-token channel and `CloudProxyMiddleware` behavior
+- [Self-hosted deployment guide](docs/deployment.md) — uvicorn, Docker,
+  Nginx/TLS, health checks, scaling and security checklist
+- [Testing guide](docs/testing.md) — `AppTest`, payload assertions, Playwright
+  E2E and the repository test commands
+- [AI chat guide](docs/ai-chat.md) — chat UI, streaming, prompt chips,
+  thinking blocks, filters and production notes
+- [`extra-streamlit-components` parity and migration](docs/migrating-extra-streamlit-components.md)
+  — drop-in Router, CookieManager, TabBar, StepperBar and BouncingImage,
+  behavior differences and install-name warnings
 - [Components reference](docs/components.md)
 - [Theming](docs/theming.md)
 - [Architecture](docs/architecture.md)
@@ -733,7 +832,7 @@ Not verified yet (be honest):
 ```bash
 # Python (uv recommended; pip works too)
 uv venv .venv && uv pip install --python .venv/bin/python -e ".[dev]"
-.venv/bin/ruff check src tests scripts examples
+.venv/bin/ruff check src tests scripts examples cookbook
 .venv/bin/pytest -q
 
 # Frontend (only if you change src/stx/frontend/src)

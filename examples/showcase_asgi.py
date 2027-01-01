@@ -16,7 +16,7 @@ Then try::
     curl -s http://localhost:8501/api/health     # FastAPI route
     curl -s http://localhost:8501/api/items      # FastAPI route
     curl -i http://localhost:8501/healthz        # stx health JSON + headers
-    # open http://localhost:8501/ for the 44-kind showcase page
+    # open http://localhost:8501/ for the 45-kind showcase page
     # open http://localhost:8501/docs for Swagger UI
 
 ``examples/showcase.py`` stays a normal Streamlit script, so plain
@@ -40,7 +40,7 @@ routes (or their top-level prefixes, so ``/api/missing`` returns FastAPI's
 JSON 404) to FastAPI.
 
 FastAPI is optional (``pip install "streamlit-stx[app]"``, or pin
-``>=1.1.2``); without it the ``/api/*`` routes are absent and the page +
+``>=1.3.0``); without it the ``/api/*`` routes are absent and the page +
 ``/healthz`` still work.
 
 On Streamlit Community Cloud, open ``/~/+/docs`` (the public ``/docs`` is the

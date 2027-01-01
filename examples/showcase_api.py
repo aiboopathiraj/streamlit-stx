@@ -11,7 +11,7 @@ Then try::
     curl -i http://localhost:8501/healthz       # stx.App health JSON
     curl -s http://localhost:8501/api/health    # FastAPI route
     curl -s http://localhost:8501/api/items     # FastAPI route
-    # open http://localhost:8501/ for the 44-kind showcase page
+    # open http://localhost:8501/ for the 45-kind showcase page
 
 ``examples/showcase.py`` stays a normal Streamlit script, so
 ``streamlit run examples/showcase.py`` keeps working on every supported
@@ -28,7 +28,7 @@ mounts it on FastAPI:
   path reaches Streamlit.
 
 FastAPI is optional (``pip install "streamlit-stx[app]"``, or pin
-``>=1.1.2``); without it, ``python examples/showcase_api.py`` starts the
+``>=1.3.0``); without it, ``python examples/showcase_api.py`` starts the
 standalone ``stx.App`` (health endpoint + showcase page) without the
 ``/api/*`` routes.
 

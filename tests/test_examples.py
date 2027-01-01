@@ -28,7 +28,14 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXAMPLES = ROOT / "examples"
 pytestmark = pytest.mark.skipif(not EXAMPLES.is_dir(), reason="examples/ not available")
 
-STREAMLIT_RUN_EXAMPLES = ["quickstart.py", "showcase.py", "dashboard.py", "settings.py", "ai_chat.py"]
+STREAMLIT_RUN_EXAMPLES = [
+    "quickstart.py",
+    "showcase.py",
+    "dashboard.py",
+    "settings.py",
+    "ai_chat.py",
+    "extras_compat.py",
+]
 
 
 @pytest.mark.parametrize("name", STREAMLIT_RUN_EXAMPLES)

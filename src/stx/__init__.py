@@ -17,7 +17,7 @@ and ``st.App``. See the README and docs/ for the full API.
 
 from __future__ import annotations
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 
 from . import theme as theme  # noqa: E402
 from .app import (  # noqa: E402
@@ -41,6 +41,7 @@ from .components import (
     badge,
     bento_card,
     bento_grid,
+    bouncing_image,
     button,
     card,
     checkbox,
@@ -69,6 +70,7 @@ from .components import (
     sheet,
     skeleton,
     slider,
+    stepper,
     switch,
     tabs,
     textarea,
@@ -77,6 +79,13 @@ from .components import (
     thinking_block,
     toggle_group,
     tooltip,
+)
+from .extras import (
+    CookieManager,
+    Router,
+    TabBarItemData,
+    stepper_bar,
+    tab_bar,
 )
 from .runtime import debug, rerun_badge, setup, setup_state, theme_names, toast
 from .theme import (
@@ -95,6 +104,9 @@ __all__ = [
     "DEFAULT_THEME",
     "App",
     "CloudProxyMiddleware",
+    "CookieManager",
+    "Router",
+    "TabBarItemData",
     "__version__",
     "accordion",
     "alert",
@@ -103,6 +115,7 @@ __all__ = [
     "badge",
     "bento_card",
     "bento_grid",
+    "bouncing_image",
     "browser_compat_middleware",
     "button",
     "card",
@@ -146,9 +159,12 @@ __all__ = [
     "slider",
     "standard_middleware",
     "standard_routes",
+    "stepper",
+    "stepper_bar",
     "streamlit_theme_options",
     "streamlit_theme_toml",
     "switch",
+    "tab_bar",
     "tabs",
     "textarea",
     "theme",

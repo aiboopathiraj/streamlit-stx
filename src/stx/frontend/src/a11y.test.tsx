@@ -45,6 +45,9 @@ describe("accessibility (axe-core, jsdom)", () => {
     renderKit("tabs", {
       props: { label: "Sections", items: [{ label: "Overview", value: "a" }, { label: "Usage", value: "b" }] },
     })
+    renderKit("stepper", {
+      props: { label: "Checkout", value: "plan", items: [{ label: "Account", value: "account" }, { label: "Plan", value: "plan" }] },
+    })
     renderKit("accordion", {
       props: {
         items: [
@@ -59,6 +62,10 @@ describe("accessibility (axe-core, jsdom)", () => {
     renderKit("progress", { props: { label: "Upload", value: 70 } })
     renderKit("empty_state", { props: { title: "Nothing yet", description: "Create the first item.", action_label: "New item" } })
     renderKit("json_viewer", { props: { title: "Payload", data: { ok: true, count: 2 } } })
+    renderKit("bouncing_image", {
+      props: { src: "https://example.com/logo.png", animate: false, height: 80, width: 120, alt: "Product logo" },
+    })
+    renderKit("cookie_manager", { props: { method: "getAll" }, state: { cookies: {} } })
     await scan("display + disclosure")
   })
 

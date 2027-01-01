@@ -1,6 +1,6 @@
 import { fireEvent, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import { q, qa, renderKit } from "@/test/helpers"
 
 describe("TabsKit", () => {
@@ -57,6 +57,58 @@ describe("TabsKit", () => {
   it("renders an empty list without crashing", () => {
     const { container } = renderKit("tabs", { props: {} })
     expect(container.querySelectorAll('[role="tab"]')).toHaveLength(0)
+  })
+})
+
+describe("StepperKit", () => {
+  const items = [
+    { label: "Account", value: "account", description: "Your details" },
+    { label: "Plan", value: "plan", description: "Choose a tier" },
+    { label: "Review", value: "review", disabled: true },
+  ]
+
+  it("marks complete/current/upcoming steps and commits clicks", async () => {
+    const user = userEvent.setup()
+    const { container, setStateValue } = renderKit("stepper", {
+      props: { items, value: "plan", label: "Checkout" },
+      state: { value: "plan" },
+    })
+    expect(screen.getByRole("navigation", { name: "Checkout" })).toBeInTheDocument()
+    expect(q(container, '[data-stx-step="account"]')).toHaveAttribute("data-state", "complete")
+    expect(q(container, '[data-stx-step="plan"]')).toHaveAttribute("data-state", "current")
+    expect(q(container, '[data-stx-step="review"]')).toHaveAttribute("data-state", "upcoming")
+    expect(q(container, '[data-stx-step-button="plan"]')).toHaveAttribute("aria-current", "step")
+    expect(q(container, '[data-stx-step-button="review"]')).toBeDisabled()
+    await user.click(q(container, '[data-stx-step-button="account"]'))
+    expect(setStateValue).toHaveBeenCalledWith("value", "account")
+    expect(q(container, '[data-stx-step="account"]')).toHaveAttribute("data-state", "current")
+    expect(q(container, '[data-stx-step="plan"]')).toHaveAttribute("data-state", "upcoming")
+  })
+
+  it("does not commit when clickable is false or the step is already active", async () => {
+    const user = userEvent.setup()
+    const locked = renderKit("stepper", {
+      props: { items, value: "account", clickable: false },
+      state: { value: "account" },
+    })
+    expect(q(locked.container, '[data-stx-step-button="plan"]')).toBeDisabled()
+    await user.click(q(locked.container, '[data-stx-step-button="account"]'))
+    expect(locked.setStateValue).not.toHaveBeenCalled()
+    locked.unmount()
+
+    const active = renderKit("stepper", {
+      props: { items, value: "account" },
+      state: { value: "account" },
+    })
+    await user.click(q(active.container, '[data-stx-step-button="account"]'))
+    expect(active.setStateValue).not.toHaveBeenCalled()
+  })
+
+  it("falls back to the first step and handles an empty list", () => {
+    const { container } = renderKit("stepper", { props: { items } })
+    expect(q(container, '[data-stx-step="account"]')).toHaveAttribute("data-state", "current")
+    const empty = renderKit("stepper", { props: { items: [] } })
+    expect(empty.container.querySelector("[data-stx-stepper]")).toHaveAttribute("data-empty", "true")
   })
 })
 
@@ -330,3 +382,126 @@ describe("AI components", () => {
 
 // Keep fireEvent referenced for future timer-based tests.
 void fireEvent
+
+
+describe("StepperKit linear sequence", () => {
+  const items = [
+    { label: "Ready", value: "0" },
+    { label: "Get Set", value: "1" },
+    { label: "Go", value: "2" },
+  ]
+
+  it("allows only the next step and earlier steps when linear is true", async () => {
+    const user = userEvent.setup()
+    const { container, setStateValue } = renderKit("stepper", {
+      props: { items, value: "0", linear: true },
+      state: { value: "0" },
+    })
+    expect(q(container, '[data-stx-step-button="0"]')).not.toBeDisabled()
+    expect(q(container, '[data-stx-step-button="1"]')).not.toBeDisabled()
+    expect(q(container, '[data-stx-step-button="2"]')).toBeDisabled()
+    await user.click(q(container, '[data-stx-step-button="2"]'))
+    expect(setStateValue).not.toHaveBeenCalled()
+
+    setStateValue.mockClear()
+    const midway = renderKit("stepper", {
+      props: { items, value: "1", linear: true },
+      state: { value: "1" },
+    })
+    expect(q(midway.container, '[data-stx-step-button="0"]')).not.toBeDisabled()
+    expect(q(midway.container, '[data-stx-step-button="2"]')).not.toBeDisabled()
+    await user.click(q(midway.container, '[data-stx-step-button="2"]'))
+    expect(midway.setStateValue).toHaveBeenCalledWith("value", "2")
+  })
+})
+
+describe("BouncingImageKit", () => {
+  it("renders a sized image with bounce animation when animate is true", () => {
+    const { container } = renderKit("bouncing_image", {
+      props: {
+        src: "https://example.com/logo.png",
+        animate: true,
+        animation_time: 1200,
+        height: 180,
+        width: 320,
+        alt: "Logo",
+      },
+    })
+    const img = q<HTMLImageElement>(container, "img")
+    expect(img).toHaveAttribute("src", "https://example.com/logo.png")
+    expect(img).toHaveAttribute("alt", "Logo")
+    expect(img).toHaveAttribute("width", "320")
+    expect(img).toHaveAttribute("height", "180")
+    expect(img).toHaveClass("stx-bouncing-image")
+    expect(img.style.animationDuration).toBe("1200ms")
+    expect(q(container, "[data-stx-bouncing-image]")).toHaveAttribute("data-animate", "true")
+  })
+
+  it("is static when animate is false and handles an empty source", () => {
+    const { container } = renderKit("bouncing_image", {
+      props: { src: "data:image/png;base64,AAAA", animate: false, height: 80, width: 120 },
+    })
+    const img = q<HTMLImageElement>(container, "img")
+    expect(img).toHaveClass("stx-bouncing-image-static")
+    expect(img.style.animationDuration).toBe("")
+    const empty = renderKit("bouncing_image", { props: { src: "" } })
+    expect(empty.container.querySelector("[data-stx-bouncing-image]")).toHaveAttribute("data-empty", "true")
+  })
+})
+
+describe("CookieManagerKit", () => {
+  function clearCookies() {
+    for (const part of document.cookie.split(";")) {
+      const name = part.split("=")[0]?.trim()
+      if (name) document.cookie = `${name}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0`
+    }
+  }
+
+  beforeEach(() => {
+    clearCookies()
+  })
+
+  it("reads and parses all readable cookies for getAll", () => {
+    document.cookie = "plain=hello; Path=/"
+    document.cookie = "count=42; Path=/"
+    document.cookie = "flag=true; Path=/"
+    const { container, setStateValue } = renderKit("cookie_manager", {
+      props: { method: "getAll" },
+      state: { cookies: {} },
+    })
+    const root = q(container, "[data-stx-cookie-manager]")
+    expect(root).toHaveAttribute("hidden")
+    expect(setStateValue).toHaveBeenCalledWith("cookies", { plain: "hello", count: 42, flag: true })
+  })
+
+  it("sets, encodes and deletes cookies", () => {
+    const setting = renderKit("cookie_manager", {
+      props: {
+        method: "set",
+        cookie: "session",
+        value: "a b",
+        options: { path: "/", same_site: "strict", expires: "2030-01-01T00:00:00Z" },
+      },
+      state: { cookies: {} },
+    })
+    expect(document.cookie).toContain("session=a%20b")
+    expect(setting.setStateValue).toHaveBeenCalledWith("cookies", { session: "a b" })
+    setting.unmount()
+
+    const deleting = renderKit("cookie_manager", {
+      props: { method: "delete", cookie: "session", options: { path: "/" } },
+      state: { cookies: { session: "a b" } },
+    })
+    expect(document.cookie).not.toContain("session=")
+    expect(deleting.setStateValue).toHaveBeenCalledWith("cookies", {})
+  })
+
+  it("does not loop when the stored cookie map already matches", () => {
+    document.cookie = "theme=nord; Path=/"
+    const { setStateValue } = renderKit("cookie_manager", {
+      props: { method: "getAll" },
+      state: { cookies: { theme: "nord" } },
+    })
+    expect(setStateValue).not.toHaveBeenCalled()
+  })
+})

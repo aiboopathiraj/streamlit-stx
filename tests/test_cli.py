@@ -145,8 +145,32 @@ def test_info_human_and_json(capsys: pytest.CaptureFixture[str]) -> None:
     assert data["has_st_App"] is hasattr(st, "App")
     assert set(data["frontend_assets"]) == {"runtime-*.js", "kit-*.js", "style-*.css"}
     assert all(len(files) == 1 for files in data["frontend_assets"].values())
-    assert len(data["components"]) == 43
+    assert len(data["components"]) == 45
     assert "filter_bar" in data["components"]
+    assert "stepper" in data["components"]
+    assert "bouncing_image" in data["components"]
+    assert data["unrelated_stx_distribution"] is None
+
+
+def test_info_warns_about_unrelated_stx_distribution(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    class FakeDist:
+        version = "0.1.11"
+
+    monkeypatch.setattr(
+        cli.importlib.metadata,
+        "distribution",
+        lambda name: FakeDist() if name == "stx" else (_ for _ in ()).throw(AssertionError(name)),
+    )
+    assert cli.main(["info"]) == 0
+    out = capsys.readouterr().out
+    assert "unrelated PyPI package `stx` 0.1.11 is installed" in out
+    assert "pip uninstall stx" in out
+
+    assert cli.main(["info", "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["unrelated_stx_distribution"] == "0.1.11"
 
 
 def test_info_warns_when_assets_are_missing(

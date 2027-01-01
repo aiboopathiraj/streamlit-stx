@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
 import json
 import sys
 from pathlib import Path
@@ -117,6 +118,20 @@ def _theme_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def _unrelated_stx_distribution() -> str | None:
+    """Return the version of the unrelated PyPI ``stx`` package if installed.
+
+    The framework is published as ``streamlit-stx`` and imports as ``stx``.
+    A different project named ``stx`` (STX Language) also installs a top-level
+    ``stx`` module, so having both distributions in one environment is unsafe.
+    """
+    try:
+        dist = importlib.metadata.distribution("stx")
+    except importlib.metadata.PackageNotFoundError:
+        return None
+    return str(dist.version)
+
+
 def _info(args: argparse.Namespace) -> int:
     try:
         import streamlit as st
@@ -127,6 +142,7 @@ def _info(args: argparse.Namespace) -> int:
         streamlit_version = f"unavailable ({exc})"
         has_app = False
     assets = _renderer.asset_status()
+    stx_dist = _unrelated_stx_distribution()
     data: dict[str, Any] = {
         "streamlit_stx": __version__,
         "python": sys.version.split()[0],
@@ -136,6 +152,7 @@ def _info(args: argparse.Namespace) -> int:
         "frontend_assets": assets,
         "asset_dir": str(_renderer.DIST_DIR),
         "components": sorted(_renderer_components()),
+        "unrelated_stx_distribution": stx_dist,
     }
     if args.json:
         print(json.dumps(data, indent=2))
@@ -145,6 +162,12 @@ def _info(args: argparse.Namespace) -> int:
     print(f"  Streamlit:        {data['streamlit']} (st.App available: {data['has_st_App']})")
     print(f"  Bundled themes:   {data['themes']}")
     print(f"  Frontend assets:  {data['asset_dir']}")
+    if stx_dist is not None:
+        print(
+            f"  WARNING: unrelated PyPI package `stx` {stx_dist} is installed. "
+            "It shares the `stx` import name with `streamlit-stx`."
+        )
+        print("  Uninstall it with `pip uninstall stx` and keep only `streamlit-stx`.")
     missing = [pattern for pattern, files in assets.items() if len(files) != 1]
     if missing:
         print(f"  WARNING: missing or ambiguous assets: {', '.join(missing)}")

@@ -1,0 +1,99 @@
+# LinkedIn Post Options — `streamlit-stx` (`v1.3.0`) + Cookbook (`cookbook/cookbook.pdf`)
+
+> **How to publish as a LinkedIn Document Carousel:**
+> 1. Click **Start a post** on LinkedIn → **Add a document** → select **`cookbook/cookbook.pdf`** (`36 pages`).
+> 2. Suggested Document Title: **`The streamlit-stx Cookbook (v1.3.0) — 14 Tested Recipes, 66 Themes & FastAPI Mounts`**
+> 3. The PDF is committed at `cookbook/cookbook.pdf` on `main`: link it as `https://github.com/aiboopathiraj/streamlit-stx/blob/main/cookbook/cookbook.pdf`.
+
+---
+
+## Option 1 — Full Launch Post (Best with `cookbook/cookbook.pdf` attached as LinkedIn Document)
+
+```text
+I shipped streamlit-stx 1.3.0 — and put together a 36-page visual Cookbook to go with it. 📘
+
+streamlit-stx (import stx) is a standalone extension kit for Streamlit 1.60+ on Python 3.11+, on the stable 1.x line (Production/Stable classifier):
+
+• 44 component functions (46 public UI functions) — TanStack DataGrid, FilterBar, command palette, dialogs, tabs, stepper, metric/bento cards, bouncing_image, AI chat shells and more; 47 frontend kinds in one prebuilt bundle
+• 66 switchable themes (35 DaisyUI + 31 curated) that restyle in the browser cleanly
+• Zero-call auto-mount — calling your first stx.* component mounts the ≈1.3 kB runtime automatically (no init, no config file, no Node.js required)
+• A real styled loading screen — inline HTML + critical CSS (spinner + accessible status) ships with every mount and stays until the kit stylesheet and React are ready; no unstyled HTML flash, and a styled error if CSS fails
+• extra-streamlit-components parity — drop-in Router, CookieManager, TabBarItemData/tab_bar, stepper_bar and bouncing_image: switch `import extra_streamlit_components as stx` to `import stx`
+• Public APIs only — no patched Streamlit internals, so native widgets keep working right next to stx
+• Streamlit-first + FastAPI seam — stx stays inside Streamlit's batteries-included model and makes the product-scale API seam easier: symmetric ASGI mounting (`api.mount("/", streamlit_app)` or `streamlit_app.mount("/", api)`), CloudProxyMiddleware for stock Swagger/OAuth2 under Community Cloud's `/~/+/`, /healthz, security headers, AppTest/deployment/auth/testing/AI guides. Auth policy, data model, queues and ops remain yours.
+
+The part I care about most: minimal reruns, honestly.
+Theme switches, typing drafts, drafting multi-field filters, opening overlays, and sorting/filtering/paging a client-side DataGrid stay in the browser (0 reruns). Values that belong in Python commit once — FilterBar sends every changed field together in exactly 1 rerun. No "zero reruns" magic claims.
+
+Swipe through the attached 36-page Cookbook PDF (14 tested recipes + 4 field notes):
+quickstart → theming → settings forms → confirm dialogs → tabs/bento/empty states → FilterBar → client & server DataGrid → metrics → command palette → AI chat shell → native multipage → symmetric FastAPI mounts → debugging + rerun cheat sheet.
+
+My two favourite spreads: the 66-theme swatch gallery and the measured Chromium rerun bill table at the end.
+
+Honest test ledger (verified by hand on macOS 12.7.6, Python 3.13.5 / Streamlit 1.69.0 — no CI/CD matrix):
+• 252 Python tests passed; Streamlit 1.67.0 and 1.60.0 were last verified on 1.1.2 (228 passed + 3 skipped — the callable stx.App entrypoint tests need Streamlit 1.69+), not re-run for 1.3.0
+• 206 Vitest frontend tests across 11 files, typecheck clean, reproducible production build
+• 22/22 Playwright Chromium E2E scenarios covering all 47 frontend kinds, the styled loading screen with delayed CSS/JS, and extras compatibility; focused WebKit 17.4 showcase smokes were last run on 1.1.2
+• Limits, stated plainly: Linux, Windows, Firefox, mobile and Python 3.12/3.14 are untested; no CI workflow — full limits on page 35
+
+Install from PyPI:
+pip install streamlit-stx
+pip install "streamlit-stx[app]"   # adds the FastAPI mount extra
+
+▶️ 15-min video walkthrough: https://youtu.be/y-g38hxzCmk
+📦 PyPI: https://pypi.org/project/streamlit-stx/
+💻 GitHub: https://github.com/aiboopathiraj/streamlit-stx
+📘 Cookbook PDF: https://github.com/aiboopathiraj/streamlit-stx/blob/main/cookbook/cookbook.pdf
+
+#Streamlit #Python #OpenSource #DataApps #UI #streamlitstx
+```
+
+---
+
+## Option 2 — Tight High-Reach Post + First-Comment Links
+
+> Many creators keep external links out of the main post body and drop them in the first comment right after posting. Use Option 2 if you prefer a shorter hook with `cookbook/cookbook.pdf` attached directly to the post.
+
+```text
+Stop letting every filter click rerun your whole Python script.
+
+I released streamlit-stx 1.3.0 on PyPI — 44 React/Radix/Tailwind/DaisyUI component functions (46 public UI functions, 47 frontend kinds) and 66 themes built purely on Streamlit's public Components V2 API. Stable 1.x line, Python 3.11+, Streamlit 1.60+.
+
+What stays in the browser (0 Python reruns):
+→ Switching any of the 66 themes (localStorage + CSS variables)
+→ Typing drafts and drafting multi-field filters in stx.filter_bar
+→ Opening/closing dialogs, sheets, popovers, command palette
+→ Client-side DataGrid sort, filter, and pagination
+
+What crosses to Python (1 clean rerun):
+→ Applying FilterBar commits all fields together in 1 rerun
+→ Selecting a command, clicking a DataGrid row, or fetching a server page
+
+New in 1.3.0:
+• Styled inline HTML+CSS loading screen (never unstyled component HTML; styled error if CSS fails)
+• extra-streamlit-components parity: Router, CookieManager, TabBar, StepperBar, BouncingImage
+• stx.stepper, an stx info install-name collision guard, and full deployment/testing/auth/AI/product-scale guides
+
+Streamlit-first, FastAPI-ready: symmetric mounting, automatic CloudProxyMiddleware for /~/+/docs on Community Cloud, /healthz and security headers — with honest limits on auth, state and operations.
+
+Swipe the attached 36-page Cookbook PDF for 14 runnable recipes — including native st.navigation multipage and both FastAPI topologies.
+
+Tested by hand (no CI matrix): 252 Python tests + 206 Vitest + 22/22 Chromium E2E (all 47 frontend kinds). Streamlit 1.67.0/1.60.0 and WebKit 17.4 were last verified on 1.1.2. Limits are on page 35.
+
+pip install streamlit-stx
+
+Repo, PyPI, and 15-minute video walkthrough in the first comment 👇
+
+#Streamlit #Python #OpenSource #DataApps #WebDev
+```
+
+**First comment to paste immediately after Option 2:**
+
+```text
+Links for streamlit-stx (v1.3.0, MIT):
+
+▶️ 15-min YouTube walkthrough: https://youtu.be/y-g38hxzCmk
+📦 PyPI: https://pypi.org/project/streamlit-stx/
+💻 GitHub source & examples: https://github.com/aiboopathiraj/streamlit-stx
+📘 36-page Cookbook PDF: https://github.com/aiboopathiraj/streamlit-stx/blob/main/cookbook/cookbook.pdf
+```

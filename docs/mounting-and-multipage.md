@@ -12,7 +12,8 @@ for native Streamlit multipage apps.
 >   Cloud's own shell and never reaches your app. For the live demo:
 >   <https://prototype-app-dm3eviv6s8mwtoq8zuwk8a.streamlit.app/~/+/docs>.
 >   Locally or self-hosted, Swagger UI is simply `/docs`.
->   Details and the prefix-aware docs recipe: [`community-cloud.md`](community-cloud.md).
+>   Details, automatic `/~/+/docs` support (1.2.0+) and the manual recipe:
+  [`community-cloud.md`](community-cloud.md). Auth: [`fastapi-auth.md`](fastapi-auth.md).
 > - **Which `.mount()` call do I use?**
 >   Both are valid and symmetric:
 >   `streamlit_app.mount("/", api)` when Streamlit owns `/`, or
@@ -28,11 +29,11 @@ for native Streamlit multipage apps.
 | Multipage Streamlit app (with or without FastAPI) | either; mount the **multipage entrypoint** (`app.py`) once | same mount calls | [`examples/multipage/`](../examples/multipage) |
 | No FastAPI needed | plain Streamlit script | none | [`examples/quickstart.py`](../examples/quickstart.py) |
 
-Install the FastAPI extra when you mount FastAPI (1.1.2 is the latest release;
-1.1.1 predates `.mount()`):
+Install the FastAPI extra when you mount FastAPI (1.3.0 is the latest release;
+1.2.0 added automatic Cloud proxy support, 1.1.2 added `.mount()`):
 
 ```bash
-pip install "streamlit-stx[app]>=1.1.2"
+pip install "streamlit-stx[app]>=1.3.0"
 ```
 
 ## How mounting works
@@ -154,7 +155,7 @@ uvicorn asgi_app:app --port 8501    # plain ASGI server
 | `/` | Streamlit page (`app.py`) |
 | `/healthz` | `stx.standard_routes()` (JSON health + headers) |
 | `/api/health` | FastAPI |
-| `/docs`, `/openapi.json` | FastAPI (prefix-aware docs needed on Community Cloud) |
+| `/docs`, `/openapi.json` | FastAPI (prefix-aware automatically on Community Cloud from 1.2.0) |
 
 ## Tutorial 2 — add a Streamlit dashboard to a FastAPI app
 
@@ -220,11 +221,12 @@ topologies and is what the examples and Community Cloud guide assume.
 A non-root mount is also supported, for example
 `streamlit_app.mount("/api", api)`: Starlette strips `/api` before forwarding,
 so a FastAPI route declared as `/health` is served at `/api/health` and
-`/api/openapi.json` is the spec. Swagger UI moves to `/api/docs`; because
-FastAPI's stock Swagger page fetches root-relative URLs, use a prefix-aware
-docs page (the recipe in [`community-cloud.md`](community-cloud.md) already
-derives the base from `window.location.pathname`) if the docs page must load
-its spec from a sub-path. If unsure, use the root mount `"/"`.
+`/api/openapi.json` is the spec. Swagger UI moves to `/api/docs`;
+`CloudProxyMiddleware` (attached automatically from 1.2.0) rewrites stock
+FastAPI docs for the Cloud `/~/+/` prefix and sub-mounts, so no custom page is
+normally needed. For custom docs HTML or other reverse-proxy prefixes, use the
+prefix-aware recipe in [`community-cloud.md`](community-cloud.md) (it derives
+the base from `window.location.pathname`). If unsure, use the root mount `"/"`.
 
 ## Multipage apps
 
@@ -338,7 +340,8 @@ Multipage behaviours to know:
 - **Community Cloud.** Every app path gets the `/~/+/` prefix: the home entry
   is `/~/+/`, a page with `url_path="analytics"` is under `/~/+/analytics`
   (an unprefixed `/analytics` returns the Cloud shell), FastAPI routes are
-  `/~/+/api/*`, and Swagger UI is `/~/+/docs` with a prefix-aware docs page.
+  `/~/+/api/*`, and Swagger UI is `/~/+/docs` (prefix-aware automatically
+  from 1.2.0).
 - **Hard deep links.** Loading a page URL directly refreshes the page and keeps
   the stored theme. On Streamlit 1.60.0 and 1.69.0 the shell logs two benign
   `_stcore` 404 probes on that initial hard load; client-side navigation does
@@ -352,16 +355,18 @@ Community Cloud runs **only** `streamlit run <main file>` with your
 `st.App(...)`, `FastAPI(...)` or `Starlette(...)` assignment and serves it with
 uvicorn in-process on the single public port.
 
-1. Put `streamlit>=1.60,<1.70` and `streamlit-stx[app]>=1.2.0` in
+1. Put `streamlit>=1.60,<1.70` and `streamlit-stx[app]>=1.3.0` in
    `requirements.txt` (the `[app]` extra installs FastAPI; uvicorn ships with
-   Streamlit).
+   Streamlit). `>=1.2.0` also has the automatic Cloud middleware; `1.3.0` is the
+   latest release.
 2. Keep `app.py` as the page script and set the Community Cloud **Main file**
    to the ASGI wrapper: `asgi_app.py` (Streamlit parent) or `api.py` (FastAPI
    parent). Pointing Main file at the plain page runs UI-only with no API.
 3. On `streamlit-stx>=1.2.0`, both topologies automatically wire
    `CloudProxyMiddleware` so stock FastAPI `/docs` and OAuth2/`HTTPBearer` work
-   under `/~/+/docs` out of the box (for `1.1.2` or custom HTML docs, see
-   [`community-cloud.md`](community-cloud.md)).
+   under `/~/+/docs` out of the box (for releases before 1.2.0 or custom HTML
+   docs, see [`community-cloud.md`](community-cloud.md); auth details in
+   [`fastapi-auth.md`](fastapi-auth.md)).
 4. Open the `/~/+/`-prefixed URLs:
 
 | What | Local / self-hosted | Streamlit Community Cloud |
@@ -389,11 +394,11 @@ deploy; its fronting proxy can also rewrite response headers. Full details:
 | Symptom | Cause and fix |
 | --- | --- |
 | Community Cloud `/docs` shows the Cloud shell / redirects instead of Swagger UI | Expected: root paths are intercepted by Community Cloud. Open **`/~/+/docs`**. |
-| `/~/+/docs` renders Swagger UI but the operation list is empty or fetch fails | Stock FastAPI `/docs` fetches root-relative `/openapi.json`; use the prefix-aware docs page from [`community-cloud.md`](community-cloud.md) so it loads `<prefix>/openapi.json`. |
+| `/~/+/docs` renders Swagger UI but the operation list is empty or fetch fails | Fixed automatically on `streamlit-stx>=1.2.0` by `CloudProxyMiddleware`. On older releases, use `[app]>=1.2.0` or the prefix-aware docs page from [`community-cloud.md`](community-cloud.md) so it loads `<prefix>/openapi.json`. |
 | `streamlit run asgi_app.py` renders the wrapper as a plain page or errors | `streamlit run` does not recognise `stx.App(...)`. Use a top-level `streamlit_app = st.App(...)` in the Streamlit-parent wrapper (and import `stx` for `.mount()`, `standard_routes()`, `standard_middleware()`). |
 | `missing ScriptRunContext` warnings in the terminal | Streamlit calls ran at import time in the ASGI wrapper. Move all `st.*` / `stx.*` calls into `app.py` or the callable passed to `st.App` / `stx.App`. |
 | FastAPI route returns Streamlit HTML or 404 | Register `@api.get(...)` routes **before** `api.mount("/", streamlit_app)`. In the Streamlit-parent topology FastAPI routes win over the root mount, but Streamlit always keeps its own paths (`/`, `/_stcore/*`, static assets). |
-| `/api/*` or `/docs` missing after install | FastAPI is optional: install `"streamlit-stx[app]>=1.1.2"`. |
+| `/api/*` or `/docs` missing after install | FastAPI is optional: install `"streamlit-stx[app]>=1.3.0"`. |
 | FastAPI startup/shutdown hooks do not run | Mounted child apps do not run their own lifespan. In the Streamlit-parent topology compose it in `st.App(..., lifespan=...)`; in the FastAPI-parent topology pass `FastAPI(lifespan=streamlit_app.lifespan())`. |
 | `stx.App(callable)` raises `TypeError` | Callable entrypoints need Streamlit ≥ 1.69. On 1.60–1.68 pass a script path (`stx.App("app.py")`). |
 | Multipage page 404 / not listed | Use `app_pages/` (not `pages/`), add one `st.Page(...)` per file with a unique `url_path`, and call `st.navigation(...).run()` in the entrypoint. |
@@ -424,7 +429,7 @@ curl -s https://<app>.streamlit.app/~/+/openapi.json
 ## Reference
 
 - [`examples/showcase_asgi.py`](../examples/showcase_asgi.py) — Streamlit parent
-  (`st.App` + `streamlit_app.mount("/", api)`), 44-kind showcase + FastAPI.
+  (`st.App` + `streamlit_app.mount("/", api)`), 47-kind showcase + FastAPI.
 - [`examples/showcase_api.py`](../examples/showcase_api.py) — FastAPI parent
   (`FastAPI(lifespan=stx.App(...).lifespan())` + `api.mount("/", streamlit_app)`).
 - [`examples/multipage/`](../examples/multipage) — native multipage app and its
@@ -432,6 +437,10 @@ curl -s https://<app>.streamlit.app/~/+/openapi.json
 - [`examples/api_app.py`](../examples/api_app.py) — callable `stx.App(page)`
   (Streamlit 1.69+) mounted in FastAPI with one extra route.
 - [`community-cloud.md`](community-cloud.md) — Community Cloud `/~/+/` URLs,
-  prefix-aware Swagger/ReDoc recipe and deploy checklist.
+  automatic `/~/+/docs` (1.2.0+) and manual Swagger/ReDoc recipe, deploy checklist.
+- [`fastapi-auth.md`](fastapi-auth.md) — JWT/OAuth2/`HTTPBearer` auth, the
+  `?access_token=` Cloud channel and `CloudProxyMiddleware` behavior.
+- [`deployment.md`](deployment.md) — self-hosted uvicorn, Docker, Nginx/TLS,
+  health checks, scaling and security checklist.
 - [`../README.md`](../README.md) — full API reference for `stx.App`,
   `.mount()`, `standard_routes()` and `standard_middleware()`.

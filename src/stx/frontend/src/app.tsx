@@ -1,8 +1,8 @@
-import { Component, useState, type ComponentType, type ErrorInfo, type ReactNode } from "react"
+import { Component, useEffect, useState, type ComponentType, type ErrorInfo, type ReactNode } from "react"
 import { PortalContext } from "@/lib/portal"
 import { StxProvider } from "@/lib/bridge"
 import { ThemeProvider, useTheme } from "@/lib/theme"
-import { AccordionKit, TabsKit } from "@/components/disclosure"
+import { AccordionKit, StepperKit, TabsKit } from "@/components/disclosure"
 import {
   BadgeKit,
   AlertKit,
@@ -27,6 +27,7 @@ import {
 } from "@/components/composite"
 import { DataGridKit, JsonViewerKit } from "@/components/data"
 import { PromptChipsKit, ThinkingBlockKit } from "@/components/ai"
+import { BouncingImageKit, CookieManagerKit } from "@/components/extras"
 import {
   CheckboxGroupKit,
   CheckboxKit,
@@ -108,6 +109,9 @@ const KIT_REGISTRY: Record<string, ComponentType> = {
   toggle_group: ToggleGroupKit,
   date_picker: DatePickerKit,
   tabs: TabsKit,
+  stepper: StepperKit,
+  bouncing_image: BouncingImageKit,
+  cookie_manager: CookieManagerKit,
   accordion: AccordionKit,
   dialog: DialogKit,
   alert_dialog: DialogKit,
@@ -159,14 +163,21 @@ function KitShell({
   frontendKey,
   setStateValue,
   setTriggerValue,
+  onReady,
 }: {
   payload: KitData
   frontendKey: string
   setStateValue: (name: string, value: unknown) => void
   setTriggerValue: (name: string, value: unknown) => void
+  onReady?: () => void
 }) {
   const { theme } = useTheme()
   const [portal, setPortal] = useState<HTMLElement | null>(null)
+  useEffect(() => {
+    onReady?.()
+    // Only notify once for the initial mount of this kit instance.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const kind = String(payload.kind || "")
   const Kit = KIT_REGISTRY[kind]
   return (
@@ -206,6 +217,7 @@ export function KitApp(props: {
   frontendKey: string
   setStateValue: (name: string, value: unknown) => void
   setTriggerValue: (name: string, value: unknown) => void
+  onReady?: () => void
 }) {
   return (
     <ThemeProvider config={props.payload.theme}>
@@ -214,6 +226,7 @@ export function KitApp(props: {
         frontendKey={props.frontendKey}
         setStateValue={props.setStateValue}
         setTriggerValue={props.setTriggerValue}
+        onReady={props.onReady}
       />
     </ThemeProvider>
   )

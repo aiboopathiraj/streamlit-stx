@@ -12,9 +12,12 @@ like native Streamlit widget callbacks.
 
 from __future__ import annotations
 
+import base64
 import datetime as _dt
+import mimetypes
 import re
 from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
 from . import _renderer
@@ -28,6 +31,7 @@ __all__ = [
     "badge",
     "bento_card",
     "bento_grid",
+    "bouncing_image",
     "button",
     "card",
     "checkbox",
@@ -56,6 +60,7 @@ __all__ = [
     "sheet",
     "skeleton",
     "slider",
+    "stepper",
     "switch",
     "tabs",
     "textarea",
@@ -860,6 +865,53 @@ def tabs(
     return "" if result is None else str(result)
 
 
+def stepper(
+    items: Sequence[Any],
+    *,
+    value: str | None = None,
+    on_change: Callback = None,
+    clickable: bool = True,
+    linear: bool = False,
+    orientation: str = "horizontal",
+    label: str | None = None,
+    key: str | int | None = None,
+    width: Any = "stretch",
+    height: Any = "content",
+) -> str:
+    """Accessible wizard/progress steps. Returns the active step value.
+
+    Items follow the same normalization as :func:`tabs`: strings, numbers,
+    ``(label, value)`` tuples, or dicts with ``label``, ``value``, optional
+    ``description``, ``icon`` and ``disabled`` keys. Clicking an enabled step
+    commits the new value and reruns once when it differs. With
+    ``linear=True`` only the next step and earlier steps can be clicked
+    (the ``lock_sequence`` behavior of ``stepper_bar``). Content panels are
+    intentionally left to your Streamlit layout.
+    """
+    normalized = _normalize_options(items)
+    if orientation not in {"horizontal", "vertical"}:
+        raise ValueError("orientation must be 'horizontal' or 'vertical'")
+    initial = str(value) if value is not None else (normalized[0]["value"] if normalized else "")
+    result = _stateful(
+        "stepper",
+        "value",
+        initial,
+        props={
+            "items": normalized,
+            "value": initial,
+            "clickable": bool(clickable),
+            "linear": bool(linear),
+            "orientation": orientation,
+            "label": label,
+        },
+        on_change=on_change,
+        key=key,
+        width=width,
+        height=height,
+    )
+    return "" if result is None else str(result)
+
+
 def _normalize_accordion_items(items: Sequence[Any]) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for i, raw in enumerate(items):
@@ -1517,6 +1569,74 @@ def avatar(
         key=key,
         width=width,
         height=height,
+    )
+
+
+def _resolve_image_source(source: Any) -> str:
+    """Return an image URL/data URI for ``bouncing_image``.
+
+    URLs and data URIs pass through unchanged. When ``source`` points to a
+    readable local image file it is embedded as a base64 data URI so the
+    browser can render it without a separate media endpoint.
+    """
+    text = _require_str(source, "image_source").strip()
+    if not text:
+        raise ValueError("image_source must not be empty")
+    if text.startswith(("http://", "https://", "data:", "blob:")):
+        return text
+    path = Path(text).expanduser()
+    if path.is_file():
+        mime = mimetypes.guess_type(path.name)[0] or ""
+        if not mime.startswith("image/"):
+            raise ValueError(f"image_source is not an image file: {source!r}")
+        encoded = base64.b64encode(path.read_bytes()).decode("ascii")
+        return f"data:{mime};base64,{encoded}"
+    return text
+
+
+def bouncing_image(
+    image_source: str,
+    animate: bool = True,
+    animation_time: float = 1500,
+    height: float = 200,
+    width: float = 600,
+    *,
+    alt: str | None = None,
+    key: str | int | None = None,
+) -> None:
+    """Animated image compatible with ``extra_streamlit_components.bouncing_image``.
+
+    Accepts a URL, a data URI, or a local image path (local files are embedded
+    as data URIs). ``animation_time`` is the duration of one full bounce cycle
+    in milliseconds; ``height`` and ``width`` are pixels. Set ``animate=False``
+    for a static image. The animation respects ``prefers-reduced-motion``.
+    """
+    if not isinstance(animate, bool):
+        raise TypeError(f"animate must be a bool, got {type(animate).__name__}")
+    if isinstance(animation_time, bool) or not isinstance(animation_time, (int, float)):
+        raise TypeError("animation_time must be a number of milliseconds")
+    if animation_time <= 0:
+        raise ValueError("animation_time must be > 0")
+    for name, value in (("height", height), ("width", width)):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise TypeError(f"{name} must be a number of pixels")
+        if value <= 0:
+            raise ValueError(f"{name} must be > 0")
+    if alt is not None:
+        _require_str(alt, "alt")
+    mount(
+        "bouncing_image",
+        props={
+            "src": _resolve_image_source(image_source),
+            "animate": animate,
+            "animation_time": float(animation_time),
+            "height": float(height),
+            "width": float(width),
+            "alt": alt,
+        },
+        key=key,
+        width="stretch",
+        height="content",
     )
 
 

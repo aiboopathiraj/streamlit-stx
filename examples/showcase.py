@@ -1,4 +1,4 @@
-"""Gallery of every bundled streamlit-stx component (all 44 kinds).
+"""Gallery of every bundled streamlit-stx component (all 47 kinds).
 
 Run::
 
@@ -331,7 +331,7 @@ with d2:
         stx.popover(
             "What's new",
             title="Release highlights",
-            content="66 themes, 44 component kinds, and a tiny client runtime.",
+            content="66 themes, 47 component kinds, and a tiny client runtime.",
             key="sc_popover",
         )
     row3, row4, row5 = st.columns(3)
@@ -504,6 +504,44 @@ stx.filter_bar(
     on_change=_cb_filters,
 )
 st.caption(f"Applied filters: {st.session_state['sc_filters_applied'] or '{}'}")
+
+st.header("Wizard steps")
+stx.stepper(
+    [
+        {"label": "Account", "value": "account", "description": "Details and workspace"},
+        {"label": "Plan", "value": "plan", "description": "Pick a billing tier"},
+        {"label": "Review", "value": "review", "description": "Confirm and launch"},
+    ],
+    value="plan",
+    label="Onboarding steps",
+    key="sc_stepper",
+)
+
+st.header("Media and extra-streamlit-components compatibility")
+stx.bouncing_image(
+    "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSIyMCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjIwIiBmaWxsPSIjNWU4MWFjIi8+PC9zdmc+",
+    animate=True,
+    animation_time=1500,
+    height=80,
+    width=160,
+    alt="streamlit-stx logo",
+    key="sc_bounce",
+)
+compat_tab = stx.tab_bar(
+    [
+        stx.TabBarItemData(id=1, title="Overview", description="Key numbers"),
+        stx.TabBarItemData(id=2, title="Details", description="Full table"),
+    ],
+    default=1,
+    return_type=int,
+    key="sc_tab_bar",
+)
+compat_step = stx.stepper_bar(["Ready", "Get Set", "Go"], key="sc_stepper_bar")
+cookie_manager = stx.CookieManager(key="sc_cookies")
+st.caption(
+    f"TabBar id: {compat_tab} · StepperBar index: {compat_step} · "
+    f"CookieManager readable cookies: {len(cookie_manager.cookies)}"
+)
 
 st.divider()
 st.caption(

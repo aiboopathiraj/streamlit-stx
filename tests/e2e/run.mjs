@@ -63,12 +63,14 @@ const EXPECTED_KINDS = [
   "badge",
   "bento_card",
   "bento_grid",
+  "bouncing_image",
   "button",
   "card",
   "checkbox",
   "checkbox_group",
   "combobox",
   "command_palette",
+  "cookie_manager",
   "data_grid",
   "date_picker",
   "dialog",
@@ -91,6 +93,7 @@ const EXPECTED_KINDS = [
   "sheet",
   "skeleton",
   "slider",
+  "stepper",
   "switch",
   "tabs",
   "textarea",
@@ -353,7 +356,7 @@ try {
   // -------------------------------------------------------------------------
   // Scenario: every bundled component kind mounts (?suite=all)
   // -------------------------------------------------------------------------
-  await scenario("all 44 component kinds render without errors (?suite=all)", async () => {
+  await scenario("all 47 component kinds render without errors (?suite=all)", async () => {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1100 } })
     const page = await context.newPage()
     const errors = watchPage(page, "all")
@@ -411,6 +414,44 @@ try {
     }
   })
   let loaded = false
+
+  await scenario("boot loading screen is styled HTML+CSS until assets load (never unstyled HTML)", async () => {
+    for (const delayAsset of ["css", "js"]) {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+      const slowPage = await context.newPage()
+      const errors = watchPage(slowPage, `boot-${delayAsset}`)
+      await slowPage.route(/bidi-components\/streamlit-stx\.kit\/(style-|kit-)/, async (route) => {
+        const url = route.request().url()
+        const isCss = url.includes("/style-")
+        if ((delayAsset === "css" && isCss) || (delayAsset === "js" && !isCss)) {
+          await new Promise((resolve) => setTimeout(resolve, 900))
+        }
+        await route.continue()
+      })
+      await slowPage.goto(`${base}/?suite=boot`, { waitUntil: "domcontentloaded" })
+      const boot = slowPage.locator("[data-stx-boot]").first()
+      await boot.waitFor({ state: "visible", timeout: 10000 })
+      const info = await boot.evaluate((el) => {
+        const spinner = el.querySelector("[data-stx-boot-spinner]")
+        return {
+          display: getComputedStyle(el).display,
+          alignItems: getComputedStyle(el).alignItems,
+          spinnerAnimation: spinner ? getComputedStyle(spinner).animationName : "",
+          text: el.textContent || "",
+          roots: document.querySelectorAll("[data-stx-root]").length,
+        }
+      })
+      expect(info.display === "flex", `boot screen not styled as flex (${delayAsset}): ${JSON.stringify(info)}`)
+      expect(info.alignItems === "center", `boot screen alignment lost (${delayAsset}): ${JSON.stringify(info)}`)
+      expect(info.spinnerAnimation.includes("stx-boot-spin"), `boot spinner animation missing (${delayAsset}): ${JSON.stringify(info)}`)
+      expect(info.text.includes("Loading"), `boot label missing (${delayAsset}): ${JSON.stringify(info)}`)
+      expect(info.roots === 0, `unstyled kit rendered before assets ready (${delayAsset}): ${info.roots} roots`)
+      await slowPage.locator("[data-stx-root]").first().waitFor({ state: "visible", timeout: 25000 })
+      await waitUntil(async () => (await slowPage.locator("[data-stx-boot]").count()) === 0, `boot loader removal (${delayAsset})`, 10000)
+      expect(errors.length === 0, errors.join("\n"))
+      await context.close()
+    }
+  })
 
   await scenario("interact page loads with setup(theme='nord') and 16 mounted roots", async () => {
     await page.goto(`${base}/?suite=interact`, { waitUntil: "domcontentloaded" })
@@ -819,6 +860,82 @@ try {
   })
 
   // -------------------------------------------------------------------------
+  // extra-streamlit-components compatibility (Router, TabBar, StepperBar,
+  // CookieManager, BouncingImage)
+  // -------------------------------------------------------------------------
+  await scenario("extra compatibility: Router, TabBar, StepperBar, CookieManager and BouncingImage work in a browser", async () => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 1000 } })
+    const extrasPage = await context.newPage()
+    const errors = watchPage(extrasPage, "extras")
+    await extrasPage.goto(`${base}/?suite=extras`, { waitUntil: "domcontentloaded" })
+    await extrasPage.locator("[data-e2e-route-view]").waitFor({ state: "visible", timeout: 25000 })
+    await waitState(extrasPage, (s) => s.route === "/" && s.tab === 1 && s.stage === 0, "extras initial state")
+    expect((await extrasPage.locator("[data-e2e-route-view]").textContent()) === "home", "router initial view is not home")
+
+    // BouncingImage renders the data URI and runs the bounce animation.
+    const bounce = extrasPage.locator('[data-stx-key="_stx_bouncing_image_extras_bounce"] [data-stx-bouncing-image] img')
+    await bounce.waitFor({ state: "visible", timeout: 10000 })
+    await waitUntil(
+      async () => await bounce.evaluate((img) => img.complete && img.naturalWidth === 40 && img.naturalHeight === 20),
+      "bouncing image to load (40x20)",
+    )
+    const animation = await bounce.evaluate((img) => ({
+      name: getComputedStyle(img).animationName,
+      duration: getComputedStyle(img).animationDuration,
+    }))
+    expect(animation.name === "stx-bounce-image", `unexpected animation name: ${JSON.stringify(animation)}`)
+    expect(animation.duration === "1.2s", `unexpected animation duration: ${JSON.stringify(animation)}`)
+
+    // Hidden zero-height cookie bridge must not reserve visible content.
+    expect((await extrasPage.locator('[data-stx-key="_stx_cookie_manager_extras_cookies"] [data-stx-cookie-manager]').getAttribute("hidden")) !== null, "cookie manager bridge is not hidden")
+
+    // TabBar commits the integer id and reruns once.
+    await waitState(extrasPage, (s) => s.route === "/" && s.tab === 1 && s.stage === 0, "extras baseline")
+    await extrasPage.locator('[data-stx-key="_stx_tabs_extras_tabbar"] [data-stx-tab="2"]').click()
+    await waitState(extrasPage, (s) => s.tab === 2, "tab_bar selection to commit id 2")
+    await waitUntil(async () => (await extrasPage.locator('[data-stx-key="_stx_tabs_extras_tabbar"]').textContent()).includes("Full table"), "tab description rendered")
+
+    // StepperBar lock_sequence: only next step is clickable until reached.
+    const step2 = extrasPage.locator('[data-stx-key="_stx_stepper_extras_stepper"] [data-stx-step-button="2"]')
+    expect(await step2.isDisabled(), "stepper_bar step 2 should be locked at step 0")
+    await extrasPage.locator('[data-stx-key="_stx_stepper_extras_stepper"] [data-stx-step-button="1"]').click()
+    await waitState(extrasPage, (s) => s.stage === 1, "stepper_bar next step commit")
+    await waitUntil(async () => !(await step2.isDisabled()), "stepper_bar step 2 to unlock")
+    await step2.click()
+    await waitState(extrasPage, (s) => s.stage === 2, "stepper_bar final step commit")
+
+    // CookieManager: set -> document.cookie + Python rerun -> get_all -> delete.
+    const cookieBridge = extrasPage.locator('[data-stx-key="_stx_cookie_manager_extras_cookies"] [data-stx-cookie-manager]')
+    expect((await cookieBridge.count()) === 1, "cookie manager component did not mount")
+    await extrasPage.locator('[data-stx-key="_stx_button_extras_set_cookie"] [data-stx-button]').click()
+    await waitState(
+      extrasPage,
+      (s) => s.cookies && s.cookies.session === "abc",
+      "CookieManager get_all() to observe session=abc after set",
+      20000,
+    )
+    const rawCookie = await extrasPage.evaluate(() => document.cookie)
+    expect(rawCookie.includes("session=abc"), `document.cookie missing session=abc: ${rawCookie}`)
+    await extrasPage.locator('[data-stx-key="_stx_button_extras_delete_cookie"] [data-stx-button]').click()
+    await waitState(
+      extrasPage,
+      (s) => s.cookies && !("session" in s.cookies),
+      "CookieManager get_all() to drop session after delete",
+      20000,
+    )
+    expect(!(await extrasPage.evaluate(() => document.cookie)).includes("session="), "document.cookie still contains session after delete")
+
+    // Router updates ?nav= and reruns to the matching view.
+    await extrasPage.locator('[data-stx-key="_stx_button_extras_go_about"] [data-stx-button]').click()
+    await waitUntil(async () => (await extrasPage.locator("[data-e2e-route-view]").textContent()) === "about", "router route view to switch to about", 15000)
+    expect(new URL(extrasPage.url()).searchParams.get("nav") === "/about", `nav query param did not update: ${extrasPage.url()}`)
+    expect((await readState(extrasPage)).route === "/about", "router route state not /about")
+    expect(errors.length === 0, errors.join("\n"))
+    await extrasPage.screenshot({ path: path.join(artifactsDir, "extras.png") })
+    await context.close()
+  })
+
+  // -------------------------------------------------------------------------
   // Accessibility scan (axe-core in real Chromium; structural rules)
   // -------------------------------------------------------------------------
   await scenario("axe-core structural scan passes on interact and all-kinds pages", async () => {
@@ -852,7 +969,7 @@ try {
     expect(health.status === 200, `health status ${health.status}`)
     const body = await health.json()
     expect(body.status === "ok" && body.service === "streamlit-stx", `unexpected health body: ${JSON.stringify(body)}`)
-    expect(body.version === "1.2.0" && typeof body.streamlit === "string" && typeof body.uptime_seconds === "number", `unexpected health fields: ${JSON.stringify(body)}`)
+    expect(body.version === "1.3.0" && typeof body.streamlit === "string" && typeof body.uptime_seconds === "number", `unexpected health fields: ${JSON.stringify(body)}`)
     expect(health.headers.get("content-type")?.includes("application/json"), "health content-type not JSON")
     expect(health.headers.get("cache-control") === "no-store", `cache-control=${health.headers.get("cache-control")}`)
     expect(health.headers.get("x-content-type-options") === "nosniff", "missing nosniff on health")

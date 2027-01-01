@@ -145,6 +145,19 @@ def test_tabs_and_accordion() -> None:
     with pytest.raises(ValueError):
         stx.tabs(["A"], variant="bogus")
 
+    assert stx.stepper(["Account", "Plan", "Done"]) == "Account"
+    assert stx.stepper([("Account", "account"), ("Plan", "plan")], value="plan") == "plan"
+    assert stx.stepper([{"label": "Review", "value": "review", "description": "Final check", "disabled": True}], value="review") == "review"
+    assert stx.stepper([], value=None) == ""
+    assert stx.stepper(["A"], clickable=False, orientation="vertical") == "A"
+    assert stx.stepper(["A", "B"], linear=True) == "A"
+    with pytest.raises(ValueError):
+        stx.stepper(["A"], orientation="diagonal")
+    with pytest.raises(TypeError):
+        stx.stepper("ABC")  # type: ignore[arg-type]
+    with pytest.raises(TypeError):
+        stx.stepper([object()])
+
     assert stx.accordion(["One", "Two"]) == ""
     assert stx.accordion([{"title": "T", "content": "C", "value": "t"}], value="t") == "t"
     assert stx.accordion(["One"], multiple=True) == []
@@ -161,6 +174,36 @@ def test_tabs_and_accordion() -> None:
         {"value": "item-1", "title": "Plain", "content": ""},
         {"value": "item-2", "title": "L", "content": "", "icon": "star"},
     ]
+
+
+def test_bouncing_image_validation_and_local_file(tmp_path) -> None:
+    stx.bouncing_image("https://example.com/logo.png")
+    stx.bouncing_image("data:image/png;base64,AAAA", animate=False, animation_time=800, height=80, width=120, alt="Logo")
+    image = tmp_path / "logo.svg"
+    image.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>', encoding="utf-8")
+    resolved = components._resolve_image_source(str(image))
+    assert resolved.startswith("data:image/svg+xml;base64,")
+
+    with pytest.raises(TypeError):
+        stx.bouncing_image(123)  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        stx.bouncing_image("   ")
+    with pytest.raises(TypeError):
+        stx.bouncing_image("https://example.com/a.png", animate="yes")  # type: ignore[arg-type]
+    with pytest.raises(TypeError):
+        stx.bouncing_image("https://example.com/a.png", animation_time=True)
+    with pytest.raises(ValueError):
+        stx.bouncing_image("https://example.com/a.png", animation_time=0)
+    with pytest.raises(ValueError):
+        stx.bouncing_image("https://example.com/a.png", height=-1)
+    with pytest.raises(TypeError):
+        stx.bouncing_image("https://example.com/a.png", width="600")  # type: ignore[arg-type]
+    with pytest.raises(TypeError):
+        stx.bouncing_image("https://example.com/a.png", alt=5)  # type: ignore[arg-type]
+    notes = tmp_path / "notes.txt"
+    notes.write_text("not an image", encoding="utf-8")
+    with pytest.raises(ValueError):
+        components._resolve_image_source(str(notes))
 
 
 def test_dialogs_sheet_popover_tooltip() -> None:
@@ -296,7 +339,7 @@ def test_filter_bar_normalization() -> None:
 
 
 def test_public_component_exports() -> None:
-    assert len(components.__all__) == 43
+    assert len(components.__all__) == 45
     for name in components.__all__:
         assert callable(getattr(stx, name)), name
         assert name in stx.__all__
@@ -476,6 +519,7 @@ def test_stateful_component_initial_values_and_payloads() -> None:
         results["range"] = stx.slider("R", 0, 10, [2, 6], key="slr")
         results["date"] = stx.date_picker("Day", "2025-12-25", key="dp")
         results["tabs"] = stx.tabs(["A", "B"], key="tb")
+        results["stepper"] = stx.stepper(["A", "B"], key="step")
         results["accordion"] = stx.accordion([{"title": "A", "value": "a"}], value="a", key="ac")
         results["accordion_multi"] = stx.accordion(["A", "B"], multiple=True, key="acm")
         results["number"] = stx.number_input("Count", 2.5, key="ni")
@@ -506,6 +550,7 @@ def test_stateful_component_initial_values_and_payloads() -> None:
     assert results["range"] == [2, 6]
     assert results["date"] == "2025-12-25"
     assert results["tabs"] == "A"
+    assert results["stepper"] == "A"
     assert results["accordion"] == "a"
     assert results["accordion_multi"] == []
     assert results["number"] == 2.5
@@ -717,6 +762,42 @@ def test_toast_trigger_payload_mounts_toaster_kind() -> None:
         "variant": "success",
         "duration": 2.0,
     }
+
+
+def test_bouncing_image_payload_and_stepper_linear_payload() -> None:
+    at = run_app(
+        """
+        import stx
+
+        stx.bouncing_image(
+            "https://example.com/logo.png",
+            True,
+            1200,
+            180,
+            320,
+            alt="Logo",
+            key="bounce",
+        )
+        stx.stepper(["Ready", "Set", "Go"], linear=True, key="linear_step")
+        """
+    )
+    assert not at.exception
+    by_key = {p["key"]: p for p in bidi_payloads(at, "streamlit-stx.kit")}
+    bounce = by_key["_stx_bouncing_image_bounce"]
+    assert bounce["kind"] == "bouncing_image"
+    assert bounce["props"] == {
+        "src": "https://example.com/logo.png",
+        "animate": True,
+        "animation_time": 1200.0,
+        "height": 180.0,
+        "width": 320.0,
+        "alt": "Logo",
+    }
+    assert bounce["state"] == {}
+    assert bounce["events"] == []
+    step = by_key["_stx_stepper_linear_step"]
+    assert step["props"]["linear"] is True
+    assert step["props"]["items"][0] == {"label": "Ready", "value": "Ready"}
 
 
 def test_component_registry_tracking() -> None:

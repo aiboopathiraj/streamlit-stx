@@ -45,7 +45,7 @@ def _reply(prompt: str) -> tuple[str, str]:
         )
     if "component" in text or "widget" in text or "what is stx" in text:
         return (
-            "There are 44 component kinds, from inputs and dialogs to a DataGrid, "
+            "There are 45 component kinds, from inputs and dialogs to a DataGrid, "
             "command palette, prompt chips, thinking block and FilterBar. Every "
             "wrapper mounts the single prebuilt Components V2 bundle.",
             "Matched component keywords → summarise the component catalogue.",
@@ -170,7 +170,7 @@ with sidebar:
 
 with main:
     stx.thinking_block(
-        "Warming up the offline responder.\nLoaded 66 bundled themes and 44 component kinds.\nReady.",
+        "Warming up the offline responder.\nLoaded 66 bundled themes and 45 component kinds.\nReady.",
         title="Session setup",
         status="done",
         elapsed_seconds=0.4,

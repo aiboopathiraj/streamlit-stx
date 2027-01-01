@@ -22695,8 +22695,60 @@ function lM({ name: e, value: t, depth: n, defaultOpenDepth: r, isLast: i }) {
 		})] }) : null]
 	});
 }
+function uM(e) {
+	return /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(e);
+}
+function dM(e) {
+	try {
+		return JSON.parse(e);
+	} catch {
+		return e;
+	}
+}
+function fM() {
+	let e = {};
+	if (typeof document > "u" || typeof document.cookie != "string") return e;
+	for (let t of document.cookie.split(";")) {
+		let n = t.indexOf("=");
+		if (n === -1) continue;
+		let r = t.slice(0, n).trim();
+		if (!r || r in e) continue;
+		let i = t.slice(n + 1).trim();
+		try {
+			i = decodeURIComponent(i);
+		} catch {}
+		e[r] = dM(i);
+	}
+	return e;
+}
+function pM(e, t, n) {
+	if (!uM(e)) return null;
+	let r = n && typeof n == "object" ? n : {}, i = [`${e}=${encodeURIComponent(typeof t == "string" ? t : JSON.stringify(t))}`], a = typeof r.path == "string" && r.path ? r.path : "/";
+	i.push(`Path=${a}`);
+	let o = r.maxAge ?? r.max_age;
+	typeof o == "number" && Number.isFinite(o) && i.push(`Max-Age=${Math.floor(o)}`);
+	let s = function(e) {
+		if (typeof e != "string" || !e.trim()) return null;
+		let t = new Date(e);
+		return Number.isNaN(t.getTime()) ? null : t.toUTCString();
+	}(r.expires);
+	s && i.push(`Expires=${s}`), typeof r.domain == "string" && r.domain && i.push(`Domain=${r.domain}`), r.secure === !0 && i.push("Secure");
+	let c = r.sameSite ?? r.same_site;
+	if (c === !0) i.push("SameSite=Strict");
+	else if (typeof c == "string") {
+		let e = c.toLowerCase();
+		(e === "strict" || e === "lax" || e === "none") && i.push(`SameSite=${e[0].toUpperCase()}${e.slice(1)}`);
+	}
+	return i.join("; ");
+}
+function mM(e, t) {
+	let n = Object.keys(e).sort(), r = Object.keys(t).sort();
+	if (n.length !== r.length) return !1;
+	for (let i = 0; i < n.length; i += 1) if (n[i] !== r[i] || JSON.stringify(e[n[i]]) !== JSON.stringify(t[r[i]])) return !1;
+	return !0;
+}
 // src/components/overlays.tsx
-function uM({ body: e, items: t }) {
+function hM({ body: e, items: t }) {
 	let n = e == null ? "" : String(e), r = Array.isArray(t) ? t.map(String) : [];
 	return !n && r.length === 0 ? null : /* @__PURE__ */ S.jsxs("div", {
 		className: "grid gap-3 text-sm leading-relaxed text-muted-foreground",
@@ -22709,13 +22761,13 @@ function uM({ body: e, items: t }) {
 		}) : null]
 	});
 }
-function dM() {
+function gM() {
 	let { props: e, kind: t } = T(), n = E(), r = b(), [i, a] = _.useState(!1), o = t === "alert_dialog" || !!e.alert, s = {
 		sm: "24rem",
 		md: "32rem",
 		lg: "44rem",
 		xl: "56rem"
-	}[e.size || "md"] ?? "32rem", c = /* @__PURE__ */ S.jsx(uM, {
+	}[e.size || "md"] ?? "32rem", c = /* @__PURE__ */ S.jsx(hM, {
 		body: e.body,
 		items: e.items
 	}), l = /* @__PURE__ */ S.jsxs("div", {
@@ -22815,20 +22867,20 @@ function dM() {
 		})]
 	});
 }
-var fM = {
+var _M = {
 	right: "stx-sheet-right stx-animate-slide-right",
 	left: "stx-sheet-left stx-animate-slide-left",
 	top: "stx-sheet-top stx-animate-slide-top",
 	bottom: "stx-sheet-bottom stx-animate-slide-bottom"
 };
-function pM({ children: e }) {
+function vM({ children: e }) {
 	return /* @__PURE__ */ S.jsx(p8, {
 		delayDuration: 200,
 		children: e
 	});
 }
 // src/app.tsx
-function mM({ kind: e }) {
+function yM({ kind: e }) {
 	return /* @__PURE__ */ S.jsxs("div", {
 		role: "alert",
 		className: "rounded-[var(--radius)] border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive",
@@ -22838,7 +22890,7 @@ function mM({ kind: e }) {
 		})]
 	});
 }
-var hM = class extends _.Component {
+var bM = class extends _.Component {
 	state = { error: null };
 	static getDerivedStateFromError(e) {
 		return { error: e };
@@ -22860,7 +22912,7 @@ var hM = class extends _.Component {
 			})]
 		}) : this.props.children;
 	}
-}, gM = {
+}, xM = {
 	button: function() {
 		let { props: e, setTrigger: t } = T(), n = e.variant || "default", r = e.size || "default", [i, a] = _.useState(!1), o = !!e.loading || i, s = !!e.disabled || o, c = !!e.daisy, l = () => {
 			s || (!e.confirm || typeof window > "u" || window.confirm(String(e.confirm))) && (a(!0), t("clicked", !0), window.setTimeout(() => a(!1), 1200));
@@ -23553,7 +23605,7 @@ var hM = class extends _.Component {
 				className: Z("stx-scroll flex max-w-full overflow-x-auto", a === "line" && "gap-1 border-b border-border", a === "pills" && "inline-flex w-fit max-w-full items-center gap-1 rounded-[var(--radius-field)] border border-border bg-muted p-1", a === "vertical" && "flex-col items-stretch gap-1 border-l border-border"),
 				children: t.map((e) => {
 					let t = e.value === n;
-					return /* @__PURE__ */ S.jsxs("button", {
+					return /* @__PURE__ */ S.jsx("button", {
 						type: "button",
 						role: "tab",
 						"data-value": e.value,
@@ -23563,13 +23615,152 @@ var hM = class extends _.Component {
 						disabled: e.disabled,
 						onClick: () => o(e.value),
 						className: Z("stx-focus-ring inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50", a === "line" && Z("-mb-px border-b-2 px-3 py-2", t ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:border-border hover:text-foreground"), a === "pills" && Z("rounded-[calc(var(--radius)-4px)] px-3 py-1.5 text-xs", t ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"), a === "vertical" && Z("-ml-px border-l-2 px-3 py-2 text-left", t ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:border-border hover:text-foreground")),
-						children: [e.icon ? /* @__PURE__ */ S.jsx(hT, {
-							name: e.icon,
-							className: "size-4"
-						}) : null, e.label]
+						children: /* @__PURE__ */ S.jsxs("span", {
+							className: "inline-flex min-w-0 flex-col items-start",
+							children: [/* @__PURE__ */ S.jsxs("span", {
+								className: "inline-flex items-center gap-1.5",
+								children: [e.icon ? /* @__PURE__ */ S.jsx(hT, {
+									name: e.icon,
+									className: "size-4"
+								}) : null, e.label]
+							}), e.description ? /* @__PURE__ */ S.jsx("span", {
+								className: "text-[11px] font-normal leading-4 text-muted-foreground",
+								children: e.description
+							}) : null]
+						})
 					}, e.value);
 				})
 			})
+		});
+	},
+	stepper: function() {
+		let { props: e } = T(), t = _.useMemo(() => wO(e.items ?? e.steps), [e.items, e.steps]), [n, r] = O("value", String(e.value ?? t[0]?.value ?? "")), i = e.orientation === "vertical" ? "vertical" : "horizontal", a = e.clickable !== !1, o = e.linear === !0, s = t.findIndex((e) => e.value === n), c = (e) => {
+			a && e !== n && r(e);
+		};
+		return t.length === 0 ? /* @__PURE__ */ S.jsx("div", {
+			className: Z("w-full", e.className),
+			"data-stx-stepper": !0,
+			"data-empty": "true"
+		}) : /* @__PURE__ */ S.jsx("nav", {
+			"aria-label": e.label || "Progress",
+			"data-stx-stepper": !0,
+			"data-orientation": i,
+			className: Z("w-full", e.className),
+			children: /* @__PURE__ */ S.jsx("ol", {
+				className: Z(i === "vertical" ? "flex flex-col gap-3" : "flex w-full items-start gap-2"),
+				children: t.map((e, n) => {
+					let r = s === -1 ? "upcoming" : n < s ? "complete" : n === s ? "current" : "upcoming", l = o && s !== -1 && n > s + 1, u = !!e.disabled || !a || l;
+					return /* @__PURE__ */ S.jsxs("li", {
+						"data-stx-step": e.value,
+						"data-state": r,
+						className: Z("relative min-w-0", i === "vertical" ? "flex w-full items-start gap-3 pb-3 last:pb-0" : n === t.length - 1 ? "flex-none" : "flex flex-1 items-start gap-2"),
+						children: [
+							i === "vertical" && n < t.length - 1 ? /* @__PURE__ */ S.jsx("span", {
+								"aria-hidden": "true",
+								className: "absolute left-[11px] top-7 h-[calc(100%-1.75rem)] w-px bg-border"
+							}) : null,
+							/* @__PURE__ */ S.jsxs("button", {
+								type: "button",
+								"data-stx-step-button": e.value,
+								"aria-current": r === "current" ? "step" : void 0,
+								disabled: u,
+								onClick: () => c(e.value),
+								className: Z("stx-focus-ring group flex min-w-0 items-start gap-2.5 rounded-[var(--radius-field)] text-left", u ? "cursor-default" : "cursor-pointer", i === "vertical" && "w-full"),
+								children: [/* @__PURE__ */ S.jsx("span", {
+									"data-stx-step-marker": !0,
+									className: Z("relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold transition-colors", r === "complete" && "border-primary bg-primary text-primary-foreground", r === "current" && "border-primary bg-background text-primary ring-2 ring-primary/20", r === "upcoming" && "border-border bg-muted text-muted-foreground", u && "opacity-60"),
+									children: r === "complete" ? /* @__PURE__ */ S.jsx(hT, {
+										name: "check",
+										className: "size-3.5"
+									}) : /* @__PURE__ */ S.jsx("span", { children: n + 1 })
+								}), /* @__PURE__ */ S.jsxs("span", {
+									className: "min-w-0 pt-0.5",
+									children: [/* @__PURE__ */ S.jsx("span", {
+										className: Z("block text-sm font-medium leading-5", r === "upcoming" ? "text-muted-foreground" : "text-foreground", u && "opacity-60"),
+										children: e.label
+									}), e.description ? /* @__PURE__ */ S.jsx("span", {
+										className: Z("mt-0.5 block text-xs leading-4 text-muted-foreground", u && "opacity-60"),
+										children: e.description
+									}) : null]
+								})]
+							}),
+							i === "horizontal" && n < t.length - 1 ? /* @__PURE__ */ S.jsx("span", {
+								"aria-hidden": "true",
+								className: Z("mt-3 h-px min-w-3 flex-1 transition-colors", r === "complete" ? "bg-primary" : "bg-border")
+							}) : null
+						]
+					}, e.value);
+				})
+			})
+		});
+	},
+	bouncing_image: 
+	// src/components/extras.tsx
+	function() {
+		let { props: e } = T(), t = String(e.src ?? e.image_source ?? e.image ?? ""), n = e.animate !== !1, r = Math.max(100, Number(e.animation_time ?? 1500) || 1500), i = Math.max(1, Number(e.height ?? 200) || 200), a = Math.max(1, Number(e.width ?? 600) || 600), o = String(e.alt ?? "");
+		return t ? /* @__PURE__ */ S.jsx("div", {
+			"data-stx-bouncing-image": !0,
+			"data-animate": n ? "true" : "false",
+			className: Z("flex w-full items-center justify-center overflow-hidden", e.className),
+			children: /* @__PURE__ */ S.jsx("img", {
+				src: t,
+				alt: o,
+				width: Math.round(a),
+				height: Math.round(i),
+				draggable: !1,
+				style: {
+					width: `${a}px`,
+					height: `${i}px`,
+					animationDuration: n ? `${r}ms` : void 0
+				},
+				className: Z("max-w-full object-contain", n ? "stx-bouncing-image" : "stx-bouncing-image-static")
+			})
+		}) : /* @__PURE__ */ S.jsx("div", {
+			className: Z("w-full", e.className),
+			"data-stx-bouncing-image": !0,
+			"data-empty": "true"
+		});
+	},
+	cookie_manager: function() {
+		let { props: e } = T(), [, t] = O("cookies", {}), n = _.useMemo(() => JSON.stringify({
+			method: e.method ?? "getAll",
+			cookie: e.cookie ?? null,
+			value: e.value ?? null,
+			options: e.options ?? null
+		}), [
+			e.method,
+			e.cookie,
+			e.value,
+			e.options
+		]), r = _.useRef(null);
+		return _.useEffect(() => {
+			if (typeof document > "u" || typeof document.cookie != "string") return;
+			let i = String(e.method ?? "getAll");
+			try {
+				if (i !== "getAll" && r.current !== n) {
+					if (r.current = n, i === "set") {
+						let t = pM(String(e.cookie ?? ""), e.value, e.options);
+						t && (document.cookie = t);
+					} else if (i === "delete") {
+						let t = String(e.cookie ?? "");
+						if (uM(t)) {
+							let n = e.options && typeof e.options == "object" ? e.options : {}, r = pM(t, "", {
+								...n,
+								path: typeof n.path == "string" && n.path ? n.path : "/",
+								expires: "Thu, 01 Jan 1970 00:00:00 GMT",
+								maxAge: 0
+							});
+							r && (document.cookie = r);
+						}
+					}
+				}
+				let a = fM();
+				t((e) => mM(e, a) ? e : a);
+			} catch {}
+		}), /* @__PURE__ */ S.jsx("div", {
+			"data-stx-cookie-manager": !0,
+			hidden: !0,
+			"aria-hidden": "true"
 		});
 	},
 	accordion: function() {
@@ -23628,8 +23819,8 @@ var hM = class extends _.Component {
 			})
 		});
 	},
-	dialog: dM,
-	alert_dialog: dM,
+	dialog: gM,
+	alert_dialog: gM,
 	sheet: function() {
 		let { props: e } = T(), t = b(), [n, r] = _.useState(!1), i = String(e.side || "right"), a = e.width || "26rem", o = i === "left" || i === "right" ? "--stx-sheet-width" : "--stx-sheet-height";
 		return /* @__PURE__ */ S.jsxs(Su, {
@@ -23651,7 +23842,7 @@ var hM = class extends _.Component {
 				container: t ?? void 0,
 				children: [/* @__PURE__ */ S.jsx(rd, { className: "stx-overlay stx-animate-in" }), /* @__PURE__ */ S.jsxs(sd, {
 					"data-stx-sheet-content": !0,
-					className: Z("stx-sheet-content", fM[i] || fM.right),
+					className: Z("stx-sheet-content", _M[i] || _M.right),
 					style: { [o]: String(a) },
 					children: [
 						/* @__PURE__ */ S.jsxs("div", {
@@ -25454,19 +25645,23 @@ var hM = class extends _.Component {
 		});
 	}
 };
-function _M({ payload: e, frontendKey: t, setStateValue: n, setTriggerValue: r }) {
-	let { theme: i } = P(), [a, o] = _.useState(null), s = String(e.kind || ""), c = gM[s];
+function SM({ payload: e, frontendKey: t, setStateValue: n, setTriggerValue: r, onReady: i }) {
+	let { theme: a } = P(), [o, s] = _.useState(null);
+	_.useEffect(() => {
+		i?.();
+	}, []);
+	let c = String(e.kind || ""), l = xM[c];
 	return /* @__PURE__ */ S.jsx("div", {
 		className: "stx-root",
 		"data-stx-root": !0,
-		"data-stx-kind": s,
+		"data-stx-kind": c,
 		"data-stx-key": e.key || t,
-		"data-stx-theme": i,
+		"data-stx-theme": a,
 		children: /* @__PURE__ */ S.jsxs(y.Provider, {
-			value: a,
-			children: [/* @__PURE__ */ S.jsx(pM, { children: /* @__PURE__ */ S.jsx(w, {
+			value: o,
+			children: [/* @__PURE__ */ S.jsx(vM, { children: /* @__PURE__ */ S.jsx(w, {
 				value: {
-					kind: s,
+					kind: c,
 					props: e.props ?? {},
 					initialState: e.state ?? {},
 					events: e.events ?? [],
@@ -25474,56 +25669,111 @@ function _M({ payload: e, frontendKey: t, setStateValue: n, setTriggerValue: r }
 					setState: (e, t) => n(e, t),
 					setTrigger: (e, t) => r(e, t)
 				},
-				children: /* @__PURE__ */ S.jsx(hM, { children: c ? /* @__PURE__ */ S.jsx(c, {}) : /* @__PURE__ */ S.jsx(mM, { kind: s }) })
+				children: /* @__PURE__ */ S.jsx(bM, { children: l ? /* @__PURE__ */ S.jsx(l, {}) : /* @__PURE__ */ S.jsx(yM, { kind: c }) })
 			}) }), /* @__PURE__ */ S.jsx("div", {
-				ref: o,
+				ref: s,
 				className: "stx-portal",
 				"data-stx-portal": !0
 			})]
 		})
 	});
 }
-function vM(e) {
+function CM(e) {
 	return /* @__PURE__ */ S.jsx(ne, {
 		config: e.payload.theme,
-		children: /* @__PURE__ */ S.jsx(_M, {
+		children: /* @__PURE__ */ S.jsx(SM, {
 			payload: e.payload,
 			frontendKey: e.frontendKey,
 			setStateValue: e.setStateValue,
-			setTriggerValue: e.setTriggerValue
+			setTriggerValue: e.setTriggerValue,
+			onReady: e.onReady
 		})
 	});
 }
 // src/kit.tsx
-var yM = /* @__PURE__ */ new WeakMap(), bM = (e) => {
-	let { parentElement: t } = e, n = yM.get(t);
-	n || (n = function(e, t) {
+var wM = /* @__PURE__ */ new WeakMap();
+function TM(e) {
+	return e.querySelector("[data-stx-boot]");
+}
+function EM(e) {
+	try {
+		return e.sheet !== null && e.sheet !== void 0;
+	} catch {
+		return !1;
+	}
+}
+function eN(e, t, n) {
+	t.root.render(/* @__PURE__ */ S.jsx(CM, {
+		payload: function(e) {
+			let t = e ?? {};
+			return {
+				kind: typeof t.kind == "string" ? t.kind : "",
+				key: typeof t.key == "string" ? t.key : void 0,
+				props: t.props && typeof t.props == "object" ? t.props : {},
+				state: t.state && typeof t.state == "object" ? t.state : {},
+				events: Array.isArray(t.events) ? t.events : [],
+				theme: t.theme && typeof t.theme == "object" ? t.theme : {}
+			};
+		}(n.data),
+		frontendKey: String(n.key || ""),
+		setStateValue: (e, t) => n.setStateValue(e, t),
+		setTriggerValue: (e, t) => n.setTriggerValue(e, t),
+		onReady: () => function(e) {
+			TM(e)?.remove();
+		}(e)
+	}));
+}
+var tN = (e) => {
+	let { parentElement: t } = e, n = wM.get(t);
+	if (n || (n = function(e, t) {
 		let n = document.createElement("div");
 		n.setAttribute("data-stx-mount", ""), e.appendChild(n);
 		let r = `stx-${String(t || "component").replace(/[^a-zA-Z0-9_-]/g, "-")}-`;
 		return {
 			root: g.createRoot(n, { identifierPrefix: r }),
-			mount: n
+			mount: n,
+			latestArgs: null,
+			cssReady: !1,
+			cssPending: !1,
+			cssFailed: !1
 		};
-	}(t, e.key), yM.set(t, n));
-	let r = (e.data ?? {}) || { kind: "" }, i = {
-		kind: typeof r.kind == "string" ? r.kind : "",
-		key: typeof r.key == "string" ? r.key : void 0,
-		props: r.props && typeof r.props == "object" ? r.props : {},
-		state: r.state && typeof r.state == "object" ? r.state : {},
-		events: Array.isArray(r.events) ? r.events : [],
-		theme: r.theme && typeof r.theme == "object" ? r.theme : {}
-	};
-	return n.root.render(/* @__PURE__ */ S.jsx(vM, {
-		payload: i,
-		frontendKey: String(e.key || ""),
-		setStateValue: (t, n) => e.setStateValue(t, n),
-		setTriggerValue: (t, n) => e.setTriggerValue(t, n)
-	})), () => {
-		let e = yM.get(t);
+	}(t, e.key), wM.set(t, n)), n.latestArgs = e, !n.cssFailed) {
+		if (n.cssReady) eN(t, n, e);
+		else if (!n.cssPending) {
+			n.cssPending = !0;
+			let e = n;
+			(function(e) {
+				let t = function(e) {
+					return Array.from(e.querySelectorAll("link[rel=\"stylesheet\"]"));
+				}(e);
+				return t.length === 0 ? Promise.resolve(!0) : Promise.all(t.map((e) => new Promise((t) => {
+					if (EM(e)) {
+						t(!0);
+						return;
+					}
+					let n = !1, r = (e) => {
+						n || (n = !0, t(e));
+					};
+					e.addEventListener("load", () => r(!0), { once: !0 }), e.addEventListener("error", () => r(!1), { once: !0 }), queueMicrotask(() => {
+						EM(e) && r(!0);
+					});
+				}))).then((e) => e.every(Boolean));
+			})(t).then((n) => {
+				wM.get(t) === e && (e.cssPending = !1, n ? (e.cssReady = !0, e.latestArgs && eN(t, e, e.latestArgs)) : (e.cssFailed = !0, function(e, t) {
+					let n = TM(e);
+					if (!n) return;
+					n.setAttribute("data-stx-boot-error", "true"), n.removeAttribute("role"), n.setAttribute("role", "alert");
+					let r = n.querySelector("[data-stx-boot-label]");
+					r && (r.textContent = t), n.querySelector("[data-stx-boot-spinner]")?.remove(), console.error(`streamlit-stx: ${t}`);
+				}(t, "streamlit-stx styles failed to load.")));
+			});
+		}
+	}
+	return () => {
+		let e = wM.get(t);
 		e && window.setTimeout(() => {
-			e.mount.isConnected || (yM.get(t) === e && yM.delete(t), e.root.unmount(), e.mount.remove());
+			e.mount.isConnected || (wM.get(t) === e && wM.delete(t), e.root.unmount(), e.mount.remove());
 		}, 0);
 	};
 };
-export { bM as default };
+export { tN as default };

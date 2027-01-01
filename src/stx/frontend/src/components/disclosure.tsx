@@ -100,13 +100,160 @@ export function TabsKit() {
                   ),
               )}
             >
-              {opt.icon ? <Icon name={opt.icon} className="size-4" /> : null}
-              {opt.label}
+              <span className="inline-flex min-w-0 flex-col items-start">
+                <span className="inline-flex items-center gap-1.5">
+                  {opt.icon ? <Icon name={opt.icon} className="size-4" /> : null}
+                  {opt.label}
+                </span>
+                {opt.description ? (
+                  <span className="text-[11px] font-normal leading-4 text-muted-foreground">
+                    {opt.description}
+                  </span>
+                ) : null}
+              </span>
             </button>
           )
         })}
       </div>
     </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Stepper: accessible progress steps that commit on click             */
+/* ------------------------------------------------------------------ */
+
+export function StepperKit() {
+  const { props } = useStx()
+  const options = useMemo(() => normalizeOptions(props.items ?? props.steps), [props.items, props.steps])
+  const [value, setValue] = useStxState<string>(
+    "value",
+    String(props.value ?? options[0]?.value ?? ""),
+  )
+  const orientation = props.orientation === "vertical" ? "vertical" : "horizontal"
+  const clickable = props.clickable !== false
+  const linear = props.linear === true
+  const activeIndex = options.findIndex((opt) => opt.value === value)
+
+  const selectStep = (nextValue: string) => {
+    if (!clickable || nextValue === value) return
+    setValue(nextValue)
+  }
+
+  if (options.length === 0) {
+    return <div className={cn("w-full", props.className)} data-stx-stepper data-empty="true" />
+  }
+
+  return (
+    <nav
+      aria-label={props.label || "Progress"}
+      data-stx-stepper
+      data-orientation={orientation}
+      className={cn("w-full", props.className)}
+    >
+      <ol
+        className={cn(
+          orientation === "vertical" ? "flex flex-col gap-3" : "flex w-full items-start gap-2",
+        )}
+      >
+        {options.map((opt, index) => {
+          const state =
+            activeIndex === -1
+              ? "upcoming"
+              : index < activeIndex
+                ? "complete"
+                : index === activeIndex
+                  ? "current"
+                  : "upcoming"
+          const lockedBySequence = linear && activeIndex !== -1 && index > activeIndex + 1
+          const disabled = Boolean(opt.disabled) || !clickable || lockedBySequence
+          return (
+            <li
+              key={opt.value}
+              data-stx-step={opt.value}
+              data-state={state}
+              className={cn(
+                "relative min-w-0",
+                orientation === "vertical"
+                  ? "flex w-full items-start gap-3 pb-3 last:pb-0"
+                  : index === options.length - 1
+                    ? "flex-none"
+                    : "flex flex-1 items-start gap-2",
+              )}
+            >
+              {orientation === "vertical" && index < options.length - 1 ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-[11px] top-7 h-[calc(100%-1.75rem)] w-px bg-border"
+                />
+              ) : null}
+              <button
+                type="button"
+                data-stx-step-button={opt.value}
+                aria-current={state === "current" ? "step" : undefined}
+                disabled={disabled}
+                onClick={() => selectStep(opt.value)}
+                className={cn(
+                  "stx-focus-ring group flex min-w-0 items-start gap-2.5 rounded-[var(--radius-field)] text-left",
+                  disabled ? "cursor-default" : "cursor-pointer",
+                  orientation === "vertical" && "w-full",
+                )}
+              >
+                <span
+                  data-stx-step-marker
+                  className={cn(
+                    "relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold transition-colors",
+                    state === "complete" &&
+                      "border-primary bg-primary text-primary-foreground",
+                    state === "current" &&
+                      "border-primary bg-background text-primary ring-2 ring-primary/20",
+                    state === "upcoming" &&
+                      "border-border bg-muted text-muted-foreground",
+                    disabled && "opacity-60",
+                  )}
+                >
+                  {state === "complete" ? (
+                    <Icon name="check" className="size-3.5" />
+                  ) : (
+                    <span>{index + 1}</span>
+                  )}
+                </span>
+                <span className="min-w-0 pt-0.5">
+                  <span
+                    className={cn(
+                      "block text-sm font-medium leading-5",
+                      state === "upcoming" ? "text-muted-foreground" : "text-foreground",
+                      disabled && "opacity-60",
+                    )}
+                  >
+                    {opt.label}
+                  </span>
+                  {opt.description ? (
+                    <span
+                      className={cn(
+                        "mt-0.5 block text-xs leading-4 text-muted-foreground",
+                        disabled && "opacity-60",
+                      )}
+                    >
+                      {opt.description}
+                    </span>
+                  ) : null}
+                </span>
+              </button>
+              {orientation === "horizontal" && index < options.length - 1 ? (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "mt-3 h-px min-w-3 flex-1 transition-colors",
+                    state === "complete" ? "bg-primary" : "bg-border",
+                  )}
+                />
+              ) : null}
+            </li>
+          )
+        })}
+      </ol>
+    </nav>
   )
 }
 

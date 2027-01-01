@@ -131,6 +131,58 @@ if suite == "auto":
     )
     st.stop()
 
+if suite == "boot":
+    st.title("boot")
+    stx.button("Ready", key="boot_button")
+    st.stop()
+
+if suite == "extras":
+    st.title("stx extras")
+    router = stx.Router(
+        {
+            "/": lambda: st.markdown("<span data-e2e-route-view>home</span>", unsafe_allow_html=True),
+            "/about": lambda: st.markdown("<span data-e2e-route-view>about</span>", unsafe_allow_html=True),
+        }
+    )
+    router.show_route_view()
+    picked_tab = stx.tab_bar(
+        [
+            stx.TabBarItemData(id=1, title="Overview", description="Key numbers"),
+            stx.TabBarItemData(id=2, title="Details", description="Full table"),
+        ],
+        return_type=int,
+        key="extras_tabbar",
+    )
+    stage = stx.stepper_bar(["Ready", "Get Set", "Go"], key="extras_stepper")
+    cm = stx.CookieManager(key="extras_cookies")
+    cookies = cm.get_all()
+    stx.bouncing_image(
+        "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSIyMCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjIwIiBmaWxsPSIjNWU4MWFjIi8+PC9zdmc+",
+        animate=True,
+        animation_time=1200,
+        height=80,
+        width=160,
+        alt="stx logo",
+        key="extras_bounce",
+    )
+    if stx.button("Set cookie", key="extras_set_cookie"):
+        cm.set("session", "abc", key="extras_set")
+    if stx.button("Delete cookie", key="extras_delete_cookie"):
+        cm.delete("session", key="extras_delete_cookie")
+    if stx.button("Go about", key="extras_go_about"):
+        router.route("/about")
+    extras_state = {
+        "route": router.get_url_route(),
+        "tab": picked_tab,
+        "stage": stage,
+        "cookies": cookies,
+    }
+    st.markdown(
+        f"<span data-e2e-state>{html.escape(json.dumps(extras_state, sort_keys=True))}</span>",
+        unsafe_allow_html=True,
+    )
+    st.stop()
+
 if suite == "all":
     st.title("stx all kinds")
     st.header("Component gallery")
@@ -153,6 +205,23 @@ if suite == "all":
         [{"label": "One", "value": "one"}, {"label": "Two", "value": "two"}],
         key="all_tabs",
     )
+    stx.stepper(
+        [
+            {"label": "Account", "value": "account"},
+            {"label": "Review", "value": "review", "description": "Final check"},
+        ],
+        key="all_stepper",
+    )
+    stx.bouncing_image(
+        "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSIyMCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjIwIiBmaWxsPSIjNWU4MWFjIi8+PC9zdmc+",
+        animate=True,
+        animation_time=1200,
+        height=80,
+        width=160,
+        alt="stx logo",
+        key="all_bouncing_image",
+    )
+    stx.CookieManager(key="all_cookies")
     stx.accordion(
         [{"title": "Q1", "value": "q1", "content": "A1"}], key="all_accordion"
     )

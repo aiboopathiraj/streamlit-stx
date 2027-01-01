@@ -23,15 +23,17 @@ works, and where the seams with Streamlit are.
 pyproject.toml                 package metadata + V2 component manifest for the repo
 src/streamlit_stx.py           compatibility shim (manifest scanner + `import streamlit_stx`)
 src/stx/
-  __init__.py                  public API (42 component functions + runtime helpers + theme API)
-  components.py                42 component wrappers, validation, normalisation
+  __init__.py                  public API (44 component functions + extras + runtime helpers + theme/App API)
+  components.py                44 component wrappers, validation, normalisation
+  extras.py                    extra-streamlit-components parity (Router, CookieManager, tab_bar, stepper_bar)
   _renderer.py                 component registration, V2 payloads, auto-mount, asset lookup
   runtime.py                   setup(), setup_state(), toast(), rerun_badge(), debug(), theme_names()
   theme.py                     66-theme registry + native Streamlit TOML export
   themes.json                  generated theme registry (shipped in the wheel)
   app.py                       stx.App (+ .mount() on st.App / stx.App), health_route(),
                                standard_routes(), standard_middleware(),
-                               security_headers_middleware(), browser_compat_middleware(), middleware
+                               security_headers_middleware(), browser_compat_middleware(), middleware,
+                               CloudProxyMiddleware, configure_fastapi(), cloud_proxy_middleware()
   _compat.py                   BrowserCompatMiddleware + Iterator Helpers polyfill (stx.App / standard_middleware)
   cli.py                       `stx` command line
   pyproject.toml               copy of the component manifest, shipped inside the package
@@ -122,7 +124,7 @@ The frontend under `src/stx/frontend` is a Vite library build:
 
 - **`kit-[hash].js`** — one ES module containing React 19, Radix UI
   primitives (via the unified `radix-ui` package), a small tree-shaken subset
-  of Lucide icons, TanStack Table, and all 44 component kinds in a single
+  of Lucide icons, TanStack Table, and all 47 frontend kinds in a single
   `KIT_REGISTRY`. `payload.kind` selects the React component at runtime.
 - **`style-[hash].css`** — Tailwind CSS 4 output compiled through
   `@tailwindcss/vite`, with DaisyUI 5 registered as a Tailwind plugin
@@ -154,6 +156,29 @@ carrying `data-stx-theme`, wrapped by:
 
 `isolate_styles=True` keeps the kit stylesheet from being injected as a global
 reset into Streamlit's page.
+
+## Loading screen and anti-FOUC
+
+Every mount's component HTML starts with an inline critical-CSS block
+(`<style data-stx-boot-style>`) followed by a styled status element
+(`<div data-stx-boot role="status" aria-live="polite">` containing a spinner
+and "Loading…" label) placed before `<div data-stx-kit-anchor>`. Because the
+HTML and CSS travel together in the same V2 HTML payload, the very first paint
+is already styled: there is no unstyled-HTML flash and no CSS-only state
+without markup.
+
+On the client, `kit.tsx` waits until the shadow-root `<link rel="stylesheet">`
+has loaded (`link.sheet` becomes available) before rendering React. If the
+stylesheet fails to load, the inline loader switches to a styled error alert
+(`data-stx-boot-error="true"`, `role="alert"`, "streamlit-stx styles failed
+to load.") and never mounts unstyled kit content. Once React commits,
+`KitShell` calls `onReady` and the boot element is removed. If only the JS
+bundle is delayed or fails, the styled loader remains visible.
+
+`prefers-reduced-motion: reduce` disables the spinner animation. The E2E suite
+delays CSS and JS independently and asserts a visible flex-layout boot loader
+with a spinner and label, zero `[data-stx-root]` elements before assets are
+ready, removal after mount, and zero console errors.
 
 ## The mount payload and V2 bridge
 
@@ -475,9 +500,13 @@ Both topologies expose the same app routes: Streamlit at `/`, API routes
 `/api/health` and `/api/items`, Swagger UI `/docs`, OpenAPI `/openapi.json`,
 and `/healthz`. On Community Cloud the app is proxied under `/~/+/` (the
 public `/` is the Cloud shell), so the public URLs are `/~/+/`, `/~/+/api/*`,
-`/~/+/docs`, `/~/+/openapi.json` and `/~/+/healthz`; Swagger UI needs the
-prefix-aware docs route described in [`community-cloud.md`](community-cloud.md)
-because FastAPI's stock docs page fetches root-relative URLs.
+`/~/+/docs`, `/~/+/openapi.json` and `/~/+/healthz`. Since 1.2.0 both mount
+topologies automatically attach `stx.CloudProxyMiddleware`, which makes stock
+FastAPI `/docs` prefix-aware (`/~/+/docs`), copies `?access_token=` into
+`Authorization: Bearer` (Cloud strips auth headers) and remaps proxy-blocked
+`401/403/422/429` responses to `400` JSON behind `*.streamlit.app`; see
+[`community-cloud.md`](community-cloud.md) and
+[`fastapi-auth.md`](fastapi-auth.md).
 
 With a plain Streamlit main file, only the Streamlit UI is served; for Safari
 < 18.4 there, pin `streamlit>=1.60,<1.68` (1.67.0). Self-host either wrapper
@@ -529,5 +558,6 @@ for the multipage layout, mounting snippets and Community Cloud URLs.
   `examples/multipage/`), auth, database/admin tooling, tunnelling,
   mobile/desktop packaging, or scheduled jobs.
 - Published to PyPI as `streamlit-stx` (0.1.0, 0.1.1, 0.1.2, 0.1.3, 1.0.0,
-  1.1.0, 1.1.1 and 1.1.2; uploaded manually with `twine`); no public
-  custom-theme registration API in 1.1.2. No CI/CD workflow is included.
+  1.1.0, 1.1.1, 1.1.2, 1.1.3, 1.2.0 and 1.3.0; uploaded manually with
+  `twine`); no public custom-theme registration API in 1.3.0. No CI/CD
+  workflow is included.

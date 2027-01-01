@@ -1,27 +1,59 @@
 # Capabilities and limitations
 
-This page is the honest inventory: what `streamlit-stx` 1.1.2 does, how it was
+This page is the honest inventory: what `streamlit-stx` 1.3.0 does, how it was
 verified, and what it deliberately does **not** do.
 
 ## Capabilities
 
-### Components (44 functions, 44 frontend kinds)
+### Components (44 component functions, 46 public UI functions, 47 frontend kinds)
+
+`import stx` exposes 46 public UI functions: 44 component functions plus
+`rerun_badge` and `toast` from `stx.runtime`. `stx.components.__all__` has 45
+names because it also exports the `data_grid_page` helper. The prebuilt client
+bundle has 47 frontend kinds: the 44 component kinds plus `rerun_badge`, the
+internal `toaster` used by `stx.toast`, and the hidden `cookie_manager` bridge
+used by `stx.CookieManager`.
 
 - 16 controls: `button`, `link_button`, `input`, `textarea`, `number_input`,
   `checkbox`, `switch`, `checkbox_group`, `radio_group`, `select`, `combobox`,
   `slider`, `toggle_group`, `date_picker`, `theme_picker`, `theme_toggle`.
-- 9 disclosure and overlay components: `tabs`, `accordion`, `dialog`,
-  `alert_dialog`, `sheet`, `popover`, `tooltip`, `dropdown_menu`,
+- 10 disclosure and overlay components: `tabs`, `stepper`, `accordion`,
+  `dialog`, `alert_dialog`, `sheet`, `popover`, `tooltip`, `dropdown_menu`,
   `command_palette`.
-- 15 display and layout components: `card`, `metric_card`, `bento_grid`,
-  `bento_card`, `badge`, `alert`, `avatar`, `separator`, `skeleton`,
-  `progress`, `kbd`, `empty_state`, `json_viewer`, `rerun_badge`, `toast`.
+- 14 display and layout components: `card`, `metric_card`, `bento_grid`,
+  `bento_card`, `badge`, `alert`, `avatar`, `bouncing_image`, `separator`,
+  `skeleton`, `progress`, `kbd`, `empty_state`, `json_viewer` (plus the
+  `rerun_badge` and `toast` runtime helpers).
 - 4 data and AI composites: `data_grid` (client and server pagination),
-  `filter_bar`, `prompt_chips`, `thinking_block`.
+  `filter_bar`, `prompt_chips`, `thinking_block` (plus the `data_grid_page`
+  helper).
 
-All 44 kinds are mounted together in a real browser in the E2E suite with zero
-console errors and zero kit error-boundary hits. See
+All 47 frontend kinds are mounted together in a real browser in the E2E suite
+with zero console errors and zero kit error-boundary hits. See
 [components.md](components.md) for signatures and rerun behaviour.
+
+### `extra-streamlit-components` parity
+
+Shipped in 1.3.0 with the same call shapes as the legacy package: `stx.Router`
+(pure Python `?nav=` router), `stx.CookieManager(key="init")` (hidden
+`cookie_manager` component bridge over `document.cookie`),
+`stx.TabBarItemData` / `stx.tab_bar` (adapter over `stx.tabs`),
+`stx.stepper_bar` (adapter over `stx.stepper` with `linear=lock_sequence`)
+and `stx.bouncing_image` (animated image kind). Migration is normally
+`import extra_streamlit_components as stx` → `import stx`. `CookieManager`
+reads only JS-visible cookies and is not for API auth on Community Cloud;
+prefer native `st.navigation`/`st.Page` over `Router` for multipage apps. See
+[migrating-extra-streamlit-components.md](migrating-extra-streamlit-components.md).
+
+### Styled loading screen (HTML + CSS)
+
+Every kit mount ships inline critical CSS and an accessible boot loader
+(`role="status"`, animated spinner, "Loading…" label) directly in its
+component HTML. The kit waits for the shadow-root stylesheet to load before
+rendering React (no unstyled component HTML), switches to a styled inline error
+(`role="alert"`) if the stylesheet fails, and removes the loader after mount.
+`prefers-reduced-motion` disables the animation. E2E delays CSS and JS
+separately to verify this.
 
 ### Minimal-rerun behaviour (verified in Chromium)
 
@@ -34,6 +66,9 @@ console errors and zero kit error-boundary hits. See
 - Client DataGrid sort, filter, page: **0 reruns**; row click and Apply
   selection: **1 rerun each**.
 - Server DataGrid page change: **1 rerun**, Python receives the new page.
+- Stepper: clicking a step commits the new selection in **1 rerun**
+  (`clickable=True`); disabling clicks or re-clicking the current step costs
+  **0 reruns**.
 - Toast appears on the run that mounts it and is gone on the next rerun.
 
 ### Theming
@@ -95,9 +130,13 @@ console errors and zero kit error-boundary hits. See
   `stx.security_headers_middleware()` / `stx.browser_compat_middleware()` build
   the individual Starlette `Middleware` objects. `examples/showcase_asgi.py`
   attaches FastAPI with `streamlit_app.mount("/", api)` beside Streamlit at
-  `/` (Swagger at `/docs` locally; `/~/+/docs` with prefix-aware docs on
-  Community Cloud) and runs via `streamlit run` on 1.60.0, 1.67.0 and
-  1.69.0. See [`community-cloud.md`](community-cloud.md).
+  `/` (Swagger at `/docs` locally, automatically prefix-aware at `/~/+/docs`
+  on Community Cloud since 1.2.0) and runs via `streamlit run` on 1.60.0,
+  1.67.0 and 1.69.0. Both mount topologies automatically attach
+  `CloudProxyMiddleware` (query-token→`Authorization` bridging, Cloud status
+  remapping, prefix-aware Swagger/OAuth2); see
+  [`community-cloud.md`](community-cloud.md) and
+  [`fastapi-auth.md`](fastapi-auth.md).
 - Native Streamlit multipage apps work with `st.navigation` + `st.Page`
   (`examples/multipage/`: three pages in `app_pages/`, shared session state,
   persistent client theme, optional FastAPI mount). `stx` provides no separate
@@ -107,14 +146,17 @@ console errors and zero kit error-boundary hits. See
 
 - One wheel/sdist with prebuilt frontend assets; users need no Node.js.
 - Published on PyPI as `streamlit-stx` (0.1.0, 0.1.1, 0.1.2, 0.1.3, 1.0.0,
-  1.1.0, 1.1.1 and 1.1.2). Releases are uploaded manually with `twine`; the
-  repository includes no CI/CD workflow.
+  1.1.0, 1.1.1, 1.1.2, 1.1.3, 1.2.0 and 1.3.0). Releases are uploaded manually
+  with `twine`; the repository includes no CI/CD workflow.
+- `stx info` checks the wheel's asset manifest and warns when the unrelated
+  PyPI distribution `stx` (STX Language) is installed alongside this package.
 - `stx` console script and `python -m stx`; `import streamlit_stx` works as
   an alias of `import stx`.
-- 231 Python tests (pytest on Streamlit 1.69.0; 228 passed + 3
-  callable-entrypoint tests skipped on Streamlit 1.67.0 and 1.60.0), 192
-  frontend tests in 11 files (Vitest + Testing Library), and a 20-scenario
-  Playwright Chromium E2E suite plus focused WebKit 17.4 showcase smokes.
+- 252 Python tests on Python 3.13.5 / Streamlit 1.69.0 (228 + 3 skipped on
+  Streamlit 1.67.0/1.60.0 was last checked on 1.1.2, not re-run for 1.3.0),
+  206 frontend tests in 11 files (Vitest + Testing Library), and a 22-scenario
+  Playwright Chromium E2E suite covering all 47 frontend kinds. Focused WebKit
+  17.4 showcase smokes were last run on 1.1.2 (44 kinds).
 
 ## Limitations
 
@@ -219,10 +261,11 @@ stores per-run state as attributes on that context object, keyed by a token of
   proxied under the `/~/+/` prefix** (the public `/` is the Cloud shell), so
   the browser URLs are `/~/+/`, `/~/+/api/*`, `/~/+/docs`,
   `/~/+/openapi.json` and `/~/+/healthz`; `https://<app>.streamlit.app/docs`
-  returns the Cloud shell. FastAPI's stock Swagger UI fetches root-relative
-  `/openapi.json` and calls `/api/...` at the origin root, so use the
-  prefix-aware docs route in [`community-cloud.md`](community-cloud.md) to make
-  Swagger UI work at `/~/+/docs`. A plain Streamlit script there is UI-only;
+  returns the Cloud shell. Since 1.2.0 both mount topologies attach
+  `CloudProxyMiddleware` automatically, so stock FastAPI Swagger UI and
+  OAuth2/`HTTPBearer` work at `/~/+/docs` out of the box (use the manual
+  prefix-aware recipe in [`community-cloud.md`](community-cloud.md) only for
+  custom docs HTML). A plain Streamlit script there is UI-only;
   pin Streamlit `>=1.60,<1.68` (1.67.0) for Safari before 18.4 without the
   polyfill. Self-host under uvicorn when you need a documented, guaranteed
   deployment.
@@ -281,10 +324,15 @@ stores per-run state as attributes on that context object, keyed by a token of
 
 ### Performance and footprint
 
-- All 44 component kinds ship in one `kit` bundle: 841,153 B raw / 205,669 B
-  gzip-9, plus 305,545 B raw / 35,643 B gzip-9 CSS served locally by Streamlit.
-  There is no per-component code splitting; the first page load fetches the
-  full bundle. The runtime bundle is 1,294 B raw / 598 B gzip-9.
+- All 47 frontend kinds ship in one `kit` bundle: 850,718 B raw / 208,279 B
+  gzip-9, plus 309,723 B raw / 36,408 B gzip-9 CSS served locally by
+  Streamlit. There is no per-component code splitting; the first page load
+  fetches the full bundle. The runtime bundle is 1,294 B raw / 600 B gzip-9.
+- When FastAPI is installed, `import stx` imports it eagerly (to patch
+  `FastAPI.mount` for automatic `CloudProxyMiddleware` wiring), which added
+  ~497 ms to import time in the 1.3.0 benchmark run (1425 ms vs 929 ms for
+  `import streamlit` alone on a loaded machine). Without FastAPI installed the
+  import is skipped.
 - `scripts/benchmark.py` measures Python import time, theme helpers and
   AppTest script-run wall time. Browser paint, interaction latency, memory and
   multi-user load were **not** benchmarked. See [benchmarks.md](benchmarks.md).
@@ -292,12 +340,13 @@ stores per-run state as attributes on that context object, keyed by a token of
 ### Platform and version coverage
 
 - Verified locally on macOS 12.7.6 (x86_64), Python 3.13.5 with Streamlit
-  1.69.0 (231 pytest tests + full Chromium E2E), and with Streamlit 1.67.0 and
-  1.60.0 (228 passed + 3 callable-entrypoint tests skipped; `streamlit run
-  examples/showcase_asgi.py` and `streamlit run examples/showcase_api.py`
-  served all endpoints 200 with zero log errors). Node 24.22.3, pnpm 11.0.9 and
-  Chromium via Playwright 1.66 were used for the frontend/E2E checks.
-  Playwright WebKit 17.4 (1.45.3) passed focused showcase smokes (all 44 kinds
+  1.69.0 (252 pytest tests + full Chromium E2E, all 47 frontend kinds). Node 24.22.3,
+  pnpm 11.0.9 and Chromium via Playwright 1.66 were used for the
+  frontend/E2E checks. Streamlit 1.67.0 and 1.60.0 (228 passed + 3
+  callable-entrypoint tests skipped; both `streamlit run` examples serving
+  all endpoints 200 with zero log errors) and Playwright WebKit 17.4 smokes
+  (44 kinds) were last verified on 1.1.2 and were **not** re-run for 1.3.0.
+- WebKit 17.4 (1.45.3) passed focused showcase smokes on 1.1.2 (all 44 kinds
   mounted and a button click committed): plain `streamlit run` on Streamlit
   1.60.0 and 1.67.0, and both full-stack topologies (FastAPI-mounted `stx.App`;
   reverse plain `st.App` + mounted FastAPI) on Streamlit 1.60.0, 1.67.0 and
@@ -307,9 +356,9 @@ stores per-run state as attributes on that context object, keyed by a token of
   `_stcore/health` and `_stcore/host-config` requests; the page still renders
   and keeps the stored theme (verified in Chromium on 1.69.0; client-side
   navigation produces no such probes).
-- Python 3.12, 3.14 and Streamlit versions other than 1.60.0, 1.67.0 and
-  1.69.0 were **not run locally** with 1.1.2; there is no CI/CD workflow in
-  the repository.
+- Python 3.12, 3.14 and Streamlit versions other than 1.69.0 were **not run
+  locally** with 1.3.0 (1.60.0/1.67.0 were last run on 1.1.2); there is no
+  CI/CD workflow in the repository.
 - Firefox, mobile browsers, Linux and Windows were not tested locally. WebKit
   17.4 was only exercised by the focused showcase smoke, not by the full E2E
   suite.
@@ -324,7 +373,10 @@ stores per-run state as attributes on that context object, keyed by a token of
   authentication, chat streaming transport, or an actual LLM client (the AI
   example uses an offline local responder).
 - CI/CD automation: tests and PyPI uploads are run manually.
-- Version 1.0.0 was the first stable release; 1.1.2 is the current stable
-  release (1.1.0 and 1.1.1 remain published on PyPI as well; 1.1.1 predates
-  `.mount()`, so depend on `streamlit-stx>=1.1.2`). Pre-1.0 releases
-  (0.1.0–0.1.3) were beta and are kept in the changelog for history.
+- Version 1.0.0 was the first stable release; 1.3.0 is the current stable
+  release. 1.1.1 predates `.mount()` (depend on `>=1.1.2` for it); 1.2.0 added
+  automatic `CloudProxyMiddleware` and `/~/+/docs` support (depend on
+  `>=1.2.0` for it); 1.3.0 adds `stx.stepper`, full
+  `extra-streamlit-components` parity, the styled loading screen and the `stx
+  info` collision guard. Pre-1.0 releases (0.1.0–0.1.3) were beta and are kept
+  in the changelog for history.

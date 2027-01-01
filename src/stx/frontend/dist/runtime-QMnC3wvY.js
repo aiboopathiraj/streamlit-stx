@@ -1,5 +1,5 @@
 // src/runtime.ts
-var e = "stx-theme", t = "1.2.0", n = {
+var e = "stx-theme", t = "1.3.0", n = {
 	storageKey: e,
 	persist: !0
 };

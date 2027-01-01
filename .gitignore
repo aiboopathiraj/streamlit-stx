@@ -26,3 +26,6 @@ src/stx/frontend/.vite/
 # Local test artefacts
 tests/e2e/artifacts/
 scripts/benchmark-results.json
+
+# Cookbook build artefacts (cookbook/cookbook.pdf is the committed deliverable)
+cookbook/rendered/
