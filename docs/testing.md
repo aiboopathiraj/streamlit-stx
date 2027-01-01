@@ -116,6 +116,12 @@ tests should assert wrapper return values and page behavior instead.
   `httpx`), including `Host: demo.streamlit.app` to exercise Cloud status
   remapping.
 
+If the app may later gain a standalone TypeScript SPA, treat the FastAPI
+contract as the stable surface: test routes, auth, and SSE/WebSocket streaming
+directly (not only through `AppTest`), and typecheck the OpenAPI-generated
+client. The [maximum-reuse migration path](product-scale-fastapi.md#maximum-reuse-migration-mvp-to-typescript-spa)
+explains what carries over and what must be rebuilt.
+
 ## 2. Browser E2E with Playwright
 
 Use Playwright against a running Streamlit/ASGI app when asserting:

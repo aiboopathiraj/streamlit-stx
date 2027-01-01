@@ -36,6 +36,30 @@ workflow and AI apps; a custom stack when the UI itself is the product. See
 and [development.md](development.md#adding-a-component) for adding a kind to
 the kit.
 
+## Moving from Streamlit to a TypeScript SPA
+
+The lowest-rewrite path keeps FastAPI + PyO3 Rust and the OpenAPI contract
+unchanged while the customer-facing UI moves from Streamlit to a standalone
+React/TypeScript app:
+
+- Keep business logic, auth, persistence and SSE/WebSocket streaming in
+  FastAPI/PyO3; `st.session_state` stays transient UI state only.
+- Generate a typed client from `/openapi.json` (`openapi-typescript` or Orval)
+  so the SPA consumes the same contract (`examples/typescript-client/`).
+- Reuse the 66 theme palettes (`src/stx/themes.json` → CSS variables) as shared
+  Tailwind/DaisyUI tokens, and extract/adapt React component internals from
+  `src/stx/frontend/` into a shared UI package (MIT source; no npm component
+  package is published yet).
+- Build custom React/TS widgets in that shared package from day one so they can
+  run inside Streamlit Components V2 now and move into the SPA later.
+- Cut over route by route behind a reverse proxy, keeping Streamlit + `stx` as
+  the internal/admin console and the FastAPI/PyO3 backend unchanged.
+
+A Vite React SPA served by FastAPI/CDN is simpler for authenticated dashboards;
+choose Next.js when you need SSR/SSG/SEO for public marketing pages. See
+[`product-scale-fastapi.md`](product-scale-fastapi.md#maximum-reuse-migration-mvp-to-typescript-spa)
+for the monorepo layout, reuse table and hybrid fallback.
+
 ## Python typing (PEP 561)
 
 `streamlit-stx` 1.4.0 ships `stx/py.typed` in the wheel and sdist, so mypy and

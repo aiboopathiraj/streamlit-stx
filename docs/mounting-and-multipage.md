@@ -443,5 +443,10 @@ curl -s https://<app>.streamlit.app/~/+/openapi.json
   `?access_token=` Cloud channel and `CloudProxyMiddleware` behavior.
 - [`deployment.md`](deployment.md) — self-hosted uvicorn, Docker, Nginx/TLS,
   health checks, scaling and security checklist.
+- [`product-scale-fastapi.md`](product-scale-fastapi.md) — production topology,
+  customer-facing SaaS boundary and the
+  [maximum-reuse migration path](product-scale-fastapi.md#maximum-reuse-migration-mvp-to-typescript-spa):
+  serve a standalone TypeScript SPA from the same FastAPI app while Streamlit
+  + `stx` stays mounted under `/admin`.
 - [`../README.md`](../README.md) — full API reference for `stx.App`,
   `.mount()`, `standard_routes()` and `standard_middleware()`.

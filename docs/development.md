@@ -140,6 +140,10 @@ needed for custom docs HTML.
   when `examples/` is absent (for example from an sdist); keep it that way.
 - **Style** — `ruff check` must be clean on `src`, `tests`, `scripts` and
   `examples`; `scripts/vendor` is excluded (vendored MIT code).
+- **Scaling docs** — production topology, the customer-facing SaaS boundary and
+  the MVP → TypeScript SPA migration path live in
+  `docs/product-scale-fastapi.md#maximum-reuse-migration-mvp-to-typescript-spa`;
+  link there from other docs instead of duplicating the guidance.
 
 ## Frontend build pipeline
 

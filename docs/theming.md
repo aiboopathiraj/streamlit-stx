@@ -155,6 +155,13 @@ block defines:
 - `isolate_styles=True` on the component keeps kit CSS from leaking into
   Streamlit's page; no global CSS reset is injected.
 
+The same generated tokens (`src/stx/frontend/src/generated/themes.css` and
+`src/stx/themes.json`) can seed a shared Tailwind/DaisyUI preset for a future
+standalone TypeScript SPA, so brand palettes carry over during the
+[maximum-reuse migration](product-scale-fastapi.md#maximum-reuse-migration-mvp-to-typescript-spa).
+The kit CSS itself stays scoped to Streamlit components; it is not a published
+component-library stylesheet.
+
 To inspect a palette: `stx theme show nord` prints tokens and the generated
 native Streamlit theme. `stx.get_theme("nord")` returns the full record
 (`name`, `label`, `category`, `source`, `mode`, `description`, `tokens`,

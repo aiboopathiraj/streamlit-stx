@@ -319,3 +319,12 @@ stx.bouncing_image(
   disabled steps or callbacks; `stepper_bar` is the drop-in adapter.
 - **BouncingImage → `st.image`** for static images; keep `bouncing_image` only
   where the motion is intentional.
+
+## Beyond Streamlit
+
+This guide covers migrating between Streamlit component libraries, not
+replacing Streamlit's UI layer. If a customer-facing UI later outgrows
+Streamlit's session/websocket model, keep FastAPI + PyO3 Rust and port the
+presentation layer incrementally to a standalone TypeScript SPA — see the
+[maximum-reuse migration path](product-scale-fastapi.md#maximum-reuse-migration-mvp-to-typescript-spa).
+Patching Streamlit's own frontend shell with TypeScript is not supported.

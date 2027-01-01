@@ -260,6 +260,15 @@ It fills missing `Iterator.prototype` helpers (`toArray`, `toSorted`, `map`,
 - The E2E suite disables axe-core's `color-contrast` and `region` rules; see
   [capabilities-and-limitations.md](capabilities-and-limitations.md).
 
+## TypeScript UI migration
+
+`streamlit-stx` supports TypeScript custom components (Components V2), ambient
+`window.stx` declarations and typed API clients. It does not ship a standalone
+React component package or support patching/replacing Streamlit's frontend
+shell. Moving a customer-facing UI from Streamlit to a standalone TypeScript
+SPA while keeping FastAPI + PyO3 Rust is covered in the
+[maximum-reuse migration path](product-scale-fastapi.md#maximum-reuse-migration-mvp-to-typescript-spa).
+
 ## Packaging compatibility
 
 - Built with `setuptools>=77` and `wheel`; verified with `python -m build`

@@ -204,3 +204,14 @@ for capacity planning.
 
 If you need WebSocket control, custom domains, private networking, multiple
 replicas or custom auth middleware, self-hosting is the recommended path.
+
+## 8. Scaling out: keep the backend, move the UI when needed
+
+Streamlit's per-session process/websocket model is the frontend scaling
+boundary. For a customer-facing commercial UI at scale, serve a standalone
+TypeScript SPA (Vite React, or Next.js when you need SSR/SSG/SEO) from a CDN or
+FastAPI and keep the same FastAPI + PyO3 Rust backend; keep Streamlit + `stx`
+as an authenticated `/admin` console. Patching Streamlit's frontend shell is
+not supported. See the
+[maximum-reuse migration path](product-scale-fastapi.md#maximum-reuse-migration-mvp-to-typescript-spa)
+for the monorepo layout, reuse table and incremental cutover.

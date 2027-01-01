@@ -170,6 +170,10 @@ rerunning; do not keep provider clients in session state.
 - **Community Cloud**: long-running streaming requests are still subject to
   the Cloud proxy's timeout/behavior; test your streaming path there and keep
   `/~/+/` URLs in mind. No `/~/+/` handling is needed in your LLM code.
+- **Scale-out / future TypeScript SPA**: expose model streaming as standard
+  SSE/WebSocket endpoints on FastAPI so both Streamlit and a future
+  React/TypeScript SPA can consume the same stream; see the
+  [maximum-reuse migration path](product-scale-fastapi.md#maximum-reuse-migration-mvp-to-typescript-spa).
 
 See [`examples/ai_chat.py`](../examples/ai_chat.py) for the styled sidebar,
 settings and command-palette version.

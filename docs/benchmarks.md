@@ -110,6 +110,8 @@ not part of these JS assets.)
 - Real-browser interaction latency, first paint, or memory in Chromium (the
   Playwright E2E suite asserts behaviour and rerun counts, not timings).
 - Multi-user / concurrent session throughput, network latency, or production
-  load.
+  load. There are no load tests for the Streamlit session/websocket model; see
+  the [maximum-reuse migration path](product-scale-fastapi.md#maximum-reuse-migration-mvp-to-typescript-spa)
+  for scaling out the customer-facing UI.
 - Other platforms (Linux, Windows), Python versions, Streamlit versions,
   browsers, or CPU architectures.

@@ -830,7 +830,8 @@ Not verified yet (be honest):
   automatic `/~/+/docs` from 1.2.0, manual recipe, deploy checklist
 - [Product-scale Streamlit + FastAPI](docs/product-scale-fastapi.md) — Streamlit's
   batteries-included positioning, where stx fits, architecture, component map,
-  an honest answer to "will it scale?" and the customer-facing SaaS boundary
+  an honest answer to "will it scale?", the customer-facing SaaS boundary and
+  the maximum-reuse MVP → TypeScript SPA migration path
 - [TypeScript & typing](docs/typescript.md) — PEP 561/`stx.types`, ambient
   `window.stx` declarations and helpers, `stx typings`, `openapi-typescript`
   clients, and when to use a component vs. a standalone TypeScript frontend

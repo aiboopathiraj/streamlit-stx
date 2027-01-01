@@ -5,6 +5,22 @@ All notable changes to `streamlit-stx` are documented here. The format follows
 to follow [Semantic Versioning](https://semver.org/) from 1.0 onward. Pre-1.0
 releases may change APIs.
 
+## [Unreleased]
+
+### Documentation
+
+- Added a "Maximum-reuse migration: MVP to TypeScript SPA" section to
+  `docs/product-scale-fastapi.md` and a matching summary in
+  `docs/typescript.md`: keep FastAPI + PyO3 Rust and the API contract intact,
+  share theme tokens and React component internals, cut over route by route,
+  and keep Streamlit + `stx` as the internal/admin console. Clarifies that
+  patching Streamlit's frontend is not a supported production-scale path.
+  Cross-linked from every other docs page (`ai-chat`, `architecture`,
+  `benchmarks`, `capabilities-and-limitations`, `community-cloud`,
+  `compatibility`, `components`, `deployment`, `development`, `fastapi-auth`,
+  `migrating-extra-streamlit-components`, `mounting-and-multipage`, `testing`,
+  `theming`, `third-party-notices`).
+
 ## [1.4.0] — 2027-01-01
 
 Adds PEP 561 typing, typed `stx.types` payloads, ambient `window.stx`

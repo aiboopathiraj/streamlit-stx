@@ -255,3 +255,10 @@ deploy. Its fronting proxy can also rewrite response headers; the
 `stx` security headers are applied by the ASGI middleware inside the app, but
 what the browser receives from Community Cloud can differ from a direct
 `localhost` response.
+
+Community Cloud hosts Streamlit apps. If a customer-facing UI outgrows
+Streamlit's session model, deploy the standalone TypeScript SPA/PWA and the
+FastAPI + PyO3 backend on your own hosting, keeping Streamlit + `stx` as an
+authenticated `/admin` console; see the
+[maximum-reuse migration path](product-scale-fastapi.md#maximum-reuse-migration-mvp-to-typescript-spa).
+Patching Streamlit's frontend is not supported.

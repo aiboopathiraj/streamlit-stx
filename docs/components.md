@@ -11,6 +11,12 @@ iframe — one root is created per component call. `import stx` also exposes the
 five `extra-streamlit-components` compatibility exports (see
 [Compatibility exports](#compatibility-exports)).
 
+> These components render inside Streamlit through Components V2. They are not
+> a standalone React component package for Next.js/SPA use. For the incremental
+> path to a TypeScript SPA (generated OpenAPI client, extracted/adapted React
+> internals, shared theme tokens), see the
+> [maximum-reuse migration path](product-scale-fastapi.md#maximum-reuse-migration-mvp-to-typescript-spa).
+
 - [Conventions](#conventions)
 - [Rerun model](#rerun-model)
 - [Controls (16)](#controls-16)

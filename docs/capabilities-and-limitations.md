@@ -403,6 +403,13 @@ most for API plumbing or an internal/admin console. See
 [`product-scale-fastapi.md`](product-scale-fastapi.md#can-i-build-a-customer-facing-saas-or-commercial-web-app)
 for the trade-offs and what remains yours.
 
+The least-rewrite route from MVP to that SPA keeps FastAPI + PyO3 Rust, auth,
+data and API contracts intact and rebuilds only the Streamlit presentation
+shell incrementally; see the
+[maximum-reuse migration path](product-scale-fastapi.md#maximum-reuse-migration-mvp-to-typescript-spa).
+Patching Streamlit's frontend with TypeScript is not a supported production
+path.
+
 ### Out of scope for v1
 
 - Terminal/desktop/mobile wrappers, share tunnels, RBAC, database admin and
@@ -411,9 +418,12 @@ for the trade-offs and what remains yours.
   `st.Page` multipage is supported and shown in `examples/multipage/`),
   authentication, chat streaming transport, or an actual LLM client (the AI
   example uses an offline local responder).
-- A published npm package (`@streamlit-stx/client`) or a bundled TypeScript
-  application framework. TypeScript custom components are supported; a
-  standalone SPA/PWA remains a separate project against your FastAPI backend.
+- A published npm package (`@streamlit-stx/client`), a standalone React
+  component library or a bundled TypeScript application framework — and no
+  supported way to patch/replace Streamlit's frontend shell with a TypeScript
+  app. TypeScript custom components are supported; a standalone SPA/PWA remains
+  a separate project against your FastAPI backend (see the
+  [migration path](product-scale-fastapi.md#maximum-reuse-migration-mvp-to-typescript-spa)).
 - CI/CD automation: tests and PyPI uploads are run manually.
 - Version 1.0.0 was the first stable release; 1.4.0 is the current stable
   release. 1.1.1 predates `.mount()` (depend on `>=1.1.2` for it); 1.2.0 added

@@ -18,6 +18,11 @@ For proxy/URL background see [community-cloud.md](community-cloud.md) and
 [mounting-and-multipage.md](mounting-and-multipage.md). For the framework
 boundary see [capabilities-and-limitations.md](capabilities-and-limitations.md).
 
+Auth is an API contract, not a Streamlit feature: the same OIDC/JWT bearer flow
+can protect FastAPI for both the Streamlit MVP and a future standalone
+TypeScript SPA, while Streamlit stays mounted as the `/admin` console. See the
+[maximum-reuse migration path](product-scale-fastapi.md#maximum-reuse-migration-mvp-to-typescript-spa).
+
 ## 1. Minimal complete example
 
 Install the API extra and a JWT library (PyJWT is only an example; any JWT

@@ -549,10 +549,15 @@ for the multipage layout, mounting snippets and Community Cloud URLs.
   shapes are named in `stx/types.py` and re-exported as `stx.types` without
   changing `stx.__all__` (77 names).
 - `src/stx/frontend/types/window-stx.d.ts` declares `window.stx` and the
-  `stx:theme-change` event; `stx-client.ts` adds zero-dependency `getStx()`
-  and `onStxThemeChange()` helpers. `scripts/build.mjs` copies both into
+  `stx:theme-change` event; `stx-client.ts` adds zero-dependency `getStx()` and
+  `onStxThemeChange()` helpers. `scripts/build.mjs` copies both into
   `frontend/dist/` so the wheel ships them and `stx typings` can copy them
   into a user project. See [`typescript.md`](typescript.md).
+- TypeScript support covers custom components, `window.stx` declarations and
+  typed API clients; it is not a standalone React application framework and it
+  does not patch Streamlit's frontend shell. Moving a customer-facing UI to a
+  TypeScript SPA while keeping FastAPI/PyO3 is described in the
+  [maximum-reuse migration path](product-scale-fastapi.md#maximum-reuse-migration-mvp-to-typescript-spa).
 
 ## What is not done
 
@@ -564,6 +569,10 @@ for the multipage layout, mounting snippets and Community Cloud URLs.
   own `routes=` uses.
 - No server-side theme switching beyond `setup(theme=...)` delivery and
   native `config.toml` export.
+- No published npm package, standalone React component library or supported
+  way to patch/replace Streamlit's frontend shell with a TypeScript app; see
+  the
+  [maximum-reuse migration path](product-scale-fastapi.md#maximum-reuse-migration-mvp-to-typescript-spa).
 - No custom multipage navigation helper (native Streamlit
   `st.navigation`/`st.Page` multipage works and is shown in
   `examples/multipage/`), auth, database/admin tooling, tunnelling,

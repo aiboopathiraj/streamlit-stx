@@ -137,6 +137,81 @@ and [`capabilities-and-limitations.md`](capabilities-and-limitations.md)); there
 is no multi-user load test. Treat the kit as a UI/FastAPI glue layer and budget
 for the rest of the SaaS stack.
 
+### Maximum-reuse migration: MVP to TypeScript SPA
+
+The least-rewrite path is **not** patching Streamlit's frontend with
+TypeScript — that is unsupported, brittle and still tied to Streamlit's shell
+and websocket session model. Instead, keep the backend and API contract stable,
+share the design system, and port the presentation layer incrementally when the
+customer-facing UI needs to scale.
+
+```text
+repo/
+  services/api/              FastAPI + Pydantic + Rust/PyO3 core (source of truth)
+  packages/ui/               React + Tailwind/DaisyUI/Radix + shared stx theme tokens
+  packages/api-client/       TypeScript client generated from OpenAPI
+  packages/streamlit-ui/     optional React components for Streamlit custom components
+  apps/web/                  Vite React SPA (or Next.js) — customer-facing
+  apps/streamlit/            Streamlit + streamlit-stx — MVP / admin / internal console
+```
+
+| Layer | Reuse | How |
+| --- | --- | --- |
+| FastAPI, PyO3 Rust core, data/auth/API | **100%** | Keep the same service and OpenAPI contract; keep business logic out of Streamlit page scripts |
+| API contract | **100%** | Generate a TypeScript client from `/openapi.json` (`openapi-typescript` or Orval); keep the API versioned |
+| Theme palettes and brand tokens | **High** | The 66 palettes are generated from `src/stx/themes.json` into CSS variables (`src/stx/frontend/src/generated/themes.css`); seed a shared Tailwind/DaisyUI preset from them |
+| React component internals from `streamlit-stx` | **Medium–high** | The frontend is MIT-licensed React/Radix/Tailwind source; extract and adapt renderers from `src/stx/frontend/` into `packages/ui`, stripping the Streamlit component wrappers. This is engineering work, not an npm import — no component package is published |
+| Streamlit shell, page scripts, `st.session_state`, websocket bridge | **None** | Rebuild as SPA routing/state; `window.stx` declarations/helpers only apply inside Streamlit pages |
+
+Keep `THIRD_PARTY_NOTICES.md` and upstream licenses when reusing frontend
+source.
+
+**Build the MVP so the swap stays cheap.**
+
+1. **API-first:** every product action exists as a FastAPI endpoint. Streamlit
+   pages call FastAPI (or a shared service layer that FastAPI also exposes);
+   `st.session_state` holds only transient UI state, never product data.
+2. **Auth at the API:** use OIDC/JWT as the source of truth. Streamlit can use
+   `st.login()`/token forwarding; the SPA uses the same OIDC provider (PKCE or
+   BFF). Do not make API behavior depend on Streamlit cookies/session internals.
+3. **Standard streaming transport:** expose AI streaming as SSE/WebSocket
+   endpoints on FastAPI so both Streamlit and the SPA consume the same stream;
+   do not hide it behind a Python-generator-only path.
+4. **Contract and client in CI:** version `/openapi.json` and regenerate
+   `packages/api-client` on API changes; typecheck the generated client.
+5. **Build custom TS widgets in `packages/ui`:** Streamlit Components V2 can
+   mount React/TypeScript components from that package today, and the same
+   components can move into the SPA later.
+6. **Keep storage and Rust boundaries stateless:** Postgres/Redis/object store
+   behind FastAPI; PyO3 Rust calls release the GIL for CPU work and long jobs go
+   to workers/queues so FastAPI stays horizontally scalable.
+
+**Incremental cutover.**
+
+- Serve both apps on one origin behind a reverse proxy: new customer-facing
+  routes from `apps/web/`, existing ones from Streamlit, and Streamlit under
+  `/admin` behind SSO. Migrate screen by screen — no big-bang rewrite.
+- The SPA and Streamlit both call the same FastAPI/PyO3 backend; no backend
+  rewrite and no data migration.
+- **Vite React SPA** served as static files by FastAPI/CDN is the simpler choice
+  for an authenticated app/dashboard. Use **Next.js** when you need SSR/SSG/SEO
+  for public marketing pages; both call the same API.
+- Keep Streamlit + `streamlit-stx` as the internal/admin/analytics console
+  indefinitely; the MVP work is not thrown away.
+
+**If you must stay Streamlit-only.** The closest supported hybrid is Streamlit
++ `stx` as the shell with large React/TypeScript **Components V2** custom
+components handling rich screens inside iframes (they can call FastAPI directly;
+`stx typings` types `window.stx`). Those React components can later be lifted
+into the SPA. This is acceptable for authenticated B2B portals/admin consoles
+at moderate concurrency, but it is still Streamlit's server/websocket/session
+model inside iframes — not a public high-scale, SEO, mobile-first or offline
+SaaS frontend.
+
+**Bottom line:** reuse the backend, data, auth, API contracts, theme tokens and
+much of the React component logic; rebuild the Streamlit presentation shell
+once, incrementally. Patching Streamlit's frontend is not a supported path.
+
 ## Reference architecture for a product-scale app
 
 ```text
