@@ -312,6 +312,31 @@ describe("Checkbox, switch and grouped controls", () => {
     expect(setStateValue).toHaveBeenLastCalledWith("value", "id")
   })
 
+  it("combobox keyboard navigation skips disabled options", async () => {
+    const user = userEvent.setup()
+    const { container, setStateValue } = renderKit("combobox", {
+      props: {
+        label: "Country",
+        options: [
+          { label: "India", value: "in", disabled: true },
+          { label: "Ireland", value: "ie" },
+          { label: "Iceland", value: "is", disabled: true },
+          { label: "Italy", value: "it" },
+        ],
+        value: "in",
+      },
+      state: { value: "in" },
+    })
+    await user.click(q(container, "[data-stx-combobox-trigger]"))
+    const input = await waitFor(() => {
+      const el = document.querySelector<HTMLInputElement>("[data-stx-combobox-input]")
+      if (!el) throw new Error("combobox input not mounted")
+      return el
+    })
+    await user.keyboard("{ArrowDown}{ArrowUp}{Enter}")
+    expect(setStateValue).toHaveBeenLastCalledWith("value", "ie")
+  })
+
   it("toggles single and multiple toggle groups", async () => {
     const user = userEvent.setup()
     const single = renderKit("toggle_group", {

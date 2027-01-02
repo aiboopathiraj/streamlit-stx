@@ -21294,10 +21294,10 @@ var gA = {
 	warning: "before:bg-[radial-gradient(60%_80%_at_20%_0%,color-mix(in_oklab,var(--warning)_22%,transparent),transparent)]",
 	muted: ""
 };
-function xA({ item: e }) {
-	let t = String(e.accent || "primary");
+function xA({ item: e, border: t = !0 }) {
+	let n = String(e.accent || "primary"), r = e.border === void 0 ? t : !!e.border;
 	return /* @__PURE__ */ S.jsxs("div", {
-		className: Z("group relative flex h-full w-full flex-col gap-2 overflow-hidden rounded-[var(--radius)] border border-border bg-card p-5 text-card-foreground shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-all duration-200 before:pointer-events-none before:absolute before:inset-0 before:opacity-80 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[0_14px_36px_-18px_rgb(0_0_0/0.35)]", bA[t] ?? bA.primary),
+		className: Z("group relative flex h-full w-full flex-col gap-2 overflow-hidden rounded-[var(--radius)] border border-border bg-card p-5 text-card-foreground shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-all duration-200 before:pointer-events-none before:absolute before:inset-0 before:opacity-80 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[0_14px_36px_-18px_rgb(0_0_0/0.35)]", bA[n] ?? bA.primary, !r && "border-transparent shadow-none hover:border-transparent hover:shadow-none"),
 		children: [/* @__PURE__ */ S.jsxs("div", {
 			className: "relative flex items-center justify-between gap-2",
 			children: [e.icon ? /* @__PURE__ */ S.jsx("span", {
@@ -21552,34 +21552,37 @@ var rj = {
 	}
 };
 function ij(e) {
+	return `${e.title ?? ""}\0${e.description}\0${e.variant}\0${e.duration}`;
+}
+function aj(e) {
 	let t = {};
 	for (let n of e) n.defaultValue === void 0 ? n.type === "chips" ? t[n.name] = [] : n.type === "toggle" ? t[n.name] = !1 : t[n.name] = "" : t[n.name] = n.defaultValue;
 	return t;
 }
-function aj(e, t) {
-	let n = ij(e);
+function oj(e, t) {
+	let n = aj(e);
 	if (t && typeof t == "object" && !Array.isArray(t)) for (let r of e) {
 		let e = t[r.name];
 		e !== void 0 && (n[r.name] = e);
 	}
 	return n;
 }
-function oj(e) {
+function sj(e) {
 	return JSON.stringify(Object.keys(e).sort().map((t) => [t, e[t]]));
 }
 // node_modules/.pnpm/@tanstack+table-core@8.21.3/node_modules/@tanstack/table-core/build/lib/index.mjs
-function sj(e, t) {
+function cj(e, t) {
 	return typeof e == "function" ? e(t) : e;
 }
-function cj(e, t) {
+function lj(e, t) {
 	return (n) => {
 		t.setState((t) => ({
 			...t,
-			[e]: sj(n, t[e])
+			[e]: cj(n, t[e])
 		}));
 	};
 }
-function lj(e) {
+function uj(e) {
 	return e instanceof Function;
 }
 function Q(e, t, n) {
@@ -21609,8 +21612,8 @@ function $(e, t, n, r) {
 		onChange: r
 	};
 }
-var uj = "debugHeaders";
-function dj(e, t, n) {
+var dj = "debugHeaders";
+function fj(e, t, n) {
 	let r = {
 		id: n.id ?? t.id,
 		column: t,
@@ -21638,7 +21641,7 @@ function dj(e, t, n) {
 		t.createHeader == null || t.createHeader(r, e);
 	}), r;
 }
-var fj = { createTable: (e) => {
+var pj = { createTable: (e) => {
 	e.getHeaderGroups = Q(() => [
 		e.getAllColumns(),
 		e.getVisibleLeafColumns(),
@@ -21646,34 +21649,34 @@ var fj = { createTable: (e) => {
 		e.getState().columnPinning.right
 	], (t, n, r, i) => {
 		let a = r?.map((e) => n.find((t) => t.id === e)).filter(Boolean) ?? [], o = i?.map((e) => n.find((t) => t.id === e)).filter(Boolean) ?? [], s = n.filter((e) => !(r != null && r.includes(e.id)) && !(i != null && i.includes(e.id)));
-		return pj(t, [
+		return mj(t, [
 			...a,
 			...s,
 			...o
 		], e);
-	}, $(e.options, uj, "getHeaderGroups")), e.getCenterHeaderGroups = Q(() => [
+	}, $(e.options, dj, "getHeaderGroups")), e.getCenterHeaderGroups = Q(() => [
 		e.getAllColumns(),
 		e.getVisibleLeafColumns(),
 		e.getState().columnPinning.left,
 		e.getState().columnPinning.right
-	], (t, n, r, i) => (n = n.filter((e) => !(r != null && r.includes(e.id)) && !(i != null && i.includes(e.id))), pj(t, n, e, "center")), $(e.options, uj, "getCenterHeaderGroups")), e.getLeftHeaderGroups = Q(() => [
+	], (t, n, r, i) => (n = n.filter((e) => !(r != null && r.includes(e.id)) && !(i != null && i.includes(e.id))), mj(t, n, e, "center")), $(e.options, dj, "getCenterHeaderGroups")), e.getLeftHeaderGroups = Q(() => [
 		e.getAllColumns(),
 		e.getVisibleLeafColumns(),
 		e.getState().columnPinning.left
-	], (t, n, r) => pj(t, r?.map((e) => n.find((t) => t.id === e)).filter(Boolean) ?? [], e, "left"), $(e.options, uj, "getLeftHeaderGroups")), e.getRightHeaderGroups = Q(() => [
+	], (t, n, r) => mj(t, r?.map((e) => n.find((t) => t.id === e)).filter(Boolean) ?? [], e, "left"), $(e.options, dj, "getLeftHeaderGroups")), e.getRightHeaderGroups = Q(() => [
 		e.getAllColumns(),
 		e.getVisibleLeafColumns(),
 		e.getState().columnPinning.right
-	], (t, n, r) => pj(t, r?.map((e) => n.find((t) => t.id === e)).filter(Boolean) ?? [], e, "right"), $(e.options, uj, "getRightHeaderGroups")), e.getFooterGroups = Q(() => [e.getHeaderGroups()], (e) => [...e].reverse(), $(e.options, uj, "getFooterGroups")), e.getLeftFooterGroups = Q(() => [e.getLeftHeaderGroups()], (e) => [...e].reverse(), $(e.options, uj, "getLeftFooterGroups")), e.getCenterFooterGroups = Q(() => [e.getCenterHeaderGroups()], (e) => [...e].reverse(), $(e.options, uj, "getCenterFooterGroups")), e.getRightFooterGroups = Q(() => [e.getRightHeaderGroups()], (e) => [...e].reverse(), $(e.options, uj, "getRightFooterGroups")), e.getFlatHeaders = Q(() => [e.getHeaderGroups()], (e) => e.map((e) => e.headers).flat(), $(e.options, uj, "getFlatHeaders")), e.getLeftFlatHeaders = Q(() => [e.getLeftHeaderGroups()], (e) => e.map((e) => e.headers).flat(), $(e.options, uj, "getLeftFlatHeaders")), e.getCenterFlatHeaders = Q(() => [e.getCenterHeaderGroups()], (e) => e.map((e) => e.headers).flat(), $(e.options, uj, "getCenterFlatHeaders")), e.getRightFlatHeaders = Q(() => [e.getRightHeaderGroups()], (e) => e.map((e) => e.headers).flat(), $(e.options, uj, "getRightFlatHeaders")), e.getCenterLeafHeaders = Q(() => [e.getCenterFlatHeaders()], (e) => e.filter((e) => {
+	], (t, n, r) => mj(t, r?.map((e) => n.find((t) => t.id === e)).filter(Boolean) ?? [], e, "right"), $(e.options, dj, "getRightHeaderGroups")), e.getFooterGroups = Q(() => [e.getHeaderGroups()], (e) => [...e].reverse(), $(e.options, dj, "getFooterGroups")), e.getLeftFooterGroups = Q(() => [e.getLeftHeaderGroups()], (e) => [...e].reverse(), $(e.options, dj, "getLeftFooterGroups")), e.getCenterFooterGroups = Q(() => [e.getCenterHeaderGroups()], (e) => [...e].reverse(), $(e.options, dj, "getCenterFooterGroups")), e.getRightFooterGroups = Q(() => [e.getRightHeaderGroups()], (e) => [...e].reverse(), $(e.options, dj, "getRightFooterGroups")), e.getFlatHeaders = Q(() => [e.getHeaderGroups()], (e) => e.map((e) => e.headers).flat(), $(e.options, dj, "getFlatHeaders")), e.getLeftFlatHeaders = Q(() => [e.getLeftHeaderGroups()], (e) => e.map((e) => e.headers).flat(), $(e.options, dj, "getLeftFlatHeaders")), e.getCenterFlatHeaders = Q(() => [e.getCenterHeaderGroups()], (e) => e.map((e) => e.headers).flat(), $(e.options, dj, "getCenterFlatHeaders")), e.getRightFlatHeaders = Q(() => [e.getRightHeaderGroups()], (e) => e.map((e) => e.headers).flat(), $(e.options, dj, "getRightFlatHeaders")), e.getCenterLeafHeaders = Q(() => [e.getCenterFlatHeaders()], (e) => e.filter((e) => {
 		var t;
 		return !((t = e.subHeaders) != null && t.length);
-	}), $(e.options, uj, "getCenterLeafHeaders")), e.getLeftLeafHeaders = Q(() => [e.getLeftFlatHeaders()], (e) => e.filter((e) => {
+	}), $(e.options, dj, "getCenterLeafHeaders")), e.getLeftLeafHeaders = Q(() => [e.getLeftFlatHeaders()], (e) => e.filter((e) => {
 		var t;
 		return !((t = e.subHeaders) != null && t.length);
-	}), $(e.options, uj, "getLeftLeafHeaders")), e.getRightLeafHeaders = Q(() => [e.getRightFlatHeaders()], (e) => e.filter((e) => {
+	}), $(e.options, dj, "getLeftLeafHeaders")), e.getRightLeafHeaders = Q(() => [e.getRightFlatHeaders()], (e) => e.filter((e) => {
 		var t;
 		return !((t = e.subHeaders) != null && t.length);
-	}), $(e.options, uj, "getRightLeafHeaders")), e.getLeafHeaders = Q(() => [
+	}), $(e.options, dj, "getRightLeafHeaders")), e.getLeafHeaders = Q(() => [
 		e.getLeftHeaderGroups(),
 		e.getCenterHeaderGroups(),
 		e.getRightHeaderGroups()
@@ -21681,9 +21684,9 @@ var fj = { createTable: (e) => {
 		...e[0]?.headers ?? [],
 		...t[0]?.headers ?? [],
 		...n[0]?.headers ?? []
-	].map((e) => e.getLeafHeaders()).flat(), $(e.options, uj, "getLeafHeaders"));
+	].map((e) => e.getLeafHeaders()).flat(), $(e.options, dj, "getLeafHeaders"));
 } };
-function pj(e, t, n, r) {
+function mj(e, t, n, r) {
 	let i = 0, a = function(e, t) {
 		t === void 0 && (t = 1), i = Math.max(i, t), e.filter((e) => e.getIsVisible()).forEach((e) => {
 			var n;
@@ -21701,7 +21704,7 @@ function pj(e, t, n, r) {
 			let o = [...a].reverse()[0], s = e.column.depth === i.depth, c, l = !1;
 			if (s && e.column.parent ? c = e.column.parent : (c = e.column, l = !0), o && o?.column === c) o.subHeaders.push(e);
 			else {
-				let i = dj(n, c, {
+				let i = fj(n, c, {
 					id: [
 						r,
 						t,
@@ -21718,7 +21721,7 @@ function pj(e, t, n, r) {
 			i.headers.push(e), e.headerGroup = i;
 		}), o.push(i), t > 0 && s(a, t - 1);
 	};
-	s(t.map((e, t) => dj(n, e, {
+	s(t.map((e, t) => fj(n, e, {
 		depth: i,
 		index: t
 	})), i - 1), o.reverse();
@@ -21736,7 +21739,7 @@ function pj(e, t, n, r) {
 	});
 	return c(o[0]?.headers ?? []), o;
 }
-var mj = (e, t, n, r, i, a, o) => {
+var hj = (e, t, n, r, i, a, o) => {
 	let s = {
 		id: t,
 		index: r,
@@ -21809,87 +21812,87 @@ var mj = (e, t, n, r, i, a, o) => {
 		n == null || n.createRow == null || n.createRow(s, e);
 	}
 	return s;
-}, hj = { createColumn: (e, t) => {
+}, gj = { createColumn: (e, t) => {
 	e._getFacetedRowModel = t.options.getFacetedRowModel && t.options.getFacetedRowModel(t, e.id), e.getFacetedRowModel = () => e._getFacetedRowModel ? e._getFacetedRowModel() : t.getPreFilteredRowModel(), e._getFacetedUniqueValues = t.options.getFacetedUniqueValues && t.options.getFacetedUniqueValues(t, e.id), e.getFacetedUniqueValues = () => e._getFacetedUniqueValues ? e._getFacetedUniqueValues() : /* @__PURE__ */ new Map(), e._getFacetedMinMaxValues = t.options.getFacetedMinMaxValues && t.options.getFacetedMinMaxValues(t, e.id), e.getFacetedMinMaxValues = () => {
 		if (e._getFacetedMinMaxValues) return e._getFacetedMinMaxValues();
 	};
-} }, gj = (e, t, n) => {
+} }, _j = (e, t, n) => {
 	var r, i;
 	let a = n == null || (r = n.toString()) == null ? void 0 : r.toLowerCase();
 	return !!((i = e.getValue(t)) != null && (i = i.toString()) != null && (i = i.toLowerCase()) != null && i.includes(a));
 };
-gj.autoRemove = (e) => Ej(e);
-var _j = (e, t, n) => {
+_j.autoRemove = (e) => eM(e);
+var vj = (e, t, n) => {
 	var r;
 	return !!((r = e.getValue(t)) != null && (r = r.toString()) != null && r.includes(n));
 };
-_j.autoRemove = (e) => Ej(e);
-var vj = (e, t, n) => {
+vj.autoRemove = (e) => eM(e);
+var yj = (e, t, n) => {
 	var r;
 	return ((r = e.getValue(t)) == null || (r = r.toString()) == null ? void 0 : r.toLowerCase()) === n?.toLowerCase();
 };
-vj.autoRemove = (e) => Ej(e);
-var yj = (e, t, n) => e.getValue(t)?.includes(n);
-yj.autoRemove = (e) => Ej(e);
-var bj = (e, t, n) => !n.some((n) => {
+yj.autoRemove = (e) => eM(e);
+var bj = (e, t, n) => e.getValue(t)?.includes(n);
+bj.autoRemove = (e) => eM(e);
+var xj = (e, t, n) => !n.some((n) => {
 	var r;
 	return !((r = e.getValue(t)) != null && r.includes(n));
 });
-bj.autoRemove = (e) => Ej(e) || !(e != null && e.length);
-var xj = (e, t, n) => n.some((n) => e.getValue(t)?.includes(n));
-xj.autoRemove = (e) => Ej(e) || !(e != null && e.length);
-var Sj = (e, t, n) => e.getValue(t) === n;
-Sj.autoRemove = (e) => Ej(e);
-var Cj = (e, t, n) => e.getValue(t) == n;
-Cj.autoRemove = (e) => Ej(e);
-var wj = (e, t, n) => {
+xj.autoRemove = (e) => eM(e) || !(e != null && e.length);
+var Sj = (e, t, n) => n.some((n) => e.getValue(t)?.includes(n));
+Sj.autoRemove = (e) => eM(e) || !(e != null && e.length);
+var Cj = (e, t, n) => e.getValue(t) === n;
+Cj.autoRemove = (e) => eM(e);
+var wj = (e, t, n) => e.getValue(t) == n;
+wj.autoRemove = (e) => eM(e);
+var Tj = (e, t, n) => {
 	let [r, i] = n, a = e.getValue(t);
 	return a >= r && a <= i;
 };
-wj.resolveFilterValue = (e) => {
+Tj.resolveFilterValue = (e) => {
 	let [t, n] = e, r = typeof t == "number" ? t : parseFloat(t), i = typeof n == "number" ? n : parseFloat(n), a = t === null || Number.isNaN(r) ? -1e400 : r, o = n === null || Number.isNaN(i) ? 1e400 : i;
 	if (a > o) {
 		let e = a;
 		a = o, o = e;
 	}
 	return [a, o];
-}, wj.autoRemove = (e) => Ej(e) || Ej(e[0]) && Ej(e[1]);
-var Tj = {
-	includesString: gj,
-	includesStringSensitive: _j,
-	equalsString: vj,
-	arrIncludes: yj,
-	arrIncludesAll: bj,
-	arrIncludesSome: xj,
-	equals: Sj,
-	weakEquals: Cj,
-	inNumberRange: wj
+}, Tj.autoRemove = (e) => eM(e) || eM(e[0]) && eM(e[1]);
+var Ej = {
+	includesString: _j,
+	includesStringSensitive: vj,
+	equalsString: yj,
+	arrIncludes: bj,
+	arrIncludesAll: xj,
+	arrIncludesSome: Sj,
+	equals: Cj,
+	weakEquals: wj,
+	inNumberRange: Tj
 };
-function Ej(e) {
+function eM(e) {
 	return e == null || e === "";
 }
-var eM = {
+var tM = {
 	getDefaultColumnDef: () => ({ filterFn: "auto" }),
 	getInitialState: (e) => ({
 		columnFilters: [],
 		...e
 	}),
 	getDefaultOptions: (e) => ({
-		onColumnFiltersChange: cj("columnFilters", e),
+		onColumnFiltersChange: lj("columnFilters", e),
 		filterFromLeafRows: !1,
 		maxLeafRowFilterDepth: 100
 	}),
 	createColumn: (e, t) => {
 		e.getAutoFilterFn = () => {
 			let n = t.getCoreRowModel().flatRows[0]?.getValue(e.id);
-			return typeof n == "string" ? Tj.includesString : typeof n == "number" ? Tj.inNumberRange : typeof n == "boolean" || typeof n == "object" && n ? Tj.equals : Array.isArray(n) ? Tj.arrIncludes : Tj.weakEquals;
-		}, e.getFilterFn = () => lj(e.columnDef.filterFn) ? e.columnDef.filterFn : e.columnDef.filterFn === "auto" ? e.getAutoFilterFn() : t.options.filterFns?.[e.columnDef.filterFn] ?? Tj[e.columnDef.filterFn], e.getCanFilter = () => (e.columnDef.enableColumnFilter ?? !0) && (t.options.enableColumnFilters ?? !0) && (t.options.enableFilters ?? !0) && !!e.accessorFn, e.getIsFiltered = () => e.getFilterIndex() > -1, e.getFilterValue = () => {
+			return typeof n == "string" ? Ej.includesString : typeof n == "number" ? Ej.inNumberRange : typeof n == "boolean" || typeof n == "object" && n ? Ej.equals : Array.isArray(n) ? Ej.arrIncludes : Ej.weakEquals;
+		}, e.getFilterFn = () => uj(e.columnDef.filterFn) ? e.columnDef.filterFn : e.columnDef.filterFn === "auto" ? e.getAutoFilterFn() : t.options.filterFns?.[e.columnDef.filterFn] ?? Ej[e.columnDef.filterFn], e.getCanFilter = () => (e.columnDef.enableColumnFilter ?? !0) && (t.options.enableColumnFilters ?? !0) && (t.options.enableFilters ?? !0) && !!e.accessorFn, e.getIsFiltered = () => e.getFilterIndex() > -1, e.getFilterValue = () => {
 			var n;
 			return (n = t.getState().columnFilters) == null || (n = n.find((t) => t.id === e.id)) == null ? void 0 : n.value;
 		}, e.getFilterIndex = () => t.getState().columnFilters?.findIndex((t) => t.id === e.id) ?? -1, e.setFilterValue = (n) => {
 			t.setColumnFilters((t) => {
-				let r = e.getFilterFn(), i = t?.find((t) => t.id === e.id), a = sj(n, i ? i.value : void 0);
-				if (tM(r, a, e)) return t?.filter((t) => t.id !== e.id) ?? [];
+				let r = e.getFilterFn(), i = t?.find((t) => t.id === e.id), a = cj(n, i ? i.value : void 0);
+				if (nM(r, a, e)) return t?.filter((t) => t.id !== e.id) ?? [];
 				let o = {
 					id: e.id,
 					value: a
@@ -21904,19 +21907,19 @@ var eM = {
 	createTable: (e) => {
 		e.setColumnFilters = (t) => {
 			let n = e.getAllLeafColumns();
-			e.options.onColumnFiltersChange == null || e.options.onColumnFiltersChange((e) => sj(t, e)?.filter((e) => {
+			e.options.onColumnFiltersChange == null || e.options.onColumnFiltersChange((e) => cj(t, e)?.filter((e) => {
 				let t = n.find((t) => t.id === e.id);
-				return !(t && tM(t.getFilterFn(), e.value, t));
+				return !(t && nM(t.getFilterFn(), e.value, t));
 			}));
 		}, e.resetColumnFilters = (t) => {
 			e.setColumnFilters(t ? [] : e.initialState?.columnFilters ?? []);
 		}, e.getPreFilteredRowModel = () => e.getCoreRowModel(), e.getFilteredRowModel = () => (!e._getFilteredRowModel && e.options.getFilteredRowModel && (e._getFilteredRowModel = e.options.getFilteredRowModel(e)), e.options.manualFiltering || !e._getFilteredRowModel ? e.getPreFilteredRowModel() : e._getFilteredRowModel());
 	}
 };
-function tM(e, t, n) {
+function nM(e, t, n) {
 	return (e && e.autoRemove ? e.autoRemove(t, n) : !1) || t === void 0 || typeof t == "string" && !t;
 }
-var nM = {
+var rM = {
 	sum: (e, t, n) => n.reduce((t, n) => {
 		let r = n.getValue(e);
 		return t + (typeof r == "number" ? r : 0);
@@ -21960,7 +21963,7 @@ var nM = {
 	unique: (e, t) => Array.from(new Set(t.map((t) => t.getValue(e))).values()),
 	uniqueCount: (e, t) => new Set(t.map((t) => t.getValue(e))).size,
 	count: (e, t) => t.length
-}, rM = {
+}, iM = {
 	getDefaultColumnDef: () => ({
 		aggregatedCell: (e) => {
 			var t;
@@ -21973,7 +21976,7 @@ var nM = {
 		...e
 	}),
 	getDefaultOptions: (e) => ({
-		onGroupingChange: cj("grouping", e),
+		onGroupingChange: lj("grouping", e),
 		groupedColumnMode: "reorder"
 	}),
 	createColumn: (e, t) => {
@@ -21986,11 +21989,11 @@ var nM = {
 			};
 		}, e.getAutoAggregationFn = () => {
 			let n = t.getCoreRowModel().flatRows[0]?.getValue(e.id);
-			if (typeof n == "number") return nM.sum;
-			if (Object.prototype.toString.call(n) === "[object Date]") return nM.extent;
+			if (typeof n == "number") return rM.sum;
+			if (Object.prototype.toString.call(n) === "[object Date]") return rM.extent;
 		}, e.getAggregationFn = () => {
 			if (!e) throw Error();
-			return lj(e.columnDef.aggregationFn) ? e.columnDef.aggregationFn : e.columnDef.aggregationFn === "auto" ? e.getAutoAggregationFn() : t.options.aggregationFns?.[e.columnDef.aggregationFn] ?? nM[e.columnDef.aggregationFn];
+			return uj(e.columnDef.aggregationFn) ? e.columnDef.aggregationFn : e.columnDef.aggregationFn === "auto" ? e.getAutoAggregationFn() : t.options.aggregationFns?.[e.columnDef.aggregationFn] ?? rM[e.columnDef.aggregationFn];
 		};
 	},
 	createTable: (e) => {
@@ -22011,15 +22014,15 @@ var nM = {
 			return !e.getIsGrouped() && !e.getIsPlaceholder() && !!((t = n.subRows) != null && t.length);
 		};
 	}
-}, iM = {
+}, aM = {
 	getInitialState: (e) => ({
 		columnOrder: [],
 		...e
 	}),
-	getDefaultOptions: (e) => ({ onColumnOrderChange: cj("columnOrder", e) }),
+	getDefaultOptions: (e) => ({ onColumnOrderChange: lj("columnOrder", e) }),
 	createColumn: (e, t) => {
-		e.getIndex = Q((e) => [pM(t, e)], (t) => t.findIndex((t) => t.id === e.id), $(t.options, "debugColumns", "getIndex")), e.getIsFirstColumn = (n) => pM(t, n)[0]?.id === e.id, e.getIsLastColumn = (n) => {
-			let r = pM(t, n);
+		e.getIndex = Q((e) => [mM(t, e)], (t) => t.findIndex((t) => t.id === e.id), $(t.options, "debugColumns", "getIndex")), e.getIsFirstColumn = (n) => mM(t, n)[0]?.id === e.id, e.getIsLastColumn = (n) => {
+			let r = mM(t, n);
 			return r[r.length - 1]?.id === e.id;
 		};
 	},
@@ -22048,15 +22051,15 @@ var nM = {
 			}(i, t, n);
 		}, $(e.options, "debugTable", "_getOrderColumnsFn"));
 	}
-}, aM = () => ({
+}, oM = () => ({
 	left: [],
 	right: []
-}), oM = {
+}), sM = {
 	getInitialState: (e) => ({
-		columnPinning: aM(),
+		columnPinning: oM(),
 		...e
 	}),
-	getDefaultOptions: (e) => ({ onColumnPinningChange: cj("columnPinning", e) }),
+	getDefaultOptions: (e) => ({ onColumnPinningChange: lj("columnPinning", e) }),
 	createColumn: (e, t) => {
 		e.pin = (n) => {
 			let r = e.getLeafColumns().map((e) => e.id).filter(Boolean);
@@ -22096,7 +22099,7 @@ var nM = {
 		})), $(t.options, "debugRows", "getRightVisibleCells"));
 	},
 	createTable: (e) => {
-		e.setColumnPinning = (t) => e.options.onColumnPinningChange == null ? void 0 : e.options.onColumnPinningChange(t), e.resetColumnPinning = (t) => e.setColumnPinning(t ? aM() : e.initialState?.columnPinning ?? aM()), e.getIsSomeColumnsPinned = (t) => {
+		e.setColumnPinning = (t) => e.options.onColumnPinningChange == null ? void 0 : e.options.onColumnPinningChange(t), e.resetColumnPinning = (t) => e.setColumnPinning(t ? oM() : e.initialState?.columnPinning ?? oM()), e.getIsSomeColumnsPinned = (t) => {
 			let n = e.getState().columnPinning;
 			return t ? !!n[t]?.length : !!(n.left?.length || n.right?.length);
 		}, e.getLeftLeafColumns = Q(() => [e.getAllLeafColumns(), e.getState().columnPinning.left], (e, t) => (t ?? []).map((t) => e.find((e) => e.id === t)).filter(Boolean), $(e.options, "debugColumns", "getLeftLeafColumns")), e.getRightLeafColumns = Q(() => [e.getAllLeafColumns(), e.getState().columnPinning.right], (e, t) => (t ?? []).map((t) => e.find((e) => e.id === t)).filter(Boolean), $(e.options, "debugColumns", "getRightLeafColumns")), e.getCenterLeafColumns = Q(() => [
@@ -22108,41 +22111,41 @@ var nM = {
 			return e.filter((e) => !r.includes(e.id));
 		}, $(e.options, "debugColumns", "getCenterLeafColumns"));
 	}
-}, sM = {
+}, cM = {
 	size: 150,
 	minSize: 20,
 	maxSize: 2 ** 53 - 1
-}, cM = () => ({
+}, lM = () => ({
 	startOffset: null,
 	startSize: null,
 	deltaOffset: null,
 	deltaPercentage: null,
 	isResizingColumn: !1,
 	columnSizingStart: []
-}), lM = {
-	getDefaultColumnDef: () => sM,
+}), uM = {
+	getDefaultColumnDef: () => cM,
 	getInitialState: (e) => ({
 		columnSizing: {},
-		columnSizingInfo: cM(),
+		columnSizingInfo: lM(),
 		...e
 	}),
 	getDefaultOptions: (e) => ({
 		columnResizeMode: "onEnd",
 		columnResizeDirection: "ltr",
-		onColumnSizingChange: cj("columnSizing", e),
-		onColumnSizingInfoChange: cj("columnSizingInfo", e)
+		onColumnSizingChange: lj("columnSizing", e),
+		onColumnSizingInfoChange: lj("columnSizingInfo", e)
 	}),
 	createColumn: (e, t) => {
 		e.getSize = () => {
 			let n = t.getState().columnSizing[e.id];
-			return Math.min(Math.max(e.columnDef.minSize ?? sM.minSize, n ?? e.columnDef.size ?? sM.size), e.columnDef.maxSize ?? sM.maxSize);
+			return Math.min(Math.max(e.columnDef.minSize ?? cM.minSize, n ?? e.columnDef.size ?? cM.size), e.columnDef.maxSize ?? cM.maxSize);
 		}, e.getStart = Q((e) => [
 			e,
-			pM(t, e),
+			mM(t, e),
 			t.getState().columnSizing
 		], (t, n) => n.slice(0, e.getIndex(t)).reduce((e, t) => e + t.getSize(), 0), $(t.options, "debugColumns", "getStart")), e.getAfter = Q((e) => [
 			e,
-			pM(t, e),
+			mM(t, e),
 			t.getState().columnSizing
 		], (t, n) => n.slice(e.getIndex(t) + 1).reduce((e, t) => e + t.getSize(), 0), $(t.options, "debugColumns", "getAfter")), e.resetSize = () => {
 			t.setColumnSizing((t) => {
@@ -22166,8 +22169,8 @@ var nM = {
 		}, e.getResizeHandler = (n) => {
 			let r = t.getColumn(e.column.id), i = r?.getCanResize();
 			return (a) => {
-				if (!r || !i || (a.persist == null || a.persist(), dM(a) && a.touches && a.touches.length > 1)) return;
-				let o = e.getSize(), s = e ? e.getLeafHeaders().map((e) => [e.column.id, e.column.getSize()]) : [[r.id, r.getSize()]], c = dM(a) ? Math.round(a.touches[0].clientX) : a.clientX, l = {}, u = (e, n) => {
+				if (!r || !i || (a.persist == null || a.persist(), fM(a) && a.touches && a.touches.length > 1)) return;
+				let o = e.getSize(), s = e ? e.getLeafHeaders().map((e) => [e.column.id, e.column.getSize()]) : [[r.id, r.getSize()]], c = fM(a) ? Math.round(a.touches[0].clientX) : a.clientX, l = {}, u = (e, n) => {
 					typeof n == "number" && (t.setColumnSizingInfo((e) => {
 						let r = t.options.columnResizeDirection === "rtl" ? -1 : 1, i = (n - (e?.startOffset ?? 0)) * r, a = Math.max(i / (e?.startSize ?? 0), -.999999);
 						return e.columnSizingStart.forEach((e) => {
@@ -22203,7 +22206,7 @@ var nM = {
 						p?.removeEventListener("touchmove", h.moveHandler), p?.removeEventListener("touchend", h.upHandler), e.cancelable && (e.preventDefault(), e.stopPropagation()), f(e.touches[0]?.clientX);
 					}
 				}, g = function() {
-					if (typeof uM == "boolean") return uM;
+					if (typeof dM == "boolean") return dM;
 					let e = !1;
 					try {
 						let t = { get passive() {
@@ -22213,9 +22216,9 @@ var nM = {
 					} catch {
 						e = !1;
 					}
-					return uM = e;
+					return dM = e;
 				}() ? { passive: !1 } : !1;
-				dM(a) ? (p?.addEventListener("touchmove", h.moveHandler, g), p?.addEventListener("touchend", h.upHandler, g)) : (p?.addEventListener("mousemove", m.moveHandler, g), p?.addEventListener("mouseup", m.upHandler, g)), t.setColumnSizingInfo((e) => ({
+				fM(a) ? (p?.addEventListener("touchmove", h.moveHandler, g), p?.addEventListener("touchend", h.upHandler, g)) : (p?.addEventListener("mousemove", m.moveHandler, g), p?.addEventListener("mouseup", m.upHandler, g)), t.setColumnSizingInfo((e) => ({
 					...e,
 					startOffset: c,
 					startSize: o,
@@ -22231,19 +22234,19 @@ var nM = {
 		e.setColumnSizing = (t) => e.options.onColumnSizingChange == null ? void 0 : e.options.onColumnSizingChange(t), e.setColumnSizingInfo = (t) => e.options.onColumnSizingInfoChange == null ? void 0 : e.options.onColumnSizingInfoChange(t), e.resetColumnSizing = (t) => {
 			e.setColumnSizing(t ? {} : e.initialState.columnSizing ?? {});
 		}, e.resetHeaderSizeInfo = (t) => {
-			e.setColumnSizingInfo(t ? cM() : e.initialState.columnSizingInfo ?? cM());
+			e.setColumnSizingInfo(t ? lM() : e.initialState.columnSizingInfo ?? lM());
 		}, e.getTotalSize = () => e.getHeaderGroups()[0]?.headers.reduce((e, t) => e + t.getSize(), 0) ?? 0, e.getLeftTotalSize = () => e.getLeftHeaderGroups()[0]?.headers.reduce((e, t) => e + t.getSize(), 0) ?? 0, e.getCenterTotalSize = () => e.getCenterHeaderGroups()[0]?.headers.reduce((e, t) => e + t.getSize(), 0) ?? 0, e.getRightTotalSize = () => e.getRightHeaderGroups()[0]?.headers.reduce((e, t) => e + t.getSize(), 0) ?? 0;
 	}
-}, uM = null;
-function dM(e) {
+}, dM = null;
+function fM(e) {
 	return e.type === "touchstart";
 }
-var fM = {
+var pM = {
 	getInitialState: (e) => ({
 		columnVisibility: {},
 		...e
 	}),
-	getDefaultOptions: (e) => ({ onColumnVisibilityChange: cj("columnVisibility", e) }),
+	getDefaultOptions: (e) => ({ onColumnVisibilityChange: lj("columnVisibility", e) }),
 	createColumn: (e, t) => {
 		e.toggleVisibility = (n) => {
 			e.getCanHide() && t.setColumnVisibility((t) => ({
@@ -22282,20 +22285,20 @@ var fM = {
 		};
 	}
 };
-function pM(e, t) {
+function mM(e, t) {
 	return t ? t === "center" ? e.getCenterVisibleLeafColumns() : t === "left" ? e.getLeftVisibleLeafColumns() : e.getRightVisibleLeafColumns() : e.getVisibleLeafColumns();
 }
-var mM = { createTable: (e) => {
+var hM = { createTable: (e) => {
 	e._getGlobalFacetedRowModel = e.options.getFacetedRowModel && e.options.getFacetedRowModel(e, "__global__"), e.getGlobalFacetedRowModel = () => e.options.manualFiltering || !e._getGlobalFacetedRowModel ? e.getPreFilteredRowModel() : e._getGlobalFacetedRowModel(), e._getGlobalFacetedUniqueValues = e.options.getFacetedUniqueValues && e.options.getFacetedUniqueValues(e, "__global__"), e.getGlobalFacetedUniqueValues = () => e._getGlobalFacetedUniqueValues ? e._getGlobalFacetedUniqueValues() : /* @__PURE__ */ new Map(), e._getGlobalFacetedMinMaxValues = e.options.getFacetedMinMaxValues && e.options.getFacetedMinMaxValues(e, "__global__"), e.getGlobalFacetedMinMaxValues = () => {
 		if (e._getGlobalFacetedMinMaxValues) return e._getGlobalFacetedMinMaxValues();
 	};
-} }, hM = {
+} }, gM = {
 	getInitialState: (e) => ({
 		globalFilter: void 0,
 		...e
 	}),
 	getDefaultOptions: (e) => ({
-		onGlobalFilterChange: cj("globalFilter", e),
+		onGlobalFilterChange: lj("globalFilter", e),
 		globalFilterFn: "auto",
 		getColumnCanGlobalFilter: (t) => {
 			var n;
@@ -22307,22 +22310,22 @@ var mM = { createTable: (e) => {
 		e.getCanGlobalFilter = () => (e.columnDef.enableGlobalFilter ?? !0) && (t.options.enableGlobalFilter ?? !0) && (t.options.enableFilters ?? !0) && ((t.options.getColumnCanGlobalFilter == null ? void 0 : t.options.getColumnCanGlobalFilter(e)) ?? !0) && !!e.accessorFn;
 	},
 	createTable: (e) => {
-		e.getGlobalAutoFilterFn = () => Tj.includesString, e.getGlobalFilterFn = () => {
+		e.getGlobalAutoFilterFn = () => Ej.includesString, e.getGlobalFilterFn = () => {
 			let { globalFilterFn: t } = e.options;
-			return lj(t) ? t : t === "auto" ? e.getGlobalAutoFilterFn() : e.options.filterFns?.[t] ?? Tj[t];
+			return uj(t) ? t : t === "auto" ? e.getGlobalAutoFilterFn() : e.options.filterFns?.[t] ?? Ej[t];
 		}, e.setGlobalFilter = (t) => {
 			e.options.onGlobalFilterChange == null || e.options.onGlobalFilterChange(t);
 		}, e.resetGlobalFilter = (t) => {
 			e.setGlobalFilter(t ? void 0 : e.initialState.globalFilter);
 		};
 	}
-}, gM = {
+}, _M = {
 	getInitialState: (e) => ({
 		expanded: {},
 		...e
 	}),
 	getDefaultOptions: (e) => ({
-		onExpandedChange: cj("expanded", e),
+		onExpandedChange: lj("expanded", e),
 		paginateExpandedRows: !0
 	}),
 	createTable: (e) => {
@@ -22390,18 +22393,18 @@ var mM = { createTable: (e) => {
 			};
 		};
 	}
-}, _M = 0, vM = 10, yM = () => ({
-	pageIndex: _M,
-	pageSize: vM
-}), bM = {
+}, vM = 0, yM = 10, bM = () => ({
+	pageIndex: vM,
+	pageSize: yM
+}), xM = {
 	getInitialState: (e) => ({
 		...e,
 		pagination: {
-			...yM(),
+			...bM(),
 			...e?.pagination
 		}
 	}),
-	getDefaultOptions: (e) => ({ onPaginationChange: cj("pagination", e) }),
+	getDefaultOptions: (e) => ({ onPaginationChange: lj("pagination", e) }),
 	createTable: (e) => {
 		let t = !1, n = !1;
 		e._autoResetPageIndex = () => {
@@ -22414,11 +22417,11 @@ var mM = { createTable: (e) => {
 					e.resetPageIndex(), n = !1;
 				});
 			}
-		}, e.setPagination = (t) => e.options.onPaginationChange == null ? void 0 : e.options.onPaginationChange((e) => sj(t, e)), e.resetPagination = (t) => {
-			e.setPagination(t ? yM() : e.initialState.pagination ?? yM());
+		}, e.setPagination = (t) => e.options.onPaginationChange == null ? void 0 : e.options.onPaginationChange((e) => cj(t, e)), e.resetPagination = (t) => {
+			e.setPagination(t ? bM() : e.initialState.pagination ?? bM());
 		}, e.setPageIndex = (t) => {
 			e.setPagination((n) => {
-				let r = sj(t, n.pageIndex), i = e.options.pageCount === void 0 || e.options.pageCount === -1 ? 2 ** 53 - 1 : e.options.pageCount - 1;
+				let r = cj(t, n.pageIndex), i = e.options.pageCount === void 0 || e.options.pageCount === -1 ? 2 ** 53 - 1 : e.options.pageCount - 1;
 				return r = Math.max(0, Math.min(r, i)), {
 					...n,
 					pageIndex: r
@@ -22426,13 +22429,13 @@ var mM = { createTable: (e) => {
 			});
 		}, e.resetPageIndex = (t) => {
 			var n;
-			e.setPageIndex(t ? _M : ((n = e.initialState) == null || (n = n.pagination) == null ? void 0 : n.pageIndex) ?? _M);
+			e.setPageIndex(t ? vM : ((n = e.initialState) == null || (n = n.pagination) == null ? void 0 : n.pageIndex) ?? vM);
 		}, e.resetPageSize = (t) => {
 			var n;
-			e.setPageSize(t ? vM : ((n = e.initialState) == null || (n = n.pagination) == null ? void 0 : n.pageSize) ?? vM);
+			e.setPageSize(t ? yM : ((n = e.initialState) == null || (n = n.pagination) == null ? void 0 : n.pageSize) ?? yM);
 		}, e.setPageSize = (t) => {
 			e.setPagination((e) => {
-				let n = Math.max(1, sj(t, e.pageSize)), r = e.pageSize * e.pageIndex, i = Math.floor(r / n);
+				let n = Math.max(1, cj(t, e.pageSize)), r = e.pageSize * e.pageIndex, i = Math.floor(r / n);
 				return {
 					...e,
 					pageIndex: i,
@@ -22440,7 +22443,7 @@ var mM = { createTable: (e) => {
 				};
 			});
 		}, e.setPageCount = (t) => e.setPagination((n) => {
-			let r = sj(t, e.options.pageCount ?? -1);
+			let r = cj(t, e.options.pageCount ?? -1);
 			return typeof r == "number" && (r = Math.max(-1, r)), {
 				...n,
 				pageCount: r
@@ -22453,15 +22456,15 @@ var mM = { createTable: (e) => {
 			return n === -1 || n !== 0 && t < n - 1;
 		}, e.previousPage = () => e.setPageIndex((e) => e - 1), e.nextPage = () => e.setPageIndex((e) => e + 1), e.firstPage = () => e.setPageIndex(0), e.lastPage = () => e.setPageIndex(e.getPageCount() - 1), e.getPrePaginationRowModel = () => e.getExpandedRowModel(), e.getPaginationRowModel = () => (!e._getPaginationRowModel && e.options.getPaginationRowModel && (e._getPaginationRowModel = e.options.getPaginationRowModel(e)), e.options.manualPagination || !e._getPaginationRowModel ? e.getPrePaginationRowModel() : e._getPaginationRowModel()), e.getPageCount = () => e.options.pageCount ?? Math.ceil(e.getRowCount() / e.getState().pagination.pageSize), e.getRowCount = () => e.options.rowCount ?? e.getPrePaginationRowModel().rows.length;
 	}
-}, xM = () => ({
+}, SM = () => ({
 	top: [],
 	bottom: []
-}), SM = {
+}), CM = {
 	getInitialState: (e) => ({
-		rowPinning: xM(),
+		rowPinning: SM(),
 		...e
 	}),
-	getDefaultOptions: (e) => ({ onRowPinningChange: cj("rowPinning", e) }),
+	getDefaultOptions: (e) => ({ onRowPinningChange: lj("rowPinning", e) }),
 	createRow: (e, t) => {
 		e.pin = (n, r, i) => {
 			let a = r ? e.getLeafRows().map((e) => {
@@ -22500,7 +22503,7 @@ var mM = { createTable: (e) => {
 		};
 	},
 	createTable: (e) => {
-		e.setRowPinning = (t) => e.options.onRowPinningChange == null ? void 0 : e.options.onRowPinningChange(t), e.resetRowPinning = (t) => e.setRowPinning(t ? xM() : e.initialState?.rowPinning ?? xM()), e.getIsSomeRowsPinned = (t) => {
+		e.setRowPinning = (t) => e.options.onRowPinningChange == null ? void 0 : e.options.onRowPinningChange(t), e.resetRowPinning = (t) => e.setRowPinning(t ? SM() : e.initialState?.rowPinning ?? SM()), e.getIsSomeRowsPinned = (t) => {
 			let n = e.getState().rowPinning;
 			return t ? !!n[t]?.length : !!(n.top?.length || n.bottom?.length);
 		}, e._getPinnedRows = (t, n, r) => (e.options.keepPinnedRows ?? !0 ? (n ?? []).map((t) => {
@@ -22518,13 +22521,13 @@ var mM = { createTable: (e) => {
 			return e.filter((e) => !r.has(e.id));
 		}, $(e.options, "debugRows", "getCenterRows"));
 	}
-}, CM = {
+}, wM = {
 	getInitialState: (e) => ({
 		rowSelection: {},
 		...e
 	}),
 	getDefaultOptions: (e) => ({
-		onRowSelectionChange: cj("rowSelection", e),
+		onRowSelectionChange: lj("rowSelection", e),
 		enableRowSelection: !0,
 		enableMultiRowSelection: !0,
 		enableSubRowSelection: !0
@@ -22543,17 +22546,17 @@ var mM = { createTable: (e) => {
 		}, e.toggleAllPageRowsSelected = (t) => e.setRowSelection((n) => {
 			let r = t === void 0 ? !e.getIsAllPageRowsSelected() : t, i = { ...n };
 			return e.getRowModel().rows.forEach((t) => {
-				wM(i, t.id, r, !0, e);
+				TM(i, t.id, r, !0, e);
 			}), i;
-		}), e.getPreSelectedRowModel = () => e.getCoreRowModel(), e.getSelectedRowModel = Q(() => [e.getState().rowSelection, e.getCoreRowModel()], (t, n) => Object.keys(t).length ? TM(e, n) : {
+		}), e.getPreSelectedRowModel = () => e.getCoreRowModel(), e.getSelectedRowModel = Q(() => [e.getState().rowSelection, e.getCoreRowModel()], (t, n) => Object.keys(t).length ? EM(e, n) : {
 			rows: [],
 			flatRows: [],
 			rowsById: {}
-		}, $(e.options, "debugTable", "getSelectedRowModel")), e.getFilteredSelectedRowModel = Q(() => [e.getState().rowSelection, e.getFilteredRowModel()], (t, n) => Object.keys(t).length ? TM(e, n) : {
+		}, $(e.options, "debugTable", "getSelectedRowModel")), e.getFilteredSelectedRowModel = Q(() => [e.getState().rowSelection, e.getFilteredRowModel()], (t, n) => Object.keys(t).length ? EM(e, n) : {
 			rows: [],
 			flatRows: [],
 			rowsById: {}
-		}, $(e.options, "debugTable", "getFilteredSelectedRowModel")), e.getGroupedSelectedRowModel = Q(() => [e.getState().rowSelection, e.getSortedRowModel()], (t, n) => Object.keys(t).length ? TM(e, n) : {
+		}, $(e.options, "debugTable", "getFilteredSelectedRowModel")), e.getGroupedSelectedRowModel = Q(() => [e.getState().rowSelection, e.getSortedRowModel()], (t, n) => Object.keys(t).length ? EM(e, n) : {
 			rows: [],
 			flatRows: [],
 			rowsById: {}
@@ -22581,17 +22584,17 @@ var mM = { createTable: (e) => {
 			t.setRowSelection((a) => {
 				if (n = n === void 0 ? !i : n, e.getCanSelect() && i === n) return a;
 				let o = { ...a };
-				return wM(o, e.id, n, r?.selectChildren ?? !0, t), o;
+				return TM(o, e.id, n, r?.selectChildren ?? !0, t), o;
 			});
 		}, e.getIsSelected = () => {
 			let { rowSelection: n } = t.getState();
-			return EM(e, n);
+			return eN(e, n);
 		}, e.getIsSomeSelected = () => {
 			let { rowSelection: n } = t.getState();
-			return eN(e, n) === "some";
+			return tN(e, n) === "some";
 		}, e.getIsAllSubRowsSelected = () => {
 			let { rowSelection: n } = t.getState();
-			return eN(e, n) === "all";
+			return tN(e, n) === "all";
 		}, e.getCanSelect = () => typeof t.options.enableRowSelection == "function" ? t.options.enableRowSelection(e) : t.options.enableRowSelection ?? !0, e.getCanSelectSubRows = () => typeof t.options.enableSubRowSelection == "function" ? t.options.enableSubRowSelection(e) : t.options.enableSubRowSelection ?? !0, e.getCanMultiSelect = () => typeof t.options.enableMultiRowSelection == "function" ? t.options.enableMultiRowSelection(e) : t.options.enableMultiRowSelection ?? !0, e.getToggleSelectedHandler = () => {
 			let t = e.getCanSelect();
 			return (n) => {
@@ -22599,16 +22602,16 @@ var mM = { createTable: (e) => {
 			};
 		};
 	}
-}, wM = (e, t, n, r, i) => {
+}, TM = (e, t, n, r, i) => {
 	var a;
 	let o = i.getRow(t, !0);
-	n ? (o.getCanMultiSelect() || Object.keys(e).forEach((t) => delete e[t]), o.getCanSelect() && (e[t] = !0)) : delete e[t], r && (a = o.subRows) != null && a.length && o.getCanSelectSubRows() && o.subRows.forEach((t) => wM(e, t.id, n, r, i));
+	n ? (o.getCanMultiSelect() || Object.keys(e).forEach((t) => delete e[t]), o.getCanSelect() && (e[t] = !0)) : delete e[t], r && (a = o.subRows) != null && a.length && o.getCanSelectSubRows() && o.subRows.forEach((t) => TM(e, t.id, n, r, i));
 };
-function TM(e, t) {
+function EM(e, t) {
 	let n = e.getState().rowSelection, r = [], i = {}, a = function(e, t) {
 		return e.map((e) => {
 			var t;
-			let o = EM(e, n);
+			let o = eN(e, n);
 			if (o && (r.push(e), i[e.id] = e), (t = e.subRows) != null && t.length && (e = {
 				...e,
 				subRows: a(e.subRows)
@@ -22621,29 +22624,29 @@ function TM(e, t) {
 		rowsById: i
 	};
 }
-function EM(e, t) {
+function eN(e, t) {
 	return t[e.id] ?? !1;
 }
-function eN(e, t, n) {
+function tN(e, t, n) {
 	var r;
 	if (!((r = e.subRows) != null && r.length)) return !1;
 	let i = !0, a = !1;
 	return e.subRows.forEach((e) => {
-		if ((!a || i) && (e.getCanSelect() && (EM(e, t) ? a = !0 : i = !1), e.subRows && e.subRows.length)) {
-			let n = eN(e, t);
+		if ((!a || i) && (e.getCanSelect() && (eN(e, t) ? a = !0 : i = !1), e.subRows && e.subRows.length)) {
+			let n = tN(e, t);
 			n === "all" ? a = !0 : (n === "some" && (a = !0), i = !1);
 		}
 	}), i ? "all" : a ? "some" : !1;
 }
-var tN = /([0-9]+)/gm;
-function nN(e, t) {
+var nN = /([0-9]+)/gm;
+function rN(e, t) {
 	return e === t ? 0 : e > t ? 1 : -1;
 }
-function rN(e) {
+function iN(e) {
 	return typeof e == "number" ? isNaN(e) || e === 1e400 || e === -1e400 ? "" : String(e) : typeof e == "string" ? e : "";
 }
-function iN(e, t) {
-	let n = e.split(tN).filter(Boolean), r = t.split(tN).filter(Boolean);
+function aN(e, t) {
+	let n = e.split(nN).filter(Boolean), r = t.split(nN).filter(Boolean);
 	for (; n.length && r.length;) {
 		let e = n.shift(), t = r.shift(), i = parseInt(e, 10), a = parseInt(t, 10), o = [i, a].sort();
 		if (isNaN(o[0])) {
@@ -22657,25 +22660,25 @@ function iN(e, t) {
 	}
 	return n.length - r.length;
 }
-var aN = {
-	alphanumeric: (e, t, n) => iN(rN(e.getValue(n)).toLowerCase(), rN(t.getValue(n)).toLowerCase()),
-	alphanumericCaseSensitive: (e, t, n) => iN(rN(e.getValue(n)), rN(t.getValue(n))),
-	text: (e, t, n) => nN(rN(e.getValue(n)).toLowerCase(), rN(t.getValue(n)).toLowerCase()),
-	textCaseSensitive: (e, t, n) => nN(rN(e.getValue(n)), rN(t.getValue(n))),
+var oN = {
+	alphanumeric: (e, t, n) => aN(iN(e.getValue(n)).toLowerCase(), iN(t.getValue(n)).toLowerCase()),
+	alphanumericCaseSensitive: (e, t, n) => aN(iN(e.getValue(n)), iN(t.getValue(n))),
+	text: (e, t, n) => rN(iN(e.getValue(n)).toLowerCase(), iN(t.getValue(n)).toLowerCase()),
+	textCaseSensitive: (e, t, n) => rN(iN(e.getValue(n)), iN(t.getValue(n))),
 	datetime: (e, t, n) => {
 		let r = e.getValue(n), i = t.getValue(n);
 		return r > i ? 1 : r < i ? -1 : 0;
 	},
-	basic: (e, t, n) => nN(e.getValue(n), t.getValue(n))
-}, oN = [
-	fj,
-	fM,
-	iM,
-	oM,
-	hj,
-	eM,
-	mM,
+	basic: (e, t, n) => rN(e.getValue(n), t.getValue(n))
+}, sN = [
+	pj,
+	pM,
+	aM,
+	sM,
+	gj,
+	tM,
 	hM,
+	gM,
 	{
 		getInitialState: (e) => ({
 			sorting: [],
@@ -22686,7 +22689,7 @@ var aN = {
 			sortUndefined: 1
 		}),
 		getDefaultOptions: (e) => ({
-			onSortingChange: cj("sorting", e),
+			onSortingChange: lj("sorting", e),
 			isMultiSortEvent: (e) => e.shiftKey
 		}),
 		createColumn: (e, t) => {
@@ -22694,13 +22697,13 @@ var aN = {
 				let n = t.getFilteredRowModel().flatRows.slice(10), r = !1;
 				for (let t of n) {
 					let n = t?.getValue(e.id);
-					if (Object.prototype.toString.call(n) === "[object Date]") return aN.datetime;
-					if (typeof n == "string" && (r = !0, n.split(tN).length > 1)) return aN.alphanumeric;
+					if (Object.prototype.toString.call(n) === "[object Date]") return oN.datetime;
+					if (typeof n == "string" && (r = !0, n.split(nN).length > 1)) return oN.alphanumeric;
 				}
-				return r ? aN.text : aN.basic;
+				return r ? oN.text : oN.basic;
 			}, e.getAutoSortDir = () => typeof t.getFilteredRowModel().flatRows[0]?.getValue(e.id) == "string" ? "asc" : "desc", e.getSortingFn = () => {
 				if (!e) throw Error();
-				return lj(e.columnDef.sortingFn) ? e.columnDef.sortingFn : e.columnDef.sortingFn === "auto" ? e.getAutoSortingFn() : t.options.sortingFns?.[e.columnDef.sortingFn] ?? aN[e.columnDef.sortingFn];
+				return uj(e.columnDef.sortingFn) ? e.columnDef.sortingFn : e.columnDef.sortingFn === "auto" ? e.getAutoSortingFn() : t.options.sortingFns?.[e.columnDef.sortingFn] ?? oN[e.columnDef.sortingFn];
 			}, e.toggleSorting = (n, r) => {
 				let i = e.getNextSortingOrder(), a = n != null;
 				t.setSorting((o) => {
@@ -22737,15 +22740,15 @@ var aN = {
 			}, e.getPreSortedRowModel = () => e.getGroupedRowModel(), e.getSortedRowModel = () => (!e._getSortedRowModel && e.options.getSortedRowModel && (e._getSortedRowModel = e.options.getSortedRowModel(e)), e.options.manualSorting || !e._getSortedRowModel ? e.getPreSortedRowModel() : e._getSortedRowModel());
 		}
 	},
-	rM,
-	gM,
-	bM,
-	SM,
+	iM,
+	_M,
+	xM,
 	CM,
-	lM
+	wM,
+	uM
 ];
 // node_modules/.pnpm/@tanstack+react-table@8.21.3_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/@tanstack/react-table/build/lib/index.mjs
-function sN(e, t) {
+function cN(e, t) {
 	return e ? function(e) {
 		return typeof e == "function" && (() => {
 			let t = Object.getPrototypeOf(e);
@@ -22753,7 +22756,7 @@ function sN(e, t) {
 		})();
 	}(e) || typeof e == "function" || typeof e == "object" && typeof e.$$typeof == "symbol" && ["react.memo", "react.forward_ref"].includes(e.$$typeof.description) ? /*#__PURE__*/ _.createElement(e, t) : e : null;
 }
-var cN = {
+var lN = {
 	active: "success",
 	completed: "success",
 	success: "success",
@@ -22769,7 +22772,7 @@ var cN = {
 	inactive: "muted",
 	draft: "muted"
 };
-function lN(e, t) {
+function uN(e, t) {
 	if (e == null || e === "") return /* @__PURE__ */ S.jsx("span", {
 		className: "text-muted-foreground/60",
 		children: "—"
@@ -22777,7 +22780,7 @@ function lN(e, t) {
 	if (t.format === "badge") {
 		let n = String(e);
 		return /* @__PURE__ */ S.jsx(cA, {
-			variant: cN[n.toLowerCase()] || t.badgeVariant || "secondary",
+			variant: lN[n.toLowerCase()] || t.badgeVariant || "secondary",
 			children: n
 		});
 	}
@@ -22821,38 +22824,38 @@ function lN(e, t) {
 	}
 	return /* @__PURE__ */ S.jsx("span", { children: String(e) });
 }
-function uN(e) {
+function dN(e) {
 	return e === null ? "null" : Array.isArray(e) ? "array" : typeof e == "object" ? "object" : typeof e == "string" ? "string" : typeof e == "number" ? "number" : typeof e == "boolean" ? "boolean" : "other";
 }
-var dN = {
+var fN = {
 	string: "text-[color-mix(in_oklab,var(--success)_72%,var(--foreground))]",
 	number: "text-[color-mix(in_oklab,var(--info)_78%,var(--foreground))]",
 	boolean: "text-[color-mix(in_oklab,var(--warning)_75%,var(--foreground))]",
 	null: "text-muted-foreground italic",
 	other: "text-foreground"
 };
-function fN({ value: e }) {
-	let t = uN(e);
+function pN({ value: e }) {
+	let t = dN(e);
 	return t === "string" ? /* @__PURE__ */ S.jsxs("span", {
-		className: dN.string,
+		className: fN.string,
 		children: [
 			"\"",
 			String(e),
 			"\""
 		]
 	}) : t === "null" ? /* @__PURE__ */ S.jsx("span", {
-		className: dN.null,
+		className: fN.null,
 		children: "null"
 	}) : t === "boolean" || t === "number" ? /* @__PURE__ */ S.jsx("span", {
-		className: dN[t],
+		className: fN[t],
 		children: String(e)
 	}) : /* @__PURE__ */ S.jsx("span", {
 		className: "text-muted-foreground",
 		children: String(e)
 	});
 }
-function pN({ name: e, value: t, depth: n, defaultOpenDepth: r, isLast: i }) {
-	let a = uN(t), o = a === "object" || a === "array", [s, c] = _.useState(n < r), l = o ? a === "array" ? t.map((e, t) => [String(t), e]) : Object.entries(t) : [];
+function mN({ name: e, value: t, depth: n, defaultOpenDepth: r, isLast: i }) {
+	let a = dN(t), o = a === "object" || a === "array", [s, c] = _.useState(n < r), l = o ? a === "array" ? t.map((e, t) => [String(t), e]) : Object.entries(t) : [];
 	if (!o) return /* @__PURE__ */ S.jsxs("div", {
 		className: "flex gap-1.5 leading-6",
 		children: [
@@ -22860,7 +22863,7 @@ function pN({ name: e, value: t, depth: n, defaultOpenDepth: r, isLast: i }) {
 				className: "text-muted-foreground",
 				children: [e, ":"]
 			}),
-			/* @__PURE__ */ S.jsx(fN, { value: t }),
+			/* @__PURE__ */ S.jsx(pN, { value: t }),
 			i ? null : /* @__PURE__ */ S.jsx("span", {
 				className: "text-muted-foreground",
 				children: ","
@@ -22901,7 +22904,7 @@ function pN({ name: e, value: t, depth: n, defaultOpenDepth: r, isLast: i }) {
 			]
 		}), s ? /* @__PURE__ */ S.jsxs(S.Fragment, { children: [/* @__PURE__ */ S.jsx("div", {
 			className: "ml-3 border-l border-border/70 pl-3",
-			children: l.map(([e, t], i) => /* @__PURE__ */ S.jsx(pN, {
+			children: l.map(([e, t], i) => /* @__PURE__ */ S.jsx(mN, {
 				name: a === "array" ? String(i) : /^[A-Za-z_$][\w$]*$/.test(e) ? e : JSON.stringify(e),
 				value: t,
 				depth: n + 1,
@@ -22920,17 +22923,17 @@ function pN({ name: e, value: t, depth: n, defaultOpenDepth: r, isLast: i }) {
 		})] }) : null]
 	});
 }
-function mN(e) {
+function hN(e) {
 	return /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(e);
 }
-function hN(e) {
+function gN(e) {
 	try {
 		return JSON.parse(e);
 	} catch {
 		return e;
 	}
 }
-function gN() {
+function _N() {
 	let e = {};
 	if (typeof document > "u" || typeof document.cookie != "string") return e;
 	for (let t of document.cookie.split(";")) {
@@ -22942,12 +22945,12 @@ function gN() {
 		try {
 			i = decodeURIComponent(i);
 		} catch {}
-		e[r] = hN(i);
+		e[r] = gN(i);
 	}
 	return e;
 }
-function _N(e, t, n) {
-	if (!mN(e)) return null;
+function vN(e, t, n) {
+	if (!hN(e)) return null;
 	let r = n && typeof n == "object" ? n : {}, i = [`${e}=${encodeURIComponent(typeof t == "string" ? t : JSON.stringify(t))}`], a = typeof r.path == "string" && r.path ? r.path : "/";
 	i.push(`Path=${a}`);
 	let o = r.maxAge ?? r.max_age;
@@ -22966,14 +22969,14 @@ function _N(e, t, n) {
 	}
 	return i.join("; ");
 }
-function vN(e, t) {
+function yN(e, t) {
 	let n = Object.keys(e).sort(), r = Object.keys(t).sort();
 	if (n.length !== r.length) return !1;
 	for (let i = 0; i < n.length; i += 1) if (n[i] !== r[i] || JSON.stringify(e[n[i]]) !== JSON.stringify(t[r[i]])) return !1;
 	return !0;
 }
 // src/components/overlays.tsx
-function yN({ body: e, items: t }) {
+function bN({ body: e, items: t }) {
 	let n = e == null ? "" : String(e), r = Array.isArray(t) ? t.map(String) : [];
 	return !n && r.length === 0 ? null : /* @__PURE__ */ S.jsxs("div", {
 		className: "grid gap-3 text-sm leading-relaxed text-muted-foreground",
@@ -22986,13 +22989,13 @@ function yN({ body: e, items: t }) {
 		}) : null]
 	});
 }
-function bN() {
+function xN() {
 	let { props: e, kind: t } = T(), n = E(), r = b(), [i, a] = _.useState(!1), o = t === "alert_dialog" || !!e.alert, s = {
 		sm: "24rem",
 		md: "32rem",
 		lg: "44rem",
 		xl: "56rem"
-	}[e.size || "md"] ?? "32rem", c = /* @__PURE__ */ S.jsx(yN, {
+	}[e.size || "md"] ?? "32rem", c = /* @__PURE__ */ S.jsx(bN, {
 		body: e.body,
 		items: e.items
 	}), l = /* @__PURE__ */ S.jsxs("div", {
@@ -23071,7 +23074,7 @@ function bN() {
 			children: [/* @__PURE__ */ S.jsx(ip, { className: "stx-overlay stx-animate-in" }), /* @__PURE__ */ S.jsx(op, {
 				className: "relative",
 				...e.description ? {} : { "aria-describedby": void 0 },
-				onEscapeKeyDown: () => n("cancel", !0),
+				onEscapeKeyDown: (e) => e.preventDefault(),
 				children: m
 			})]
 		})]
@@ -23092,20 +23095,20 @@ function bN() {
 		})]
 	});
 }
-var xN = {
+var SN = {
 	right: "stx-sheet-right stx-animate-slide-right",
 	left: "stx-sheet-left stx-animate-slide-left",
 	top: "stx-sheet-top stx-animate-slide-top",
 	bottom: "stx-sheet-bottom stx-animate-slide-bottom"
 };
-function SN({ children: e }) {
+function CN({ children: e }) {
 	return /* @__PURE__ */ S.jsx(_x, {
 		delayDuration: 200,
 		children: e
 	});
 }
 // src/app.tsx
-function CN({ kind: e }) {
+function wN({ kind: e }) {
 	return /* @__PURE__ */ S.jsxs("div", {
 		role: "alert",
 		className: "rounded-[var(--radius)] border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive",
@@ -23115,7 +23118,7 @@ function CN({ kind: e }) {
 		})]
 	});
 }
-var wN = class extends _.Component {
+var TN = class extends _.Component {
 	state = { error: null };
 	static getDerivedStateFromError(e) {
 		return { error: e };
@@ -23137,7 +23140,7 @@ var wN = class extends _.Component {
 			})]
 		}) : this.props.children;
 	}
-}, TN = {
+}, EN = {
 	button: function() {
 		let { props: e, setTrigger: t } = T(), n = e.variant || "default", r = e.size || "default", [i, a] = _.useState(!1), o = !!e.loading || i, s = !!e.disabled || o, c = !!e.daisy, l = () => {
 			s || (!e.confirm || typeof window > "u" || window.confirm(String(e.confirm))) && (a(!0), t("clicked", !0), window.setTimeout(() => a(!1), 1200));
@@ -23574,13 +23577,26 @@ var wN = class extends _.Component {
 		let { props: e } = T(), t = _.useId(), n = b(), r = _.useMemo(() => tA(e.options), [e.options]), [i, a] = O("value", String(e.value ?? "")), [o, s] = _.useState(!1), [c, l] = _.useState(""), [u, d] = _.useState(0), f = _.useRef(null), p = r.find((e) => e.value === i), m = _.useMemo(() => {
 			let e = c.trim().toLowerCase();
 			return e ? r.filter((t) => t.label.toLowerCase().includes(e) || t.value.toLowerCase().includes(e)) : r;
-		}, [r, c]);
+		}, [r, c]), h = (e, t) => {
+			if (m.length === 0) return 0;
+			let n = e;
+			for (; n >= 0 && n < m.length;) {
+				if (!m[n].disabled) return n;
+				n += t;
+			}
+			return -1;
+		};
 		_.useEffect(() => {
-			d(0);
-		}, [c, o]), _.useEffect(() => {
+			let e = h(0, 1);
+			d(e >= 0 ? e : 0);
+		}, [
+			c,
+			o,
+			m
+		]), _.useEffect(() => {
 			o || l("");
 		}, [o]);
-		let h = (e) => {
+		let g = (e) => {
 			a(e), s(!1);
 		};
 		return /* @__PURE__ */ S.jsx(mA, {
@@ -23625,12 +23641,18 @@ var wN = class extends _.Component {
 								value: c,
 								onChange: (e) => l(e.target.value),
 								onKeyDown: (e) => {
-									if (e.key === "ArrowDown") e.preventDefault(), d((e) => Math.min(m.length - 1, e + 1));
-									else if (e.key === "ArrowUp") e.preventDefault(), d((e) => Math.max(0, e - 1));
+									if (e.key === "ArrowDown") e.preventDefault(), d((e) => {
+										let t = h(e + 1, 1);
+										return t >= 0 ? t : e;
+									});
+									else if (e.key === "ArrowUp") e.preventDefault(), d((e) => {
+										let t = h(e - 1, -1);
+										return t >= 0 ? t : e;
+									});
 									else if (e.key === "Enter") {
 										e.preventDefault();
 										let t = m[u];
-										t && !t.disabled && h(t.value);
+										t && !t.disabled && g(t.value);
 									} else e.key === "Escape" && s(!1);
 								},
 								placeholder: e.search_placeholder || "Search…",
@@ -23654,7 +23676,7 @@ var wN = class extends _.Component {
 								"aria-selected": e.value === i,
 								disabled: e.disabled,
 								onMouseEnter: () => d(n),
-								onClick: () => h(e.value),
+								onClick: () => g(e.value),
 								className: Z("flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-sm disabled:pointer-events-none disabled:opacity-50", n === u && "bg-accent text-accent-foreground"),
 								children: [/* @__PURE__ */ S.jsxs("span", {
 									className: "flex flex-col",
@@ -23964,12 +23986,12 @@ var wN = class extends _.Component {
 			try {
 				if (i !== "getAll" && r.current !== n) {
 					if (r.current = n, i === "set") {
-						let t = _N(String(e.cookie ?? ""), e.value, e.options);
+						let t = vN(String(e.cookie ?? ""), e.value, e.options);
 						t && (document.cookie = t);
 					} else if (i === "delete") {
 						let t = String(e.cookie ?? "");
-						if (mN(t)) {
-							let n = e.options && typeof e.options == "object" ? e.options : {}, r = _N(t, "", {
+						if (hN(t)) {
+							let n = e.options && typeof e.options == "object" ? e.options : {}, r = vN(t, "", {
 								...n,
 								path: typeof n.path == "string" && n.path ? n.path : "/",
 								expires: "Thu, 01 Jan 1970 00:00:00 GMT",
@@ -23979,8 +24001,8 @@ var wN = class extends _.Component {
 						}
 					}
 				}
-				let a = gN();
-				t((e) => vN(e, a) ? e : a);
+				let a = _N();
+				t((e) => yN(e, a) ? e : a);
 			} catch {}
 		}), /* @__PURE__ */ S.jsx("div", {
 			"data-stx-cookie-manager": !0,
@@ -24014,11 +24036,11 @@ var wN = class extends _.Component {
 				value: r,
 				onValueChange: (e) => i(e),
 				disabled: !!e.disabled,
-				className: Z("w-full", e.variant === "separated" ? "flex flex-col gap-2" : "divide-y divide-border rounded-[var(--radius)] border border-border bg-card"),
+				className: Z("w-full", e.variant === "separated" ? "flex flex-col gap-2" : "divide-y divide-border rounded-[var(--radius)] border border-border bg-card", e.variant !== "separated" && e.border === !1 && "border-transparent"),
 				children: t.map((t) => /* @__PURE__ */ S.jsxs(eo, {
 					value: t.value,
 					"data-stx-accordion-item": t.value,
-					className: Z(e.variant === "separated" && "overflow-hidden rounded-[var(--radius)] border border-border bg-card"),
+					className: Z(e.variant === "separated" && "overflow-hidden rounded-[var(--radius)] border border-border bg-card", e.variant === "separated" && e.border === !1 && "border-transparent"),
 					children: [/* @__PURE__ */ S.jsx(no, {
 						className: "flex",
 						children: /* @__PURE__ */ S.jsxs(io, {
@@ -24044,8 +24066,8 @@ var wN = class extends _.Component {
 			})
 		});
 	},
-	dialog: bN,
-	alert_dialog: bN,
+	dialog: xN,
+	alert_dialog: xN,
 	sheet: function() {
 		let { props: e } = T(), t = b(), [n, r] = _.useState(!1), i = String(e.side || "right"), a = e.width || "26rem", o = i === "left" || i === "right" ? "--stx-sheet-width" : "--stx-sheet-height";
 		return /* @__PURE__ */ S.jsxs(Ed, {
@@ -24067,7 +24089,7 @@ var wN = class extends _.Component {
 				container: t ?? void 0,
 				children: [/* @__PURE__ */ S.jsx(cf, { className: "stx-overlay stx-animate-in" }), /* @__PURE__ */ S.jsxs(ff, {
 					"data-stx-sheet-content": !0,
-					className: Z("stx-sheet-content", xN[i] || xN.right),
+					className: Z("stx-sheet-content", SN[i] || SN.right),
 					style: { [o]: String(a) },
 					children: [
 						/* @__PURE__ */ S.jsxs("div", {
@@ -24273,7 +24295,7 @@ var wN = class extends _.Component {
 		})] });
 	},
 	command_palette: function() {
-		let { props: e } = T(), t = E(), n = b(), [r, i] = _.useState(!1), [a, o] = _.useState(""), [s, c] = _.useState(0), l = _.useRef(null), u = _.useMemo(() => {
+		let { props: e } = T(), t = E(), n = _.useId().replace(/[^a-zA-Z0-9_-]/g, ""), r = `${n}-list`, i = (e) => `${n}-item-${e}`, a = b(), [o, s] = _.useState(!1), [c, l] = _.useState(""), [u, d] = _.useState(0), f = _.useRef(null), p = _.useMemo(() => {
 			var t = e.groups;
 			return Array.isArray(t) ? t.map((e) => {
 				let t = e ?? {}, n = (Array.isArray(t.items) ? t.items : []).map((e, t) => {
@@ -24296,45 +24318,45 @@ var wN = class extends _.Component {
 					items: n
 				};
 			}).filter((e) => e.items.length > 0) : [];
-		}, [e.groups]), d = _.useMemo(() => u.map((e) => ({
+		}, [e.groups]), m = _.useMemo(() => p.map((e) => ({
 			...e,
 			items: e.items.filter((e) => function(e, t) {
 				let n = t.trim().toLowerCase();
 				if (!n) return !0;
 				let r = `${e.label} ${e.description ?? ""} ${e.keywords ?? ""} ${e.value}`.toLowerCase();
 				return n.split(/\s+/).every((e) => r.includes(e));
-			}(e, a))
-		})).filter((e) => e.items.length > 0), [u, a]), f = _.useMemo(() => d.flatMap((e) => e.items), [d]);
+			}(e, c))
+		})).filter((e) => e.items.length > 0), [p, c]), h = _.useMemo(() => m.flatMap((e) => e.items), [m]);
 		_.useEffect(() => {
-			c(0);
-		}, [a, r]), _.useEffect(() => {
+			d(0);
+		}, [c, o]), _.useEffect(() => {
 			function t(t) {
 				let n = SA() ? t.metaKey : t.ctrlKey, r = t.key.toLowerCase();
-				n && (r === "k" || e.shortcut_key && r === String(e.shortcut_key).toLowerCase()) && (t.preventDefault(), i((e) => !e));
+				n && (r === "k" || e.shortcut_key && r === String(e.shortcut_key).toLowerCase()) && (t.preventDefault(), s((e) => !e));
 			}
 			return window.addEventListener("keydown", t), () => window.removeEventListener("keydown", t);
 		}, [e.shortcut_key]), _.useEffect(() => {
-			r || o("");
-		}, [r]), _.useEffect(() => {
-			(l.current?.querySelector(`[data-command-index="${s}"]`))?.scrollIntoView({ block: "nearest" });
-		}, [s, r]);
-		let p = (e) => {
-			i(!1), t("select", e.value);
-		}, m = (e) => {
-			if (e.key === "ArrowDown") e.preventDefault(), c((e) => f.length === 0 ? 0 : (e + 1) % f.length);
-			else if (e.key === "ArrowUp") e.preventDefault(), c((e) => f.length === 0 ? 0 : (e - 1 + f.length) % f.length);
+			o || l("");
+		}, [o]), _.useEffect(() => {
+			(f.current?.querySelector(`[data-command-index="${u}"]`))?.scrollIntoView({ block: "nearest" });
+		}, [u, o]);
+		let g = (e) => {
+			s(!1), t("select", e.value);
+		}, v = (e) => {
+			if (e.key === "ArrowDown") e.preventDefault(), d((e) => h.length === 0 ? 0 : (e + 1) % h.length);
+			else if (e.key === "ArrowUp") e.preventDefault(), d((e) => h.length === 0 ? 0 : (e - 1 + h.length) % h.length);
 			else if (e.key === "Enter") {
 				e.preventDefault();
-				let t = f[s];
-				t && p(t);
+				let t = h[u];
+				t && g(t);
 			}
-		}, h = -1;
+		}, y = -1;
 		return /* @__PURE__ */ S.jsxs("div", {
 			className: "w-full",
 			children: [/* @__PURE__ */ S.jsxs("button", {
 				type: "button",
 				"data-stx-command-trigger": !0,
-				onClick: () => i(!0),
+				onClick: () => s(!0),
 				className: "group flex h-9 w-full cursor-pointer items-center gap-2 rounded-[var(--radius-field)] border border-input bg-background px-3 text-sm text-muted-foreground shadow-sm transition-colors hover:bg-accent/40 hover:text-foreground",
 				children: [
 					/* @__PURE__ */ S.jsx(sT, { className: "size-4 shrink-0 opacity-70" }),
@@ -24348,10 +24370,10 @@ var wN = class extends _.Component {
 					})
 				]
 			}), /* @__PURE__ */ S.jsx(Ed, {
-				open: r,
-				onOpenChange: i,
+				open: o,
+				onOpenChange: s,
 				children: /* @__PURE__ */ S.jsxs(of, {
-					container: n ?? void 0,
+					container: a ?? void 0,
 					children: [/* @__PURE__ */ S.jsx(cf, { className: "stx-overlay stx-animate-in" }), /* @__PURE__ */ S.jsxs(ff, {
 						"data-stx-command-palette": !0,
 						"aria-label": e.trigger_label || "Command palette",
@@ -24368,15 +24390,15 @@ var wN = class extends _.Component {
 									/* @__PURE__ */ S.jsx("input", {
 										"data-stx-command-input": !0,
 										autoFocus: !0,
-										value: a,
-										onChange: (e) => o(e.target.value),
-										onKeyDown: m,
+										value: c,
+										onChange: (e) => l(e.target.value),
+										onKeyDown: v,
 										placeholder: e.placeholder || "Type a command or search…",
 										"aria-label": "Search commands",
 										role: "combobox",
 										"aria-expanded": "true",
-										"aria-controls": "stx-command-list",
-										"aria-activedescendant": f[s] ? `stx-command-item-${s}` : void 0,
+										"aria-controls": r,
+										"aria-activedescendant": h[u] ? i(u) : void 0,
 										className: "h-12 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
 									}),
 									/* @__PURE__ */ S.jsx("kbd", {
@@ -24386,30 +24408,30 @@ var wN = class extends _.Component {
 								]
 							}),
 							/* @__PURE__ */ S.jsx("div", {
-								id: "stx-command-list",
-								ref: l,
+								id: r,
+								ref: f,
 								role: "listbox",
 								className: "stx-scroll max-h-[min(22rem,60vh)] overflow-y-auto p-2",
-								children: f.length === 0 ? /* @__PURE__ */ S.jsx("div", {
+								children: h.length === 0 ? /* @__PURE__ */ S.jsx("div", {
 									className: "px-3 py-10 text-center text-sm text-muted-foreground",
 									children: e.empty_text || "No results found."
-								}) : d.map((e, t) => /* @__PURE__ */ S.jsxs("div", {
+								}) : m.map((e, t) => /* @__PURE__ */ S.jsxs("div", {
 									className: "mb-1 last:mb-0",
 									children: [e.heading ? /* @__PURE__ */ S.jsx("div", {
 										className: "px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground",
 										children: e.heading
 									}) : null, e.items.map((e) => {
-										h += 1;
-										let t = h, n = t === s;
+										y += 1;
+										let t = y, n = t === u;
 										return /* @__PURE__ */ S.jsxs("button", {
-											id: `stx-command-item-${t}`,
+											id: i(t),
 											"data-command-index": t,
 											"data-stx-command-item": e.value,
 											type: "button",
 											role: "option",
 											"aria-selected": n,
-											onMouseEnter: () => c(t),
-											onClick: () => p(e),
+											onMouseEnter: () => d(t),
+											onClick: () => g(e),
 											className: Z("flex w-full cursor-pointer items-center gap-3 rounded-[calc(var(--radius)-2px)] px-2.5 py-2 text-left text-sm transition-colors", n ? "bg-accent text-accent-foreground" : "text-foreground hover:bg-accent/60"),
 											children: [
 												e.icon ? /* @__PURE__ */ S.jsx("span", {
@@ -24477,7 +24499,7 @@ var wN = class extends _.Component {
 		let { props: e } = T(), t = String(e.variant || "default");
 		return /* @__PURE__ */ S.jsxs(lA, {
 			"data-stx-card": !0,
-			className: Z("w-full overflow-hidden", t === "elevated" && "shadow-[0_10px_30px_-12px_rgb(0_0_0/0.25)]", t === "outline" && "shadow-none", t === "ghost" && "border-transparent bg-transparent shadow-none", t === "accent" && "border-primary/30 bg-primary/[0.04]", e.className),
+			className: Z("w-full overflow-hidden", t === "elevated" && "shadow-[0_10px_30px_-12px_rgb(0_0_0/0.25)]", t === "outline" && "shadow-none", t === "ghost" && "border-transparent bg-transparent shadow-none", t === "accent" && "border-primary/30 bg-primary/[0.04]", e.border === !1 && "border-transparent shadow-none", e.className),
 			children: [
 				e.title || e.subtitle || e.icon || e.badge ? /* @__PURE__ */ S.jsxs(uA, {
 					className: "flex-row items-start justify-between gap-3 space-y-0",
@@ -24546,7 +24568,7 @@ var wN = class extends _.Component {
 		let o = n ? `${i && r > 0 ? "+" : ""}${String(t)}${e.delta_suffix ? String(e.delta_suffix) : ""}` : "";
 		return /* @__PURE__ */ S.jsxs(lA, {
 			"data-stx-metric-card": !0,
-			className: Z("relative w-full overflow-hidden p-5", e.className),
+			className: Z("relative w-full overflow-hidden p-5", e.border === !1 && "border-transparent bg-transparent shadow-none", e.className),
 			children: [/* @__PURE__ */ S.jsxs("div", {
 				className: "flex items-start justify-between gap-3",
 				children: [/* @__PURE__ */ S.jsxs("div", {
@@ -24612,7 +24634,7 @@ var wN = class extends _.Component {
 		return /* @__PURE__ */ S.jsxs("div", {
 			role: e.variant === "destructive" || e.variant === "warning" ? "alert" : "status",
 			"data-stx-alert": !0,
-			className: Z("flex w-full items-start gap-3 rounded-[var(--radius)] border px-4 py-3 text-sm", t.box, e.className),
+			className: Z("flex w-full items-start gap-3 rounded-[var(--radius)] border px-4 py-3 text-sm", t.box, e.border === !1 && "border-transparent", e.className),
 			children: [e.show_icon === !1 ? null : /* @__PURE__ */ S.jsx(yE, {
 				name: n,
 				className: Z("mt-0.5 size-4 shrink-0", t.icon)
@@ -24734,7 +24756,7 @@ var wN = class extends _.Component {
 		let { props: e } = T(), t = E();
 		return /* @__PURE__ */ S.jsxs("div", {
 			"data-stx-empty-state": !0,
-			className: Z("flex w-full flex-col items-center justify-center gap-3 rounded-[var(--radius)] border border-dashed border-border bg-card/40 px-6 py-12 text-center", e.className),
+			className: Z("flex w-full flex-col items-center justify-center gap-3 rounded-[var(--radius)] border border-dashed border-border bg-card/40 px-6 py-12 text-center", e.border === !1 && "border-transparent", e.className),
 			children: [
 				e.icon ? /* @__PURE__ */ S.jsx("span", {
 					className: "flex size-11 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm",
@@ -24776,12 +24798,15 @@ var wN = class extends _.Component {
 		return /* @__PURE__ */ S.jsx("div", {
 			"data-stx-bento-grid": !0,
 			className: Z("grid w-full gap-4", t, e.className),
-			children: n.map((e, t) => {
-				let n = Number(e.span || 1);
+			children: n.map((t, n) => {
+				let r = Number(t.span || 1);
 				return /* @__PURE__ */ S.jsx("div", {
-					className: yA[n >= 4 ? 4 : n >= 3 ? 3 : n >= 2 ? 2 : 1],
-					children: /* @__PURE__ */ S.jsx(xA, { item: e })
-				}, t);
+					className: yA[r >= 4 ? 4 : r >= 3 ? 3 : r >= 2 ? 2 : 1],
+					children: /* @__PURE__ */ S.jsx(xA, {
+						item: t,
+						border: e.border !== !1
+					})
+				}, n);
 			})
 		});
 	},
@@ -24811,28 +24836,28 @@ var wN = class extends _.Component {
 					badgeVariant: n.badge_variant ? String(n.badge_variant) : void 0
 				};
 			}) : [];
-		}, [e.columns]), r = _.useMemo(() => Array.isArray(e.rows) ? e.rows : [], [e.rows]), i = Math.max(1, Number(e.page_size || 10)), a = e.paginated !== !1, o = !!e.filterable && !e.server_side, s = !!e.selectable, c = !!e.server_side, l = e.density === "compact" ? "py-1.5" : "py-2.5", [u, d] = _.useState([]), [f, p] = _.useState(""), [m, h] = _.useState({}), [g, v] = O("page", Math.max(1, Number(e.page || 1))), [y, b] = _.useState({
+		}, [e.columns]), r = _.useMemo(() => Array.isArray(e.rows) ? e.rows : [], [e.rows]), i = Number(e.page_size), a = Number.isFinite(i) && i >= 1 ? Math.floor(i) : 10, o = e.paginated !== !1, s = !!e.filterable && !e.server_side, c = !!e.selectable, l = !!e.server_side, u = e.density === "compact" ? "py-1.5" : "py-2.5", [d, f] = _.useState([]), [p, m] = _.useState(""), [h, g] = _.useState({}), v = Number(e.page), y = Number.isFinite(v) && v >= 1 ? Math.floor(v) : 1, [b, x] = O("page", y), [C, w] = _.useState({
 			pageIndex: 0,
-			pageSize: i
+			pageSize: a
 		});
 		_.useEffect(() => {
-			b((e) => e.pageSize === i ? e : {
+			w((e) => e.pageSize === a ? e : {
 				...e,
-				pageSize: i,
+				pageSize: a,
 				pageIndex: 0
 			});
-		}, [i]);
-		let x = c ? Math.max(0, Number(e.total_rows ?? r.length)) : r.length, C = Math.max(1, Math.ceil(x / i)), w = c ? {
-			pageIndex: Math.min(Math.max(0, g - 1), C - 1),
-			pageSize: i
-		} : y, D = function(e) {
+		}, [a]);
+		let D = Number(e.total_rows ?? r.length), k = l && Number.isFinite(D) ? Math.max(0, Math.floor(D)) : r.length, A = Math.max(1, Math.ceil(k / a)), j = Number(b), M = l ? {
+			pageIndex: Math.min(Math.max(0, (Number.isFinite(j) && j >= 1 ? Math.floor(j) : y) - 1), A - 1),
+			pageSize: a
+		} : C, N = function(e) {
 			let t = {
 				state: {},
 				onStateChange: () => {},
 				renderFallbackValue: null,
 				...e
 			}, [n] = _.useState(() => ({ current: function(e) {
-				let t = [...oN, ...e._features ?? []], n = { _features: t }, r = n._features.reduce((e, t) => Object.assign(e, t.getDefaultOptions == null ? void 0 : t.getDefaultOptions(n)), {}), i = { ...e.initialState ?? {} };
+				let t = [...sN, ...e._features ?? []], n = { _features: t }, r = n._features.reduce((e, t) => Object.assign(e, t.getDefaultOptions == null ? void 0 : t.getDefaultOptions(n)), {}), i = { ...e.initialState ?? {} };
 				n._features.forEach((e) => {
 					i = (e.getInitialState == null ? void 0 : e.getInitialState(i)) ?? i;
 				});
@@ -24855,7 +24880,7 @@ var wN = class extends _.Component {
 						n.setState(n.initialState);
 					},
 					setOptions: (e) => {
-						let t = sj(e, n.options);
+						let t = cj(e, n.options);
 						n.options = ((e) => n.options.mergeOptions ? n.options.mergeOptions(r, e) : {
 							...r,
 							...e
@@ -24947,7 +24972,7 @@ var wN = class extends _.Component {
 			data: r,
 			columns: _.useMemo(() => {
 				let e = [];
-				s && e.push({
+				c && e.push({
 					id: "__select",
 					enableSorting: !1,
 					enableGlobalFilter: !1,
@@ -24972,29 +24997,29 @@ var wN = class extends _.Component {
 				for (let t of n) e.push({
 					id: t.key,
 					accessorFn: (e) => e[t.key],
-					enableSorting: t.sortable && !c,
+					enableSorting: t.sortable && !l,
 					enableGlobalFilter: !0,
 					header: t.label,
-					cell: (e) => lN(e.getValue(), t)
+					cell: (e) => uN(e.getValue(), t)
 				});
 				return e;
 			}, [
 				n,
-				s,
-				c
+				c,
+				l
 			]),
 			state: {
-				sorting: u,
-				globalFilter: f,
-				rowSelection: m,
-				pagination: w
+				sorting: d,
+				globalFilter: p,
+				rowSelection: h,
+				pagination: M
 			},
-			onSortingChange: d,
-			onGlobalFilterChange: p,
-			onRowSelectionChange: h,
+			onSortingChange: f,
+			onGlobalFilterChange: m,
+			onRowSelectionChange: g,
 			onPaginationChange: (e) => {
-				let t = typeof e == "function" ? e(w) : e;
-				c ? v(t.pageIndex + 1) : b(t);
+				let t = typeof e == "function" ? e(M) : e;
+				l ? x(t.pageIndex + 1) : w(t);
 			},
 			getRowId: (e) => String(r.indexOf(e)),
 			globalFilterFn: (e, t, r) => {
@@ -25010,7 +25035,7 @@ var wN = class extends _.Component {
 					i === void 0 && (i = 0);
 					let o = [];
 					for (let c = 0; c < t.length; c++) {
-						let l = mj(e, e._getRowId(t[c], c, a), t[c], c, i, void 0, a?.id);
+						let l = hj(e, e._getRowId(t[c], c, a), t[c], c, i, void 0, a?.id);
 						if (n.flatRows.push(l), n.rowsById[l.id] = l, o.push(l), e.options.getSubRows) {
 							var s;
 							l.originalSubRows = e.options.getSubRows(t[c], c), (s = l.originalSubRows) != null && s.length && (l.subRows = r(l.originalSubRows, i + 1, l));
@@ -25116,7 +25141,7 @@ var wN = class extends _.Component {
 							let c = [];
 							for (let u = 0; u < e.length; u++) {
 								var l;
-								let d = e[u], f = mj(n, d.id, d.original, d.index, d.depth, void 0, d.parentId);
+								let d = e[u], f = hj(n, d.id, d.original, d.index, d.depth, void 0, d.parentId);
 								f.columnFilters = d.columnFilters, (l = d.subRows) != null && l.length && s < a ? (f.subRows = o(d.subRows, s + 1), d = f, (t(d) && !f.subRows.length || t(d) || f.subRows.length) && (c.push(d), i[d.id] = d, r.push(d))) : (d = f, t(d) && (c.push(d), i[d.id] = d, r.push(d)));
 							}
 							return c;
@@ -25135,7 +25160,7 @@ var wN = class extends _.Component {
 								if (t(d)) {
 									var l;
 									if ((l = d.subRows) != null && l.length && s < a) {
-										let e = mj(n, d.id, d.original, d.index, d.depth, void 0, d.parentId);
+										let e = hj(n, d.id, d.original, d.index, d.depth, void 0, d.parentId);
 										e.subRows = o(d.subRows, s + 1), d = e;
 									}
 									c.push(d), r.push(d), i[d.id] = d;
@@ -25187,15 +25212,15 @@ var wN = class extends _.Component {
 				};
 				return u.rows.forEach(d), u;
 			}, $(e.options, "debugTable", "getPaginationRowModel")),
-			manualPagination: c,
-			pageCount: c ? C : void 0,
-			autoResetPageIndex: !c
-		}), k = D.getRowModel().rows, A = c ? x : D.getFilteredRowModel().rows.length, j = A === 0 ? 0 : w.pageIndex * i + 1, M = Math.min(A, (w.pageIndex + 1) * i), N = Object.entries(m).filter(([, e]) => e).map(([e]) => Number(e.replace(/^row-/, ""))).filter((e) => Number.isInteger(e));
+			manualPagination: l,
+			pageCount: l ? A : void 0,
+			autoResetPageIndex: !l
+		}), ee = N.getRowModel().rows, te = l ? k : N.getFilteredRowModel().rows.length, P = te === 0 ? 0 : M.pageIndex * a + 1, ne = Math.min(te, (M.pageIndex + 1) * a), re = Object.entries(h).filter(([, e]) => e).map(([e]) => Number(e.replace(/^row-/, ""))).filter((e) => Number.isInteger(e));
 		return /* @__PURE__ */ S.jsxs("div", {
 			"data-stx-datagrid": !0,
-			className: Z("w-full overflow-hidden rounded-[var(--radius)] border border-border bg-card text-card-foreground shadow-[0_1px_2px_rgb(0_0_0/0.04)]", e.className),
+			className: Z("w-full overflow-hidden rounded-[var(--radius)] border border-border bg-card text-card-foreground shadow-[0_1px_2px_rgb(0_0_0/0.04)]", e.border === !1 && "border-transparent shadow-none", e.className),
 			children: [
-				e.title || o || s ? /* @__PURE__ */ S.jsxs("div", {
+				e.title || s || c ? /* @__PURE__ */ S.jsxs("div", {
 					className: "flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3",
 					children: [/* @__PURE__ */ S.jsxs("div", {
 						className: "grid gap-0.5",
@@ -25208,36 +25233,36 @@ var wN = class extends _.Component {
 						}) : null]
 					}), /* @__PURE__ */ S.jsxs("div", {
 						className: "flex flex-wrap items-center gap-2",
-						children: [s && N.length > 0 ? /* @__PURE__ */ S.jsxs("button", {
+						children: [c && re.length > 0 ? /* @__PURE__ */ S.jsxs("button", {
 							type: "button",
 							"data-stx-datagrid-selection-apply": !0,
 							className: "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[var(--radius-field)] bg-primary px-3 text-xs font-medium text-primary-foreground shadow-sm hover:bg-primary/90",
 							onClick: () => {
-								let e = N.map((e) => r[e]).filter(Boolean);
+								let e = re.map((e) => r[e]).filter(Boolean);
 								t("selection_change", e);
 							},
 							children: [
 								String(e.selection_label || "Apply selection"),
 								" (",
-								N.length,
+								re.length,
 								")"
 							]
-						}) : null, o ? /* @__PURE__ */ S.jsxs("div", {
+						}) : null, s ? /* @__PURE__ */ S.jsxs("div", {
 							className: "relative",
 							children: [
 								/* @__PURE__ */ S.jsx(sT, { className: "pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" }),
 								/* @__PURE__ */ S.jsx("input", {
 									"data-stx-datagrid-filter": !0,
-									value: f,
-									onChange: (e) => p(e.target.value),
+									value: p,
+									onChange: (e) => m(e.target.value),
 									placeholder: String(e.filter_placeholder || "Filter rows…"),
 									"aria-label": "Filter table rows",
 									className: "h-8 w-56 rounded-[var(--radius-field)] border border-input bg-background pl-8 pr-7 text-xs shadow-sm outline-none transition-shadow placeholder:text-muted-foreground focus:ring-2 focus:ring-ring/40"
 								}),
-								f ? /* @__PURE__ */ S.jsx("button", {
+								p ? /* @__PURE__ */ S.jsx("button", {
 									type: "button",
 									"aria-label": "Clear filter",
-									onClick: () => p(""),
+									onClick: () => m(""),
 									className: "absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground",
 									children: /* @__PURE__ */ S.jsx(gE, { className: "size-3.5" })
 								}) : null
@@ -25250,7 +25275,7 @@ var wN = class extends _.Component {
 					children: /* @__PURE__ */ S.jsxs("table", {
 						className: "w-full border-collapse text-sm",
 						"aria-label": String(e.title || e.aria_label || "Data table"),
-						children: [/* @__PURE__ */ S.jsx("thead", { children: D.getHeaderGroups().map((e) => /* @__PURE__ */ S.jsx("tr", {
+						children: [/* @__PURE__ */ S.jsx("thead", { children: N.getHeaderGroups().map((e) => /* @__PURE__ */ S.jsx("tr", {
 							className: "border-b border-border bg-muted/40",
 							children: e.headers.map((e) => {
 								let t = e.column.id === "__select" ? null : n.find((t) => t.key === e.column.id), r = e.column.getIsSorted();
@@ -25263,15 +25288,15 @@ var wN = class extends _.Component {
 										type: "button",
 										onClick: e.column.getToggleSortingHandler(),
 										className: Z("stx-focus-ring inline-flex cursor-pointer items-center gap-1 rounded-sm uppercase tracking-wider transition-colors hover:text-foreground", t?.align === "right" && "flex-row-reverse"),
-										children: [sN(e.column.columnDef.header, e.getContext()), r === "asc" ? /* @__PURE__ */ S.jsx(u7, { className: "size-3" }) : r === "desc" ? /* @__PURE__ */ S.jsx(i7, { className: "size-3" }) : /* @__PURE__ */ S.jsx(l9, { className: "size-3 opacity-50" })]
-									}) : sN(e.column.columnDef.header, e.getContext())
+										children: [cN(e.column.columnDef.header, e.getContext()), r === "asc" ? /* @__PURE__ */ S.jsx(u7, { className: "size-3" }) : r === "desc" ? /* @__PURE__ */ S.jsx(i7, { className: "size-3" }) : /* @__PURE__ */ S.jsx(l9, { className: "size-3 opacity-50" })]
+									}) : cN(e.column.columnDef.header, e.getContext())
 								}, e.id);
 							})
-						}, e.id)) }), /* @__PURE__ */ S.jsx("tbody", { children: k.length === 0 ? /* @__PURE__ */ S.jsx("tr", { children: /* @__PURE__ */ S.jsx("td", {
-							colSpan: Math.max(1, D.getAllColumns().length),
+						}, e.id)) }), /* @__PURE__ */ S.jsx("tbody", { children: ee.length === 0 ? /* @__PURE__ */ S.jsx("tr", { children: /* @__PURE__ */ S.jsx("td", {
+							colSpan: Math.max(1, N.getAllColumns().length),
 							className: "px-4 py-12 text-center text-sm text-muted-foreground",
 							children: String(e.empty_text || "No rows to display.")
-						}) }) : k.map((i) => /* @__PURE__ */ S.jsx("tr", {
+						}) }) : ee.map((i) => /* @__PURE__ */ S.jsx("tr", {
 							"data-stx-datagrid-row": i.index,
 							"data-state": i.getIsSelected() ? "selected" : void 0,
 							className: Z("border-b border-border/70 transition-colors last:border-0 hover:bg-accent/40 data-[state=selected]:bg-primary/[0.06]", e.row_click && "cursor-pointer"),
@@ -25284,27 +25309,27 @@ var wN = class extends _.Component {
 							children: i.getVisibleCells().map((e) => {
 								let t = e.column.id === "__select" ? null : n.find((t) => t.key === e.column.id);
 								return /* @__PURE__ */ S.jsx("td", {
-									className: Z("whitespace-nowrap px-4 text-[13px]", l, t?.align === "right" ? "text-right" : t?.align === "center" ? "text-center" : "text-left", e.column.id === "__select" && "w-9 pr-0"),
-									children: sN(e.column.columnDef.cell, e.getContext())
+									className: Z("whitespace-nowrap px-4 text-[13px]", u, t?.align === "right" ? "text-right" : t?.align === "center" ? "text-center" : "text-left", e.column.id === "__select" && "w-9 pr-0"),
+									children: cN(e.column.columnDef.cell, e.getContext())
 								}, e.id);
 							})
 						}, i.id)) })]
 					})
 				}),
-				a || s ? /* @__PURE__ */ S.jsxs("div", {
+				o || c ? /* @__PURE__ */ S.jsxs("div", {
 					className: "flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-xs text-muted-foreground",
 					children: [/* @__PURE__ */ S.jsxs("div", {
 						"data-stx-datagrid-summary": !0,
-						children: [A === 0 ? "0 rows" : `Showing ${j}–${M} of ${A.toLocaleString()}${c && x !== r.length ? ` (${x.toLocaleString()} total)` : ""} row${A === 1 ? "" : "s"}`, s && N.length > 0 ? ` · ${N.length} selected` : ""]
-					}), a ? /* @__PURE__ */ S.jsxs("div", {
+						children: [te === 0 ? "0 rows" : `Showing ${P}–${ne} of ${te.toLocaleString()}${l && k !== r.length ? ` (${k.toLocaleString()} total)` : ""} row${te === 1 ? "" : "s"}`, c && re.length > 0 ? ` · ${re.length} selected` : ""]
+					}), o ? /* @__PURE__ */ S.jsxs("div", {
 						className: "flex items-center gap-2",
 						children: [/* @__PURE__ */ S.jsxs("span", {
 							className: "tabular-nums",
 							children: [
 								"Page ",
-								w.pageIndex + 1,
+								M.pageIndex + 1,
 								" of ",
-								Math.max(1, D.getPageCount())
+								Math.max(1, N.getPageCount())
 							]
 						}), /* @__PURE__ */ S.jsxs("div", {
 							className: "flex items-center gap-1",
@@ -25312,16 +25337,16 @@ var wN = class extends _.Component {
 								type: "button",
 								"data-stx-datagrid-prev": !0,
 								"aria-label": "Previous page",
-								disabled: !D.getCanPreviousPage(),
-								onClick: () => D.previousPage(),
+								disabled: !N.getCanPreviousPage(),
+								onClick: () => N.previousPage(),
 								className: "stx-focus-ring inline-flex size-7 cursor-pointer items-center justify-center rounded-md border border-input bg-background transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-40",
 								children: /* @__PURE__ */ S.jsx(r9, { className: "size-3.5" })
 							}), /* @__PURE__ */ S.jsx("button", {
 								type: "button",
 								"data-stx-datagrid-next": !0,
 								"aria-label": "Next page",
-								disabled: !D.getCanNextPage(),
-								onClick: () => D.nextPage(),
+								disabled: !N.getCanNextPage(),
+								onClick: () => N.nextPage(),
 								className: "stx-focus-ring inline-flex size-7 cursor-pointer items-center justify-center rounded-md border border-input bg-background transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-40",
 								children: /* @__PURE__ */ S.jsx(a9, { className: "size-3.5" })
 							})]
@@ -25341,7 +25366,7 @@ var wN = class extends _.Component {
 		}, [e.data]), i = Math.max(0, Number(e.expanded_depth ?? 2));
 		return /* @__PURE__ */ S.jsxs("div", {
 			"data-stx-json-viewer": !0,
-			className: Z("w-full overflow-hidden rounded-[var(--radius)] border border-border bg-card text-card-foreground", e.className),
+			className: Z("w-full overflow-hidden rounded-[var(--radius)] border border-border bg-card text-card-foreground", e.border === !1 && "border-transparent shadow-none", e.className),
 			children: [e.title || e.copyable !== !1 ? /* @__PURE__ */ S.jsxs("div", {
 				className: "flex items-center justify-between gap-2 border-b border-border px-4 py-2.5",
 				children: [/* @__PURE__ */ S.jsx("span", {
@@ -25363,7 +25388,7 @@ var wN = class extends _.Component {
 			}) : null, /* @__PURE__ */ S.jsx("div", {
 				className: "stx-scroll overflow-auto p-4 font-mono text-xs leading-relaxed",
 				style: { maxHeight: typeof e.max_height == "number" ? `${e.max_height}px` : String(e.max_height || "24rem") },
-				children: /* @__PURE__ */ S.jsx(pN, {
+				children: /* @__PURE__ */ S.jsx(mN, {
 					name: (e.root_label, null),
 					value: e.data ?? null,
 					depth: 0,
@@ -25417,7 +25442,7 @@ var wN = class extends _.Component {
 		return /* @__PURE__ */ S.jsxs("div", {
 			"data-stx-thinking-block": !0,
 			"data-status": r,
-			className: Z("w-full overflow-hidden rounded-[var(--radius)] border bg-card/60", a ? "border-destructive/40" : "border-border", e.className),
+			className: Z("w-full overflow-hidden rounded-[var(--radius)] border bg-card/60", e.border === !1 ? "border-transparent" : a ? "border-destructive/40" : "border-border", e.className),
 			children: [/* @__PURE__ */ S.jsxs("button", {
 				type: "button",
 				"aria-expanded": t,
@@ -25673,19 +25698,27 @@ var wN = class extends _.Component {
 			description: String(e.description ?? ""),
 			variant: String(e.variant ?? "default"),
 			duration: Number(e.duration ?? 4)
-		})), [e.toasts, e.toast]), [n, r] = _.useState(/* @__PURE__ */ new Set()), i = _.useRef([]);
+		})), [e.toasts, e.toast]), [n, r] = _.useState({}), i = _.useRef([]);
 		_.useEffect(() => {
+			let e = new Set(t.map((e) => e.id));
+			r((t) => {
+				let n = Object.entries(t).filter(([t]) => e.has(t));
+				return n.length === Object.keys(t).length ? t : Object.fromEntries(n);
+			});
+		}, [t]), _.useEffect(() => {
 			i.current.forEach((e) => window.clearTimeout(e)), i.current = [];
 			for (let e of t) {
-				if (n.has(e.id)) continue;
-				let t = Math.max(.5, e.duration) * 1e3;
-				i.current.push(window.setTimeout(() => r((t) => new Set(t).add(e.id)), t));
+				let t = ij(e), n = Math.max(.5, e.duration) * 1e3;
+				i.current.push(window.setTimeout(() => r((n) => n[e.id] === t ? n : {
+					...n,
+					[e.id]: t
+				}), n));
 			}
 			return () => {
 				i.current.forEach((e) => window.clearTimeout(e)), i.current = [];
 			};
 		}, [t]);
-		let a = t.filter((e) => !n.has(e.id));
+		let a = t.filter((e) => n[e.id] !== ij(e));
 		return a.length === 0 ? null : /* @__PURE__ */ S.jsx("div", {
 			"data-stx-toaster": !0,
 			"aria-live": "polite",
@@ -25712,7 +25745,10 @@ var wN = class extends _.Component {
 						/* @__PURE__ */ S.jsx("button", {
 							type: "button",
 							"aria-label": "Dismiss notification",
-							onClick: () => r((t) => new Set(t).add(e.id)),
+							onClick: () => r((t) => ({
+								...t,
+								[e.id]: ij(e)
+							})),
 							className: "stx-focus-ring absolute right-2 top-2 inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
 							children: /* @__PURE__ */ S.jsx(gE, { className: "size-3.5" })
 						})
@@ -25764,11 +25800,11 @@ var wN = class extends _.Component {
 					span: n.span ? Number(n.span) : 1
 				};
 			}) : [];
-		}, [e.fields]), n = _.useMemo(() => ij(t), [t]), [r, i] = O("filters", _.useMemo(() => aj(t, e.value), [t, e.value])), a = _.useMemo(() => aj(t, r), [t, r]), [o, s] = _.useState(a), c = oj(a), l = _.useRef(c);
+		}, [e.fields]), n = _.useMemo(() => aj(t), [t]), [r, i] = O("filters", _.useMemo(() => oj(t, e.value), [t, e.value])), a = _.useMemo(() => oj(t, r), [t, r]), [o, s] = _.useState(a), c = sj(a), l = _.useRef(c);
 		_.useEffect(() => {
 			l.current !== c && (l.current = c, s(a));
 		}, [c, a]);
-		let u = oj(o) !== c, d = oj(o) !== oj(n) || c !== oj(n), f = t.filter((e) => {
+		let u = sj(o) !== c, d = sj(o) !== sj(n) || c !== sj(n), f = t.filter((e) => {
 			let t = a[e.name], r = n[e.name];
 			return Array.isArray(t) ? t.length > 0 : typeof t == "boolean" ? t !== !!r : String(t ?? "") !== "" && String(t) !== String(r ?? "");
 		}).length, p = (e, t) => s((n) => ({
@@ -25777,11 +25813,11 @@ var wN = class extends _.Component {
 		})), m = () => {
 			u && i(o);
 		}, h = () => {
-			s(n), c !== oj(n) && i(n);
+			s(n), c !== sj(n) && i(n);
 		}, g = t.length === 1 ? "grid-cols-1" : t.length === 2 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3";
 		return /* @__PURE__ */ S.jsxs("div", {
 			"data-stx-filterbar": !0,
-			className: Z("w-full rounded-[var(--radius)] border border-border bg-card p-4 text-card-foreground shadow-[0_1px_2px_rgb(0_0_0/0.04)]", e.className),
+			className: Z("w-full rounded-[var(--radius)] border border-border bg-card p-4 text-card-foreground shadow-[0_1px_2px_rgb(0_0_0/0.04)]", e.border === !1 && "border-transparent shadow-none", e.className),
 			children: [
 				/* @__PURE__ */ S.jsxs("div", {
 					className: "mb-3 flex items-center justify-between gap-2",
@@ -25913,12 +25949,12 @@ var wN = class extends _.Component {
 		});
 	}
 };
-function EN({ payload: e, frontendKey: t, setStateValue: n, setTriggerValue: r, onReady: i }) {
+function eP({ payload: e, frontendKey: t, setStateValue: n, setTriggerValue: r, onReady: i }) {
 	let { theme: a } = rt(), [o, s] = _.useState(null);
 	_.useEffect(() => {
 		i?.();
 	}, []);
-	let c = String(e.kind || ""), l = TN[c];
+	let c = String(e.kind || ""), l = EN[c];
 	return /* @__PURE__ */ S.jsx("div", {
 		className: "stx-root",
 		"data-stx-root": !0,
@@ -25927,7 +25963,7 @@ function EN({ payload: e, frontendKey: t, setStateValue: n, setTriggerValue: r, 
 		"data-stx-theme": a,
 		children: /* @__PURE__ */ S.jsxs(y.Provider, {
 			value: o,
-			children: [/* @__PURE__ */ S.jsx(SN, { children: /* @__PURE__ */ S.jsx(w, {
+			children: [/* @__PURE__ */ S.jsx(CN, { children: /* @__PURE__ */ S.jsx(w, {
 				value: {
 					kind: c,
 					props: e.props ?? {},
@@ -25937,7 +25973,7 @@ function EN({ payload: e, frontendKey: t, setStateValue: n, setTriggerValue: r, 
 					setState: (e, t) => n(e, t),
 					setTrigger: (e, t) => r(e, t)
 				},
-				children: /* @__PURE__ */ S.jsx(wN, { children: l ? /* @__PURE__ */ S.jsx(l, {}) : /* @__PURE__ */ S.jsx(CN, { kind: c }) })
+				children: /* @__PURE__ */ S.jsx(TN, { children: l ? /* @__PURE__ */ S.jsx(l, {}) : /* @__PURE__ */ S.jsx(wN, { kind: c }) })
 			}) }), /* @__PURE__ */ S.jsx("div", {
 				ref: s,
 				className: "stx-portal",
@@ -25946,10 +25982,10 @@ function EN({ payload: e, frontendKey: t, setStateValue: n, setTriggerValue: r, 
 		})
 	});
 }
-function eP(e) {
+function tP(e) {
 	return /* @__PURE__ */ S.jsx(it, {
 		config: e.payload.theme,
-		children: /* @__PURE__ */ S.jsx(EN, {
+		children: /* @__PURE__ */ S.jsx(eP, {
 			payload: e.payload,
 			frontendKey: e.frontendKey,
 			setStateValue: e.setStateValue,
@@ -25959,19 +25995,19 @@ function eP(e) {
 	});
 }
 // src/kit.tsx
-var tP = /* @__PURE__ */ new WeakMap();
-function nP(e) {
+var nP = /* @__PURE__ */ new WeakMap();
+function rP(e) {
 	return e.querySelector("[data-stx-boot]");
 }
-function rP(e) {
+function iP(e) {
 	try {
 		return e.sheet !== null && e.sheet !== void 0;
 	} catch {
 		return !1;
 	}
 }
-function iP(e, t, n) {
-	t.root.render(/* @__PURE__ */ S.jsx(eP, {
+function aP(e, t, n) {
+	t.root.render(/* @__PURE__ */ S.jsx(tP, {
 		payload: function(e) {
 			let t = e ?? {};
 			return {
@@ -25987,12 +26023,12 @@ function iP(e, t, n) {
 		setStateValue: (e, t) => n.setStateValue(e, t),
 		setTriggerValue: (e, t) => n.setTriggerValue(e, t),
 		onReady: () => function(e) {
-			nP(e)?.remove();
+			rP(e)?.remove();
 		}(e)
 	}));
 }
-var aP = (e) => {
-	let { parentElement: t } = e, n = tP.get(t);
+var oP = (e) => {
+	let { parentElement: t } = e, n = nP.get(t);
 	if (n || (n = function(e, t) {
 		let n = document.createElement("div");
 		n.setAttribute("data-stx-mount", ""), e.appendChild(n);
@@ -26005,8 +26041,8 @@ var aP = (e) => {
 			cssPending: !1,
 			cssFailed: !1
 		};
-	}(t, e.key), tP.set(t, n)), n.latestArgs = e, !n.cssFailed) {
-		if (n.cssReady) iP(t, n, e);
+	}(t, e.key), nP.set(t, n)), n.latestArgs = e, !n.cssFailed) {
+		if (n.cssReady) aP(t, n, e);
 		else if (!n.cssPending) {
 			n.cssPending = !0;
 			let e = n;
@@ -26015,7 +26051,7 @@ var aP = (e) => {
 					return Array.from(e.querySelectorAll("link[rel=\"stylesheet\"]"));
 				}(e);
 				return t.length === 0 ? Promise.resolve(!0) : Promise.all(t.map((e) => new Promise((t) => {
-					if (rP(e)) {
+					if (iP(e)) {
 						t(!0);
 						return;
 					}
@@ -26023,12 +26059,12 @@ var aP = (e) => {
 						n || (n = !0, t(e));
 					};
 					e.addEventListener("load", () => r(!0), { once: !0 }), e.addEventListener("error", () => r(!1), { once: !0 }), queueMicrotask(() => {
-						rP(e) && r(!0);
+						iP(e) && r(!0);
 					});
 				}))).then((e) => e.every(Boolean));
 			})(t).then((n) => {
-				tP.get(t) === e && (e.cssPending = !1, n ? (e.cssReady = !0, e.latestArgs && iP(t, e, e.latestArgs)) : (e.cssFailed = !0, function(e, t) {
-					let n = nP(e);
+				nP.get(t) === e && (e.cssPending = !1, n ? (e.cssReady = !0, e.latestArgs && aP(t, e, e.latestArgs)) : (e.cssFailed = !0, function(e, t) {
+					let n = rP(e);
 					if (!n) return;
 					n.setAttribute("data-stx-boot-error", "true"), n.removeAttribute("role"), n.setAttribute("role", "alert");
 					let r = n.querySelector("[data-stx-boot-label]");
@@ -26038,10 +26074,10 @@ var aP = (e) => {
 		}
 	}
 	return () => {
-		let e = tP.get(t);
+		let e = nP.get(t);
 		e && window.setTimeout(() => {
-			e.mount.isConnected || (tP.get(t) === e && tP.delete(t), e.root.unmount(), e.mount.remove());
+			e.mount.isConnected || (nP.get(t) === e && nP.delete(t), e.root.unmount(), e.mount.remove());
 		}, 0);
 	};
 };
-export { aP as default };
+export { oP as default };

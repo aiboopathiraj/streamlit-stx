@@ -133,8 +133,9 @@ Use Playwright against a running Streamlit/ASGI app when asserting:
 - network errors and console errors.
 
 The repository's `tests/e2e/run.mjs` starts fixtures on free ports, launches
-Playwright Chromium, and runs 25 scenarios (including the styled loading-screen
-and `extra-streamlit-components` compatibility checks, explicit-theme native
+Playwright Chromium, and runs 26 scenarios (including the styled loading-screen
+and `extra-streamlit-components` compatibility checks, `border=False` card
+chrome across the 11 card-like components/themes, explicit-theme native
 chrome forcing under the opposite OS, native Light/Dark reset, System mode
 following OS changes live, and picker/toggle System semantics). Run it with:
 

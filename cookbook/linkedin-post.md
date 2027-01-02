@@ -1,8 +1,8 @@
-# LinkedIn Post Options — `streamlit-stx` (`v1.5.0`) + Cookbook (`cookbook/cookbook.pdf`)
+# LinkedIn Post Options — `streamlit-stx` (`v1.5.1`) + Cookbook (`cookbook/cookbook.pdf`)
 
 > **How to publish as a LinkedIn Document Carousel:**
 > 1. Click **Start a post** on LinkedIn → **Add a document** → select **`cookbook/cookbook.pdf`** (`36 pages`).
-> 2. Suggested Document Title: **`The streamlit-stx Cookbook (v1.5.0) — 14 Tested Recipes, 66 Themes & FastAPI Mounts`**
+> 2. Suggested Document Title: **`The streamlit-stx Cookbook (v1.5.1) — 14 Tested Recipes, 66 Themes & FastAPI Mounts`**
 > 3. The PDF is committed at `cookbook/cookbook.pdf` on `main`: link it as `https://github.com/aiboopathiraj/streamlit-stx/blob/main/cookbook/cookbook.pdf`.
 
 ---
@@ -10,7 +10,7 @@
 ## Option 1 — Full Launch Post (Best with `cookbook/cookbook.pdf` attached as LinkedIn Document)
 
 ```text
-I shipped streamlit-stx 1.5.0 — and put together a 36-page visual Cookbook to go with it. 📘
+I shipped streamlit-stx 1.5.1 — and put together a 36-page visual Cookbook to go with it. 📘
 
 streamlit-stx (import stx) is a standalone extension kit for Streamlit 1.60+ on Python 3.11+, on the stable 1.x line (Production/Stable classifier):
 
@@ -34,9 +34,9 @@ quickstart → theming → settings forms → confirm dialogs → tabs/bento/emp
 My two favourite spreads: the 66-theme swatch gallery and the measured Chromium rerun bill table at the end.
 
 Honest test ledger (verified by hand on macOS 12.7.6, Python 3.13.5 / Streamlit 1.69.0 — no CI/CD matrix):
-• 262 Python tests passed + `mypy src/stx` clean; Streamlit 1.67.0 and 1.60.0 were last verified on 1.1.2 (228 passed + 3 skipped — the callable stx.App entrypoint tests need Streamlit 1.69+), not re-run for 1.5.0
-• 230 Vitest frontend tests across 12 files, typecheck clean (including ambient `window.stx` checks), reproducible production build
-• 25/25 Playwright Chromium E2E scenarios covering all 47 frontend kinds, the styled loading screen with delayed CSS/JS, extras compatibility, explicit-theme native forcing under the opposite OS, pinned-native reset, and System mode following OS changes live; focused WebKit 17.4 showcase smokes were last run on 1.1.2
+• 263 Python tests passed + `mypy src/stx` clean; Streamlit 1.67.0 and 1.60.0 were last verified on 1.1.2 (228 passed + 3 skipped — the callable stx.App entrypoint tests need Streamlit 1.69+), not re-run for 1.5.1
+• 239 Vitest frontend tests across 12 files, typecheck clean (including ambient `window.stx` checks), reproducible production build
+• 26/26 Playwright Chromium E2E scenarios covering all 47 frontend kinds, border=False across the 11 card-like components/themes, the styled loading screen with delayed CSS/JS, extras compatibility, explicit-theme native forcing under the opposite OS, pinned-native reset, and System mode following OS changes live; focused WebKit 17.4 showcase smokes were last run on 1.1.2
 • Limits, stated plainly: Linux, Windows, Firefox, mobile and Python 3.12/3.14 are untested; no CI workflow — full limits on page 35
 
 Install from PyPI:
@@ -60,7 +60,7 @@ pip install "streamlit-stx[app]"   # adds the FastAPI mount extra
 ```text
 Stop letting every filter click rerun your whole Python script.
 
-I released streamlit-stx 1.5.0 on PyPI — 44 React/Radix/Tailwind/DaisyUI component functions (46 public UI functions, 47 frontend kinds) and 66 themes plus a live System mode built purely on Streamlit's public Components V2 API. Stable 1.x line, Python 3.11+, Streamlit 1.60+.
+I released streamlit-stx 1.5.1 on PyPI — 44 React/Radix/Tailwind/DaisyUI component functions (46 public UI functions, 47 frontend kinds) and 66 themes plus a live System mode built purely on Streamlit's public Components V2 API. Stable 1.x line, Python 3.11+, Streamlit 1.60+.
 
 What stays in the browser (0 Python reruns):
 → Switching any of the 66 themes (localStorage + CSS variables)
@@ -73,7 +73,11 @@ What crosses to Python (1 clean rerun):
 → Applying FilterBar commits all fields together in 1 rerun
 → Selecting a command, clicking a DataGrid row, or fetching a server page
 
-New in 1.5.0:
+New in 1.5.1:
+• Card-like `border=True|False` on card, metric_card, alert, empty_state, bento_grid/bento_card, data_grid, json_viewer, accordion, thinking_block and filter_bar — border=False drops themed border/shadow without hard-coded colors, across all 66 themes and System mode; bento items can override individually
+• Component audit fixes: Combobox keyboard skips disabled options, CommandPalette unique ARIA IDs, Toaster per-toast dismissal/timer, DataGrid safe pagination fallback, AlertDialog requires explicit Confirm/Cancel on Escape
+
+Also in 1.5.0:
 • Reserved `theme="system"` selector (setup, picker System row, toggle, `window.stx.setTheme("system")`) that follows the OS light/dark preference live for both stx and native Streamlit chrome
 • Explicit themes force Streamlit's sidebar, headings and native widgets to that light/dark mode regardless of the OS — with 0 reruns; a previously pinned native Light/Dark choice is reset invisibly and the mode is re-asserted on OS changes
 • Static `[theme]` config note: a single base block pins native chrome; leave it unset or use dual `[theme.light]`/`[theme.dark]` blocks
@@ -92,7 +96,7 @@ Streamlit-first, FastAPI-ready: symmetric mounting, automatic CloudProxyMiddlewa
 
 Swipe the attached 36-page Cookbook PDF for 14 runnable recipes — including native st.navigation multipage and both FastAPI topologies.
 
-Tested by hand (no CI matrix): 262 Python tests + clean mypy + 230 Vitest across 12 files + 25/25 Chromium E2E (all 47 frontend kinds, native forcing and System mode). Streamlit 1.67.0/1.60.0 and WebKit 17.4 were last verified on 1.1.2. Limits are on page 35.
+Tested by hand (no CI matrix): 263 Python tests + clean mypy + 239 Vitest across 12 files + 26/26 Chromium E2E (all 47 frontend kinds, border customization, native forcing and System mode). Streamlit 1.67.0/1.60.0 and WebKit 17.4 were last verified on 1.1.2. Limits are on page 35.
 
 pip install streamlit-stx
 
@@ -104,7 +108,7 @@ Repo, PyPI, and 15-minute video walkthrough in the first comment 👇
 **First comment to paste immediately after Option 2:**
 
 ```text
-Links for streamlit-stx (v1.5.0, MIT):
+Links for streamlit-stx (v1.5.1, MIT):
 
 ▶️ 15-min YouTube walkthrough: https://youtu.be/y-g38hxzCmk
 📦 PyPI: https://pypi.org/project/streamlit-stx/

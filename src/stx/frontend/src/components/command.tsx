@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 import { CornerDownLeft, Search } from "lucide-react"
 import { useStx, useTrigger } from "@/lib/bridge"
@@ -55,6 +55,9 @@ function matches(item: CommandItem, query: string): boolean {
 export function CommandPaletteKit() {
   const { props } = useStx()
   const trigger = useTrigger()
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "")
+  const listId = `${uid}-list`
+  const itemId = (index: number) => `${uid}-item-${index}`
   const portal = usePortalContainer()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
@@ -149,14 +152,14 @@ export function CommandPaletteKit() {
                 aria-label="Search commands"
                 role="combobox"
                 aria-expanded="true"
-                aria-controls="stx-command-list"
-                aria-activedescendant={flat[active] ? `stx-command-item-${active}` : undefined}
+                aria-controls={listId}
+                aria-activedescendant={flat[active] ? itemId(active) : undefined}
                 className="h-12 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
               />
               <kbd className="kbd kbd-xs">Esc</kbd>
             </div>
             <div
-              id="stx-command-list"
+              id={listId}
               ref={listRef}
               role="listbox"
               className="stx-scroll max-h-[min(22rem,60vh)] overflow-y-auto p-2"
@@ -180,7 +183,7 @@ export function CommandPaletteKit() {
                       return (
                         <button
                           key={item.value}
-                          id={`stx-command-item-${index}`}
+                          id={itemId(index)}
                           data-command-index={index}
                           data-stx-command-item={item.value}
                           type="button"

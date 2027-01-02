@@ -136,6 +136,50 @@ if suite == "boot":
     stx.button("Ready", key="boot_button")
     st.stop()
 
+if suite == "borders":
+    st.title("stx borders")
+    stx.card("Card", body="Body", key="border_card")
+    stx.card("Flat card", body="Body", border=False, key="border_card_flat")
+    stx.metric_card("Revenue", "$1,200", key="border_metric")
+    stx.metric_card("Revenue flat", "$1,200", border=False, key="border_metric_flat")
+    stx.alert("Alert", description="Body", key="border_alert")
+    stx.alert("Flat alert", description="Body", border=False, key="border_alert_flat")
+    stx.empty_state("Empty", key="border_empty")
+    stx.empty_state("Empty flat", border=False, key="border_empty_flat")
+    stx.bento_grid([{"title": "A"}], key="border_grid")
+    stx.bento_grid(
+        [{"title": "A", "border": False}, {"title": "B", "border": True}],
+        border=False,
+        key="border_grid_flat",
+    )
+    stx.bento_card("Bento", key="border_bento")
+    stx.bento_card("Bento flat", border=False, key="border_bento_flat")
+    stx.data_grid([{"a": 1}], ["a"], key="border_table")
+    stx.data_grid([{"a": 1}], ["a"], border=False, key="border_table_flat")
+    stx.json_viewer({"a": 1}, key="border_json")
+    stx.json_viewer({"a": 1}, border=False, key="border_json_flat")
+    stx.accordion(
+        [{"title": "Q", "value": "q", "content": "A"}],
+        key="border_accordion",
+    )
+    stx.accordion(
+        [{"title": "Q", "value": "q", "content": "A"}],
+        border=False,
+        key="border_accordion_flat",
+    )
+    stx.thinking_block("Step", key="border_thinking")
+    stx.thinking_block("Step", border=False, key="border_thinking_flat")
+    stx.filter_bar(
+        [{"name": "q", "label": "Search", "type": "text"}],
+        key="border_filter",
+    )
+    stx.filter_bar(
+        [{"name": "q", "label": "Search", "type": "text"}],
+        border=False,
+        key="border_filter_flat",
+    )
+    st.stop()
+
 if suite == "extras":
     st.title("stx extras")
     router = stx.Router(

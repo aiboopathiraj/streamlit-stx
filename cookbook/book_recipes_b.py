@@ -199,9 +199,9 @@ def recipe_09() -> None:
             [
                 "Item keys: <code class=\"inline\">title</code>, <code class=\"inline\">value</code>, "
                 "<code class=\"inline\">description</code>, <code class=\"inline\">tag</code>, <code class=\"inline\">icon</code>, "
-                "<code class=\"inline\">accent</code>, <code class=\"inline\">span</code>.",
-                "<code class=\"inline\">columns=3</code> by default (1–4 allowed); <code class=\"inline\">span</code> "
-                "widens a tile from 1 to 4 columns — the lead tile above uses 2.",
+                "<code class=\"inline\">accent</code>, <code class=\"inline\">span</code>, <code class=\"inline\">border</code> (per-tile override).",
+                "<code class=\"inline\">columns=3</code> default (1–4 allowed); <code class=\"inline\">span</code> "
+                "widens a tile 1–4 columns — the lead tile uses 2.",
                 "<code class=\"inline\">accent</code> tints the tile: primary, accent, success, warning or muted.",
             ],
             "tight",
@@ -260,7 +260,7 @@ def recipe_09() -> None:
             "Layout rules of thumb",
             bullets(
                 [
-                    "One KPI row holds 2–4 <code class=\"inline\">metric_card</code>s; give the single most important figure a <code class=\"inline\">delta</code> or <code class=\"inline\">sparkline</code>, not all of them.",
+                    "One KPI row holds 2–4 <code class=\"inline\">metric_card</code>s; give the top figure a <code class=\"inline\">delta</code> or <code class=\"inline\">sparkline</code>. <code class=\"inline\">border=False</code> matches native <code class=\"inline\">st.metric</code>.",
                     "In <code class=\"inline\">bento_grid</code>, one <code class=\"inline\">span=2</code> lead tile beside 2–4 single tiles reads better than six equal boxes.",
                     "<code class=\"inline\">progress</code> also takes <code class=\"inline\">max_value=</code> (default 100), so counts like 18 of 25 work without pre-scaling.",
                     "Use <code class=\"inline\">accent</code> for status: <code class=\"inline\">primary</code>, <code class=\"inline\">accent</code>, <code class=\"inline\">success</code>, <code class=\"inline\">warning</code> or <code class=\"inline\">muted</code>.",
@@ -545,7 +545,7 @@ def recipe_13() -> None:
             "Serve REST endpoints and the Streamlit page from one process — <strong>either framework can own "
             "<code class=\"inline\">/</code></strong>. <code class=\"inline\">api.py</code> mounts the page under "
             "FastAPI; <code class=\"inline\">asgi_app.py</code> mounts FastAPI under a plain "
-            "<code class=\"inline\">st.App</code>. Mounting is symmetric in streamlit-stx 1.5.0 — Streamlit "
+            "<code class=\"inline\">st.App</code>. Mounting is symmetric in streamlit-stx 1.5.1 — Streamlit "
             "stays batteries-included for the UI; FastAPI adds the product-scale API seam.",
             (("1 origin", "r0"), ("1 lifespan", "rn")),
         )
@@ -624,7 +624,7 @@ def recipe_13() -> None:
 
 def recipe_14() -> None:
     sample_json = """<span class="jp">{</span>
-  <span class="jk">"streamlit_stx"</span><span class="jp">:</span> <span class="js">"1.5.0"</span><span class="jp">,</span>
+  <span class="jk">"streamlit_stx"</span><span class="jp">:</span> <span class="js">"1.5.1"</span><span class="jp">,</span>
   <span class="jk">"streamlit"</span><span class="jp">:</span> <span class="js">"1.69.0"</span><span class="jp">,</span>
   <span class="jk">"themes"</span><span class="jp">:</span> <span class="jn">66</span><span class="jp">,</span>
   <span class="jk">"run_counter"</span><span class="jp">:</span> <span class="jn">3</span><span class="jp">,</span>
@@ -750,7 +750,7 @@ def recipe_14() -> None:
         right_head(
             "RECIPE 14 · KEEP THE RECEIPT",
             "The rerun cheat sheet",
-            "What actually triggers a Streamlit rerun in streamlit-stx 1.5.0 — the rules behind every pill in "
+            "What actually triggers a Streamlit rerun in streamlit-stx 1.5.1 — the rules behind every pill in "
             "this book. These are the behaviours the real-browser E2E suite asserts, not estimates.",
             (("Measured in Chromium", "rn"),),
         )

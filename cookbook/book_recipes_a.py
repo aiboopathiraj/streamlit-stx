@@ -228,7 +228,7 @@ def recipe_02() -> None:
         "<i></i></span>browser console · global helper</span></div>"
         '<div class="term-body" style="font-size:6.55pt;line-height:1.68">'
         '<span class="t-c">// installed by the tiny runtime</span>\n'
-        'window.stx.version                <span class="t-c">// "1.5.0"</span>\n'
+        'window.stx.version                <span class="t-c">// "1.5.1"</span>\n'
         'window.stx.setTheme(<span class="t-g">"dracula"</span>)     <span class="t-c">// 0 reruns</span>\n'
         'window.stx.setTheme(<span class="t-g">"system"</span>)      <span class="t-c">// follow OS live</span>\n'
         'window.<span class="t-v">addEventListener</span>(<span class="t-g">"stx:theme-change"</span>,\n'

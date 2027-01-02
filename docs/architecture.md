@@ -559,7 +559,7 @@ storage across page changes, and `st.session_state` is shared by all pages.
 [`mounting-and-multipage.md#multipage-apps`](mounting-and-multipage.md#multipage-apps)
 for the multipage layout, mounting snippets and Community Cloud URLs.
 
-## Typing and TypeScript surface (1.4.0; current release 1.5.0)
+## Typing and TypeScript surface (1.4.0; current release 1.5.1)
 
 - `src/stx/py.typed` marks the Python package as PEP 561 typed; stable payload
   shapes are named in `stx/types.py` and re-exported as `stx.types` without
@@ -596,6 +596,6 @@ for the multipage layout, mounting snippets and Community Cloud URLs.
   `examples/multipage/`), auth, database/admin tooling, tunnelling,
   mobile/desktop packaging, or scheduled jobs.
 - Published to PyPI as `streamlit-stx` (0.1.0, 0.1.1, 0.1.2, 0.1.3, 1.0.0,
-  1.1.0, 1.1.1, 1.1.2, 1.1.3, 1.2.0, 1.3.0, 1.4.0 and 1.5.0; uploaded manually
-  with `twine`); no public custom-theme registration API in 1.5.0. No CI/CD
-  workflow is included.
+  1.1.0, 1.1.1, 1.1.2, 1.1.3, 1.2.0, 1.3.0, 1.4.0, 1.5.0 and 1.5.1; uploaded
+  manually with `twine`); no public custom-theme registration API in 1.5.1. No
+  CI/CD workflow is included.

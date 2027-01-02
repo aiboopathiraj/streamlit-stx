@@ -247,21 +247,68 @@ def test_display_components_validate() -> None:
     assert components._lucide_icon(None) is None
     assert components._lucide_icon("star") == "star"
     stx.card()
+    stx.card(border=False)
     stx.metric_card("MRR", 1234.5)
+    stx.metric_card("MRR", 1234.5, border=False)
     stx.badge("New")
     stx.alert("Heads up")
+    stx.alert("Heads up", border=False)
     stx.avatar("Ada Lovelace")
     stx.separator()
     stx.skeleton()
     stx.progress(50)
     assert stx.kbd("mod+k") is None
     assert stx.empty_state("Nothing here") is False
+    assert stx.empty_state("Nothing here", border=False) is False
+    assert stx.bento_card("Bento", border=False) is None
+    assert stx.bento_grid([{"title": "A"}], border=False) is None
     assert stx.thinking_block("thinking") is None
+    assert stx.thinking_block("thinking", border=False) is None
+    assert stx.accordion([], border=False) == ""
+    assert stx.filter_bar([], border=False) == {}
     with pytest.raises(ValueError):
         stx.thinking_block(status="bogus")
     with pytest.raises(TypeError):
         stx.json_viewer({"bad": object()})
     stx.json_viewer({"ok": [1, 2, 3]})
+
+
+def test_border_customization_is_forwarded_to_frontend() -> None:
+    at = run_app(
+        """
+        import stx
+
+        stx.card("Card", body="Body", border=False, key="card")
+        stx.metric_card("MRR", 1, border=False, key="metric")
+        stx.alert("Heads up", border=False, key="alert")
+        stx.empty_state("Empty", border=False, key="empty")
+        stx.bento_grid([{"title": "A"}], border=False, key="grid")
+        stx.bento_card("Bento", border=False, key="bento")
+        stx.data_grid([{"a": 1}], ["a"], border=False, key="table")
+        stx.json_viewer({"a": 1}, border=False, key="json")
+        stx.accordion([{"title": "Q", "value": "q", "content": "A"}], border=False, key="accordion")
+        stx.thinking_block("Step", border=False, key="thinking")
+        stx.filter_bar([{"name": "q", "label": "Search", "type": "text"}], border=False, key="filters")
+        stx.metric_card("Default", 2, key="default_metric")
+        """
+    )
+    assert not at.exception
+    by_key = {p["key"]: p for p in bidi_payloads(at, "streamlit-stx.kit")}
+    for kind, key in [
+        ("card", "card"),
+        ("metric_card", "metric"),
+        ("alert", "alert"),
+        ("empty_state", "empty"),
+        ("bento_grid", "grid"),
+        ("bento_card", "bento"),
+        ("data_grid", "table"),
+        ("json_viewer", "json"),
+        ("accordion", "accordion"),
+        ("thinking_block", "thinking"),
+        ("filter_bar", "filters"),
+    ]:
+        assert by_key[f"_stx_{kind}_{key}"]["props"]["border"] is False, kind
+    assert by_key["_stx_metric_card_default_metric"]["props"]["border"] is True
 
 
 def test_bento_normalization() -> None:

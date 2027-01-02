@@ -137,7 +137,9 @@ export function DataGridKit() {
     () => (Array.isArray(props.rows) ? (props.rows as Record<string, unknown>[]) : []),
     [props.rows],
   )
-  const pageSize = Math.max(1, Number(props.page_size || 10))
+  const parsedPageSize = Number(props.page_size)
+  const pageSize =
+    Number.isFinite(parsedPageSize) && parsedPageSize >= 1 ? Math.floor(parsedPageSize) : 10
   const paginated = props.paginated !== false
   const filterable = Boolean(props.filterable) && !props.server_side
   const selectable = Boolean(props.selectable)
@@ -149,18 +151,28 @@ export function DataGridKit() {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
 
   // Server-side pagination is a single persistent state key ("page", 1-based).
-  const [serverPage, setServerPage] = useStxState<number>("page", Math.max(1, Number(props.page || 1)))
+  const parsedPage = Number(props.page)
+  const initialPage = Number.isFinite(parsedPage) && parsedPage >= 1 ? Math.floor(parsedPage) : 1
+  const [serverPage, setServerPage] = useStxState<number>("page", initialPage)
   const [clientPagination, setClientPagination] = useState<PaginationState>({ pageIndex: 0, pageSize })
 
   useEffect(() => {
     setClientPagination((p) => (p.pageSize === pageSize ? p : { ...p, pageSize, pageIndex: 0 }))
   }, [pageSize])
 
-  const totalRows = serverSide ? Math.max(0, Number(props.total_rows ?? rows.length)) : rows.length
+  const rawTotalRows = Number(props.total_rows ?? rows.length)
+  const totalRows = serverSide
+    ? Number.isFinite(rawTotalRows)
+      ? Math.max(0, Math.floor(rawTotalRows))
+      : rows.length
+    : rows.length
   const pageCount = Math.max(1, Math.ceil(totalRows / pageSize))
+  const rawServerPage = Number(serverPage)
+  const currentServerPage =
+    Number.isFinite(rawServerPage) && rawServerPage >= 1 ? Math.floor(rawServerPage) : initialPage
 
   const pagination: PaginationState = serverSide
-    ? { pageIndex: Math.min(Math.max(0, serverPage - 1), pageCount - 1), pageSize }
+    ? { pageIndex: Math.min(Math.max(0, currentServerPage - 1), pageCount - 1), pageSize }
     : clientPagination
 
   const handlePaginationChange = (updater: PaginationState | ((old: PaginationState) => PaginationState)) => {
@@ -252,6 +264,7 @@ export function DataGridKit() {
       data-stx-datagrid
       className={cn(
         "w-full overflow-hidden rounded-[var(--radius)] border border-border bg-card text-card-foreground shadow-[0_1px_2px_rgb(0_0_0/0.04)]",
+        props.border === false && "border-transparent shadow-none",
         props.className,
       )}
     >
@@ -572,7 +585,11 @@ export function JsonViewerKit() {
   return (
     <div
       data-stx-json-viewer
-      className={cn("w-full overflow-hidden rounded-[var(--radius)] border border-border bg-card text-card-foreground", props.className)}
+      className={cn(
+        "w-full overflow-hidden rounded-[var(--radius)] border border-border bg-card text-card-foreground",
+        props.border === false && "border-transparent shadow-none",
+        props.className,
+      )}
     >
       {props.title || props.copyable !== false ? (
         <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">

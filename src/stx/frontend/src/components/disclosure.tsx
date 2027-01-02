@@ -303,6 +303,7 @@ export function AccordionKit() {
           props.variant === "separated"
             ? "flex flex-col gap-2"
             : "divide-y divide-border rounded-[var(--radius)] border border-border bg-card",
+          props.variant !== "separated" && props.border === false && "border-transparent",
         )}
       >
         {items.map((item) => (
@@ -312,6 +313,7 @@ export function AccordionKit() {
             data-stx-accordion-item={item.value}
             className={cn(
               props.variant === "separated" && "overflow-hidden rounded-[var(--radius)] border border-border bg-card",
+              props.variant === "separated" && props.border === false && "border-transparent",
             )}
           >
             <AccordionPrimitive.Header className="flex">

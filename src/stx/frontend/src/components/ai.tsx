@@ -87,7 +87,7 @@ export function ThinkingBlockKit() {
       data-status={status}
       className={cn(
         "w-full overflow-hidden rounded-[var(--radius)] border bg-card/60",
-        error ? "border-destructive/40" : "border-border",
+        props.border === false ? "border-transparent" : error ? "border-destructive/40" : "border-border",
         props.className,
       )}
     >

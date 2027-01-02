@@ -430,6 +430,64 @@ try {
   })
 
   // -------------------------------------------------------------------------
+  // Scenario: border customization on card-like components (?suite=borders)
+  // -------------------------------------------------------------------------
+  await scenario("border=False removes card chrome across themes and components", async () => {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1100 } })
+    const page = await context.newPage()
+    const errors = watchPage(page, "borders")
+    await page.goto(`${base}/?suite=borders`, { waitUntil: "domcontentloaded" })
+    await waitUntil(
+      async () => (await page.locator("[data-stx-kind]").count()) >= 22,
+      "all border-customization roots to mount",
+      30000,
+    )
+    await waitThemes(page, "nord")
+    const readChrome = async (selector, useParent = false) =>
+      page.locator(selector).first().evaluate((el, parent) => {
+        const target = (parent ? el.parentElement : el)
+        if (!target) throw new Error("border target missing")
+        const style = getComputedStyle(target)
+        return { border: style.borderTopColor, shadow: style.boxShadow, bg: style.backgroundColor }
+      }, useParent)
+    const pairs = [
+      ["card", '[data-stx-key="_stx_card_border_card"] [data-stx-card]', '[data-stx-key="_stx_card_border_card_flat"] [data-stx-card]', false],
+      ["metric_card", '[data-stx-key="_stx_metric_card_border_metric"] [data-stx-metric-card]', '[data-stx-key="_stx_metric_card_border_metric_flat"] [data-stx-metric-card]', false],
+      ["alert", '[data-stx-key="_stx_alert_border_alert"] [data-stx-alert]', '[data-stx-key="_stx_alert_border_alert_flat"] [data-stx-alert]', false],
+      ["empty_state", '[data-stx-key="_stx_empty_state_border_empty"] [data-stx-empty-state]', '[data-stx-key="_stx_empty_state_border_empty_flat"] [data-stx-empty-state]', false],
+      ["bento_grid", '[data-stx-key="_stx_bento_grid_border_grid"] [data-stx-bento-grid] > div > div', '[data-stx-key="_stx_bento_grid_border_grid_flat"] [data-stx-bento-grid] > div > div', false],
+      ["bento_card", '[data-stx-key="_stx_bento_card_border_bento"] .group', '[data-stx-key="_stx_bento_card_border_bento_flat"] .group', false],
+      ["data_grid", '[data-stx-key="_stx_data_grid_border_table"] [data-stx-datagrid]', '[data-stx-key="_stx_data_grid_border_table_flat"] [data-stx-datagrid]', false],
+      ["json_viewer", '[data-stx-key="_stx_json_viewer_border_json"] [data-stx-json-viewer]', '[data-stx-key="_stx_json_viewer_border_json_flat"] [data-stx-json-viewer]', false],
+      ["accordion", '[data-stx-key="_stx_accordion_border_accordion"] [data-stx-accordion-item]', '[data-stx-key="_stx_accordion_border_accordion_flat"] [data-stx-accordion-item]', true],
+      ["thinking_block", '[data-stx-key="_stx_thinking_block_border_thinking"] [data-stx-thinking-block]', '[data-stx-key="_stx_thinking_block_border_thinking_flat"] [data-stx-thinking-block]', false],
+      ["filter_bar", '[data-stx-key="_stx_filter_bar_border_filter"] [data-stx-filterbar]', '[data-stx-key="_stx_filter_bar_border_filter_flat"] [data-stx-filterbar]', false],
+    ]
+    for (const [name, borderedSel, flatSel, parent] of pairs) {
+      const bordered = await readChrome(borderedSel, parent)
+      const flat = await readChrome(flatSel, parent)
+      expect(
+        flat.border === "rgba(0, 0, 0, 0)" && bordered.border !== flat.border,
+        `${name}: border=False should be transparent (bordered=${bordered.border}, flat=${flat.border})`,
+      )
+      expect(flat.shadow === "none", `${name}: border=False should remove shadow (got ${flat.shadow})`)
+    }
+    const metricFlat = await readChrome('[data-stx-key="_stx_metric_card_border_metric_flat"] [data-stx-metric-card]')
+    expect(metricFlat.bg === "rgba(0, 0, 0, 0)", `metric_card border=False should be transparent (got ${metricFlat.bg})`)
+    const bentoGridFlat = await page
+      .locator('[data-stx-key="_stx_bento_grid_border_grid_flat"] [data-stx-bento-grid] > div > div')
+      .evaluateAll((els) => els.map((el) => getComputedStyle(el).borderTopColor))
+    expect(
+      bentoGridFlat.length === 2 && bentoGridFlat[0] === "rgba(0, 0, 0, 0)" && bentoGridFlat[1] !== "rgba(0, 0, 0, 0)",
+      `bento_grid per-item border override failed: ${JSON.stringify(bentoGridFlat)}`,
+    )
+    await sleep(300)
+    expect(errors.length === 0, errors.join("\n"))
+    await page.screenshot({ path: path.join(artifactsDir, "borders.png"), fullPage: true })
+    await context.close()
+  })
+
+  // -------------------------------------------------------------------------
   // System / explicit theme behaviour against native Streamlit chrome
   // -------------------------------------------------------------------------
   await scenario("explicit light stx theme forces native chrome light under a dark OS, even when native was pinned Dark", async () => {
@@ -1208,7 +1266,7 @@ try {
     expect(health.status === 200, `health status ${health.status}`)
     const body = await health.json()
     expect(body.status === "ok" && body.service === "streamlit-stx", `unexpected health body: ${JSON.stringify(body)}`)
-    expect(body.version === "1.5.0" && typeof body.streamlit === "string" && typeof body.uptime_seconds === "number", `unexpected health fields: ${JSON.stringify(body)}`)
+    expect(body.version === "1.5.1" && typeof body.streamlit === "string" && typeof body.uptime_seconds === "number", `unexpected health fields: ${JSON.stringify(body)}`)
     expect(health.headers.get("content-type")?.includes("application/json"), "health content-type not JSON")
     expect(health.headers.get("cache-control") === "no-store", `cache-control=${health.headers.get("cache-control")}`)
     expect(health.headers.get("x-content-type-options") === "nosniff", "missing nosniff on health")

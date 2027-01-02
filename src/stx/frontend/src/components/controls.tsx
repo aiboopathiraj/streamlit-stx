@@ -684,9 +684,21 @@ export function ComboboxKit() {
     return options.filter((o) => o.label.toLowerCase().includes(q) || o.value.toLowerCase().includes(q))
   }, [options, query])
 
+  const firstEnabled = (start: number, step: 1 | -1) => {
+    if (filtered.length === 0) return 0
+    let index = start
+    while (index >= 0 && index < filtered.length) {
+      if (!filtered[index].disabled) return index
+      index += step
+    }
+    return -1
+  }
+
   useEffect(() => {
-    setActive(0)
-  }, [query, open])
+    const first = firstEnabled(0, 1)
+    setActive(first >= 0 ? first : 0)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, open, filtered])
 
   useEffect(() => {
     if (!open) setQuery("")
@@ -700,10 +712,16 @@ export function ComboboxKit() {
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown") {
       event.preventDefault()
-      setActive((i) => Math.min(filtered.length - 1, i + 1))
+      setActive((i) => {
+        const next = firstEnabled(i + 1, 1)
+        return next >= 0 ? next : i
+      })
     } else if (event.key === "ArrowUp") {
       event.preventDefault()
-      setActive((i) => Math.max(0, i - 1))
+      setActive((i) => {
+        const prev = firstEnabled(i - 1, -1)
+        return prev >= 0 ? prev : i
+      })
     } else if (event.key === "Enter") {
       event.preventDefault()
       const opt = filtered[active]

@@ -1,6 +1,6 @@
 # Capabilities and limitations
 
-This page is the honest inventory: what `streamlit-stx` 1.5.0 does, how it was
+This page is the honest inventory: what `streamlit-stx` 1.5.1 does, how it was
 verified, and what it deliberately does **not** do.
 
 ## Capabilities
@@ -31,6 +31,15 @@ used by `stx.CookieManager`.
 All 47 frontend kinds are mounted together in a real browser in the E2E suite
 with zero console errors and zero kit error-boundary hits. See
 [components.md](components.md) for signatures and rerun behaviour.
+
+- **Card-like `border` customization (1.5.1)**: 11 card-like components accept
+  `border: bool = True` — `card`, `metric_card`, `alert`, `empty_state`,
+  `bento_grid`, `bento_card`, `data_grid`, `json_viewer`, `accordion`,
+  `thinking_block` and `filter_bar`. `border=False` removes the outer border
+  and shadow via theme tokens (`metric_card` also becomes transparent, matching
+  a borderless `st.metric`); no colors are hard-coded, so it works across all
+  66 themes and System mode. `bento_grid` items can override the grid-level
+  default with a per-item `"border"` boolean.
 
 ### `extra-streamlit-components` parity
 
@@ -76,12 +85,12 @@ separately to verify this.
 
 - 66 bundled palettes (35 DaisyUI built-ins + 31 curated; 43 light, 23 dark),
   generated from tokens into scoped CSS variables.
-- **System mode (`"system"`, new in 1.5.0)**: the reserved selector is accepted
+- **System mode (`"system"`, since 1.5.0)**: the reserved selector is accepted
   by `stx.setup(theme="system")`, `window.stx.setTheme("system")`, the picker's
   System row and the toggle, and stored verbatim. It follows the OS
   `prefers-color-scheme` live, resolving to the bundled `light`/`dark` theme
   for `stx` components and letting native Streamlit chrome follow the OS too.
-- **Explicit-theme native chrome sync (new in 1.5.0)**: any of the 66 explicit
+- **Explicit-theme native chrome sync (since 1.5.0)**: any of the 66 explicit
   themes forces both `stx` components and native Streamlit chrome (sidebar,
   headings, native widgets) to that palette's light/dark mode regardless of the
   OS setting. A previously pinned native Light/Dark selection is reset to
@@ -159,7 +168,7 @@ separately to verify this.
   persistent client theme, optional FastAPI mount). `stx` provides no separate
   multipage wrapper; pages are ordinary Streamlit scripts.
 
-### Typing and TypeScript (1.4.0; current release 1.5.0)
+### Typing and TypeScript (1.4.0; current release 1.5.1)
 
 - The wheel and sdist ship `stx/py.typed`, so mypy and pyright consume the
   inline annotations. Stable payload shapes are named in `stx.types`:
@@ -185,19 +194,20 @@ separately to verify this.
 
 - One wheel/sdist with prebuilt frontend assets; users need no Node.js.
 - Published on PyPI as `streamlit-stx` (0.1.0, 0.1.1, 0.1.2, 0.1.3, 1.0.0,
-  1.1.0, 1.1.1, 1.1.2, 1.1.3, 1.2.0, 1.3.0, 1.4.0 and 1.5.0). Releases are
-  uploaded manually with `twine`; the repository includes no CI/CD workflow.
+  1.1.0, 1.1.1, 1.1.2, 1.1.3, 1.2.0, 1.3.0, 1.4.0, 1.5.0 and 1.5.1). Releases
+  are uploaded manually with `twine`; the repository includes no CI/CD
+  workflow.
 - `stx info` checks the wheel's asset manifest and warns when the unrelated
   PyPI distribution `stx` (STX Language) is installed alongside this package.
 - `stx` console script and `python -m stx`; `import streamlit_stx` works as
   an alias of `import stx`.
-- 262 Python tests on Python 3.13.5 / Streamlit 1.69.0 (228 + 3 skipped on
-  Streamlit 1.67.0/1.60.0 was last checked on 1.1.2, not re-run for 1.5.0),
-  230 frontend tests in 12 files (Vitest + Testing Library), a clean
-  `mypy src/stx`, and a 25-scenario Playwright Chromium E2E suite covering all
-  47 frontend kinds, including System mode and explicit-theme native chrome
-  forcing. Focused WebKit 17.4 showcase smokes were last run on 1.1.2
-  (44 kinds).
+- 263 Python tests on Python 3.13.5 / Streamlit 1.69.0 (228 + 3 skipped on
+  Streamlit 1.67.0/1.60.0 was last checked on 1.1.2, not re-run for 1.5.1),
+  239 frontend tests in 12 files (Vitest + Testing Library), a clean
+  `mypy src/stx`, and a 26-scenario Playwright Chromium E2E suite covering all
+  47 frontend kinds, including border customization, System mode and
+  explicit-theme native chrome forcing. Focused WebKit 17.4 showcase smokes
+  were last run on 1.1.2 (44 kinds).
 
 ## Limitations
 
@@ -376,8 +386,8 @@ stores per-run state as attributes on that context object, keyed by a token of
 
 ### Performance and footprint
 
-- All 47 frontend kinds ship in one `kit` bundle: 859,377 B raw / 210,675 B
-  gzip-9, plus 309,752 B raw / 36,413 B gzip-9 CSS served locally by
+- All 47 frontend kinds ship in one `kit` bundle: 860,994 B raw / 211,111 B
+  gzip-9, plus 309,986 B raw / 36,434 B gzip-9 CSS served locally by
   Streamlit. There is no per-component code splitting; the first page load
   fetches the full bundle. The runtime bundle is 6,970 B raw / 2,434 B gzip-9
   (it grew from ≈ 1.3 kB in 1.4.0 to carry native theme synchronisation).
@@ -385,7 +395,7 @@ stores per-run state as attributes on that context object, keyed by a token of
   `FastAPI.mount` for automatic `CloudProxyMiddleware` wiring), which added
   ~497 ms to import time in the 1.3.0 benchmark run (1425 ms vs 929 ms for
   `import streamlit` alone on a loaded machine). Without FastAPI installed the
-  import is skipped. This code path is unchanged in 1.5.0.
+  import is skipped. This code path is unchanged in 1.5.1.
 - `scripts/benchmark.py` measures Python import time, theme helpers and
   AppTest script-run wall time. Browser paint, interaction latency, memory and
   multi-user load were **not** benchmarked. See [benchmarks.md](benchmarks.md).
@@ -393,14 +403,14 @@ stores per-run state as attributes on that context object, keyed by a token of
 ### Platform and version coverage
 
 - Verified locally on macOS 12.7.6 (x86_64), Python 3.13.5 with Streamlit
-  1.69.0 (262 pytest tests + clean `mypy src/stx` + 230 Vitest tests in 12
-  files + 25/25 Chromium E2E scenarios covering all 47 frontend kinds,
-  including native chrome forcing and System mode). Node 24.22.3, pnpm 11.0.9
-  and Chromium via Playwright 1.66 were used for the frontend/E2E checks.
-  Streamlit 1.67.0 and 1.60.0 (228 passed + 3 callable-entrypoint tests
-  skipped; both `streamlit run` examples serving all endpoints 200 with zero
-  log errors) and Playwright WebKit 17.4 smokes (44 kinds) were last verified
-  on 1.1.2 and were **not** re-run for 1.5.0.
+  1.69.0 (263 pytest tests + clean `mypy src/stx` + 239 Vitest tests in 12
+  files + 26/26 Chromium E2E scenarios covering all 47 frontend kinds,
+  including border customization, native chrome forcing and System mode). Node
+  24.22.3, pnpm 11.0.9 and Chromium via Playwright 1.66 were used for the
+  frontend/E2E checks. Streamlit 1.67.0 and 1.60.0 (228 passed + 3
+  callable-entrypoint tests skipped; both `streamlit run` examples serving all
+  endpoints 200 with zero log errors) and Playwright WebKit 17.4 smokes
+  (44 kinds) were last verified on 1.1.2 and were **not** re-run for 1.5.1.
 - WebKit 17.4 (1.45.3) passed focused showcase smokes on 1.1.2 (all 44 kinds
   mounted and a button click committed): plain `streamlit run` on Streamlit
   1.60.0 and 1.67.0, and both full-stack topologies (FastAPI-mounted `stx.App`;
@@ -412,7 +422,7 @@ stores per-run state as attributes on that context object, keyed by a token of
   and keeps the stored theme (verified in Chromium on 1.69.0; client-side
   navigation produces no such probes).
 - Python 3.12, 3.14 and Streamlit versions other than 1.69.0 were **not run
-  locally** with 1.5.0 (1.60.0/1.67.0 were last run on 1.1.2); there is no
+  locally** with 1.5.1 (1.60.0/1.67.0 were last run on 1.1.2); there is no
   CI/CD workflow in the repository.
 - Firefox, mobile browsers, Linux and Windows were not tested locally. WebKit
   17.4 was only exercised by the focused showcase smoke, not by the full E2E
@@ -456,13 +466,14 @@ path.
   a separate project against your FastAPI backend (see the
   [migration path](product-scale-fastapi.md#maximum-reuse-migration-mvp-to-typescript-spa)).
 - CI/CD automation: tests and PyPI uploads are run manually.
-- Version 1.0.0 was the first stable release; 1.5.0 is the current stable
+- Version 1.0.0 was the first stable release; 1.5.1 is the current stable
   release. 1.1.1 predates `.mount()` (depend on `>=1.1.2` for it); 1.2.0 added
   automatic `CloudProxyMiddleware` and `/~/+/docs` support (depend on
   `>=1.2.0` for it); 1.3.0 added `stx.stepper`, full
   `extra-streamlit-components` parity, the styled loading screen and the `stx
   info` collision guard; 1.4.0 added PEP 561 typing, `stx.types`, ambient
-  TypeScript declarations, `stx typings` and the TypeScript guide; 1.5.0 adds
+  TypeScript declarations, `stx typings` and the TypeScript guide; 1.5.0 added
   the live System theme selector and explicit-theme native Streamlit chrome
-  sync. Pre-1.0 releases (0.1.0–0.1.3) were beta and are kept in the changelog
-  for history.
+  sync; 1.5.1 adds card-like `border=` customization and the component/keyboard
+  audit fixes. Pre-1.0 releases (0.1.0–0.1.3) were beta and are kept in the
+  changelog for history.

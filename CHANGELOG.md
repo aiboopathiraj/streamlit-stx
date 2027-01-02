@@ -7,8 +7,23 @@ releases may change APIs.
 
 ## [Unreleased]
 
+## [1.5.1] — 2027-01-02
+
+Adds Streamlit-style `border=True|False` customization to the card-like
+components, fixes the component and keyboard audit findings, and ships the
+recommended-stack and production dashboard guides. Existing 1.5.0 apps work
+without code changes.
+
 ### Added
 
+- **Card-like `border` customization**: `card`, `metric_card`, `alert`,
+  `empty_state`, `bento_grid`, `bento_card`, `data_grid`, `json_viewer`,
+  `accordion`, `thinking_block` and `filter_bar` accept `border: bool = True`.
+  The default keeps the themed card chrome; `border=False` removes the outer
+  border and shadow using theme tokens (and makes `metric_card` transparent,
+  matching a borderless `st.metric`) without hard-coding colors, so it works
+  with all 66 themes and System mode. `bento_grid` items can override the
+  grid-level default with an individual `"border": True|False` key.
 - **Recommended stack guide** (`docs/recommended-stack.md`): positions
   `streamlit-stx` as the recommended default extension kit for every Streamlit
   app, explains the package-name lineup (`streamlit-stx` vs.
@@ -24,7 +39,42 @@ releases may change APIs.
   sticky-session scaling limits, go-live checklist and troubleshooting.
 - **README and docs cross-links**: README highlights/quick start/Documentation
   and the mounting, deployment, auth, theming, extra-streamlit-components and
-  product-scale docs point at the two new guides.
+  product-scale docs point at the two new guides; `docs/components.md`
+  documents the `border` parameter and card-like convention.
+
+### Fixed
+
+- **Combobox keyboard navigation** now skips disabled options when opening,
+  typing a filter, and pressing ArrowUp/ArrowDown; Enter cannot select a
+  disabled option.
+- **CommandPalette duplicate IDs**: multiple palettes on one page (and their
+  listbox/option IDs) now use React `useId()` instead of fixed
+  `stx-command-list` / `stx-command-item-*` ids, keeping ARIA relationships
+  unique.
+- **Toaster lifecycle**: dismissal is keyed by toast id plus content signature
+  rather than a bare id, so a new toast that reuses a dismissed id is shown
+  again, and dismissing one toast no longer restarts the auto-dismiss timer
+  for the remaining toasts.
+- **DataGrid invalid pagination props**: non-numeric or out-of-range
+  `page_size`, `page`, `total_rows` props/state now fall back safely (10,
+  1, row count) instead of rendering `NaN`/`Page NaN of …`.
+- **Overlay keyboard semantics**: a regular `dialog` closes with Escape
+  locally (0 reruns, no `cancel` event); `alert_dialog` now keeps the dialog
+  open on Escape (`preventDefault`) so an explicit Confirm/Cancel choice is
+  required, consistent with its documented AlertDialog semantics.
+
+### Changed
+
+- Version `1.5.1` across `pyproject.toml`, `src/stx/pyproject.toml`,
+  `src/stx/__init__.py`, frontend `package.json`, `runtime.ts`
+  (`window.stx.version === "1.5.1"`), `window-stx.d.ts` example,
+  `runtime.test.ts` and the E2E health assertion.
+- Rebuilt frontend assets; see the recorded sizes in the 1.5.1 benchmark run.
+- Verification recorded for 1.5.1: 263 pytest passed, `mypy src/stx` and
+  `ruff` clean, 239 Vitest tests across 12 files, 26/26 Chromium E2E scenarios
+  (including a border-customization scenario across themes), clean-venv wheel
+  and sdist installs, 26/26 E2E scenarios against the installed wheel, and the
+  Cookbook rebuilt for the 1.5.1 edition.
 
 ## [1.5.0] — 2027-01-02
 
@@ -740,7 +790,8 @@ First beta release; published to PyPI and installable from GitHub / source.
 - No public custom-theme registration API, native chrome does not follow
   client-side switching, no `prefers-color-scheme` auto-switching.
 
-[Unreleased]: https://github.com/aiboopathiraj/streamlit-stx/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/aiboopathiraj/streamlit-stx/compare/v1.5.1...HEAD
+[1.5.1]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.5.1
 [1.5.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.5.0
 [1.4.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.4.0
 [1.3.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.3.0

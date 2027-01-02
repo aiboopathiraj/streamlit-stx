@@ -168,7 +168,7 @@ async function w() {
 	}
 }
 // src/runtime.ts
-var T = "stx-theme", E = "1.5.0", D = {
+var T = "stx-theme", E = "1.5.1", D = {
 	storageKey: T,
 	persist: !0
 }, O = null;

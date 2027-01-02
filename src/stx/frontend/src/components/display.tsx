@@ -20,6 +20,7 @@ export function CardKit() {
         variant === "outline" && "shadow-none",
         variant === "ghost" && "border-transparent bg-transparent shadow-none",
         variant === "accent" && "border-primary/30 bg-primary/[0.04]",
+        props.border === false && "border-transparent shadow-none",
         props.className,
       )}
     >
@@ -146,7 +147,14 @@ export function MetricCardKit() {
     ? `${numeric && deltaNumber > 0 ? "+" : ""}${String(rawDelta)}${props.delta_suffix ? String(props.delta_suffix) : ""}`
     : ""
   return (
-    <Card data-stx-metric-card className={cn("relative w-full overflow-hidden p-5", props.className)}>
+    <Card
+      data-stx-metric-card
+      className={cn(
+        "relative w-full overflow-hidden p-5",
+        props.border === false && "border-transparent bg-transparent shadow-none",
+        props.className,
+      )}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="grid gap-1.5">
           <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
@@ -243,7 +251,12 @@ export function AlertKit() {
     <div
       role={props.variant === "destructive" || props.variant === "warning" ? "alert" : "status"}
       data-stx-alert
-      className={cn("flex w-full items-start gap-3 rounded-[var(--radius)] border px-4 py-3 text-sm", style.box, props.className)}
+      className={cn(
+        "flex w-full items-start gap-3 rounded-[var(--radius)] border px-4 py-3 text-sm",
+        style.box,
+        props.border === false && "border-transparent",
+        props.className,
+      )}
     >
       {props.show_icon !== false ? (
         <Icon name={iconName} className={cn("mt-0.5 size-4 shrink-0", style.icon)} />
@@ -421,6 +434,7 @@ export function EmptyStateKit() {
       data-stx-empty-state
       className={cn(
         "flex w-full flex-col items-center justify-center gap-3 rounded-[var(--radius)] border border-dashed border-border bg-card/40 px-6 py-12 text-center",
+        props.border === false && "border-transparent",
         props.className,
       )}
     >
@@ -469,13 +483,21 @@ const BENTO_ACCENTS: Record<string, string> = {
   muted: "",
 }
 
-function BentoCardBody({ item }: { item: Record<string, unknown> }) {
+function BentoCardBody({
+  item,
+  border = true,
+}: {
+  item: Record<string, unknown>
+  border?: boolean
+}) {
   const accent = String(item.accent || "primary")
+  const showBorder = item.border === undefined ? border : Boolean(item.border)
   return (
     <div
       className={cn(
         "group relative flex h-full w-full flex-col gap-2 overflow-hidden rounded-[var(--radius)] border border-border bg-card p-5 text-card-foreground shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-all duration-200 before:pointer-events-none before:absolute before:inset-0 before:opacity-80 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[0_14px_36px_-18px_rgb(0_0_0/0.35)]",
         BENTO_ACCENTS[accent] ?? BENTO_ACCENTS.primary,
+        !showBorder && "border-transparent shadow-none hover:border-transparent hover:shadow-none",
       )}
     >
       <div className="relative flex items-center justify-between gap-2">
@@ -521,7 +543,7 @@ export function BentoGridKit() {
         const span = rawSpan >= 4 ? 4 : rawSpan >= 3 ? 3 : rawSpan >= 2 ? 2 : 1
         return (
           <div key={i} className={SPAN_CLASSES[span]}>
-            <BentoCardBody item={item} />
+            <BentoCardBody item={item} border={props.border !== false} />
           </div>
         )
       })}

@@ -46,6 +46,32 @@ describe("DialogKit / AlertDialogKit", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
+  it("closes a regular dialog with Escape locally without emitting cancel", async () => {
+    const user = userEvent.setup()
+    const { container, setTriggerValue } = renderKit("dialog", {
+      props: { trigger_label: "Open", title: "Details" },
+      events: ["confirm", "cancel"],
+    })
+    await user.click(q(container, "[data-stx-dialog-trigger]"))
+    await screen.findByRole("dialog")
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    expect(setTriggerValue).not.toHaveBeenCalled()
+  })
+
+  it("keeps alert dialogs open on Escape and never emits cancel for dismissal", async () => {
+    const user = userEvent.setup()
+    const { container, setTriggerValue } = renderKit("alert_dialog", {
+      props: { trigger_label: "Delete", title: "Delete item?", body: "Cannot be undone." },
+      events: ["confirm", "cancel"],
+    })
+    await user.click(q(container, "[data-stx-dialog-trigger]"))
+    await screen.findByRole("alertdialog")
+    await user.keyboard("{Escape}")
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument()
+    expect(setTriggerValue).not.toHaveBeenCalled()
+  })
+
   it("renders an alert dialog for kind=alert_dialog and hides cancel when asked", async () => {
     const user = userEvent.setup()
     const { container } = renderKit("alert_dialog", {
@@ -224,6 +250,39 @@ describe("CommandPaletteKit", () => {
     await user.type(input, "refresh{Enter}")
     expect(setTriggerValue).not.toHaveBeenCalled()
     expect(container.querySelector("[data-stx-command-trigger]")).not.toBeNull()
+  })
+
+  it("generates unique list and option ids for multiple palettes", async () => {
+    const user = userEvent.setup()
+    const first = renderKit("command_palette", { props: { groups }, frontendKey: "one" })
+    const second = renderKit("command_palette", { props: { groups }, frontendKey: "two" })
+
+    await user.click(q(first.container, "[data-stx-command-trigger]"))
+    const firstInput = await waitFor(() => {
+      const el = document.querySelector<HTMLInputElement>("[data-stx-command-input]")
+      if (!el) throw new Error("first command input not mounted")
+      return el
+    })
+    const firstListId = firstInput.getAttribute("aria-controls") || ""
+    const firstItemIds = Array.from(document.querySelectorAll("[data-stx-command-item]")).map((el) => el.id)
+    expect(firstListId).not.toBe("stx-command-list")
+    expect(document.getElementById(firstListId)).not.toBeNull()
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(document.querySelector("[data-stx-command-input]")).toBeNull())
+
+    await user.click(q(second.container, "[data-stx-command-trigger]"))
+    const secondInput = await waitFor(() => {
+      const el = document.querySelector<HTMLInputElement>("[data-stx-command-input]")
+      if (!el) throw new Error("second command input not mounted")
+      return el
+    })
+    const secondListId = secondInput.getAttribute("aria-controls") || ""
+    const secondItemIds = Array.from(document.querySelectorAll("[data-stx-command-item]")).map((el) => el.id)
+    expect(secondListId).not.toBe(firstListId)
+    expect(secondListId).not.toBe("stx-command-list")
+    expect(document.getElementById(secondListId)).not.toBeNull()
+    const allItemIds = [...firstItemIds, ...secondItemIds]
+    expect(new Set(allItemIds).size).toBe(allItemIds.length)
   })
 
   it("shows the empty state when nothing matches", async () => {

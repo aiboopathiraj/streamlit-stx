@@ -187,6 +187,61 @@ describe("Display components", () => {
     expect(container).toHaveTextContent("Just the body")
   })
 
+  it("supports border=False on cards and callouts", () => {
+    const card = renderKit("card", { props: { title: "Plain", border: false } })
+    expect(q(card.container, "[data-stx-card]").className).toContain("border-transparent")
+    card.unmount()
+
+    const bordered = renderKit("metric_card", { props: { label: "Bordered", value: 1 } })
+    expect(q(bordered.container, "[data-stx-metric-card]").className).not.toContain("border-transparent")
+    bordered.unmount()
+
+    const metric = renderKit("metric_card", { props: { label: "Plain", value: 1, border: false } })
+    const metricEl = q(metric.container, "[data-stx-metric-card]")
+    expect(metricEl.className).toContain("border-transparent")
+    expect(metricEl.className).toContain("bg-transparent")
+    metric.unmount()
+
+    const alert = renderKit("alert", { props: { title: "Note", border: false } })
+    expect(q(alert.container, "[data-stx-alert]").className).toContain("border-transparent")
+    alert.unmount()
+
+    const empty = renderKit("empty_state", { props: { title: "Nothing", border: false } })
+    expect(q(empty.container, "[data-stx-empty-state]").className).toContain("border-transparent")
+    empty.unmount()
+
+    const grid = renderKit("bento_grid", {
+      props: { items: [{ title: "A" }, { title: "B", border: true }], border: false },
+    })
+    const gridCards = qa(grid.container, "[data-stx-bento-grid] > div > div")
+    expect(gridCards[0].className).toContain("border-transparent")
+    expect(gridCards[1].className).not.toContain("border-transparent")
+    grid.unmount()
+
+    const bento = renderKit("bento_card", { props: { title: "Solo", border: false } })
+    expect(q(bento.container, "[data-stx-bento-grid], [data-stx-root] div.group")?.className).toContain("border-transparent")
+    bento.unmount()
+
+    const thinking = renderKit("thinking_block", { props: { content: "Step", border: false } })
+    expect(q(thinking.container, "[data-stx-thinking-block]").className).toContain("border-transparent")
+    thinking.unmount()
+
+    const accordion = renderKit("accordion", {
+      props: {
+        variant: "separated",
+        items: [{ title: "Q1", value: "q1", content: "A1" }],
+        border: false,
+      },
+    })
+    expect(q(accordion.container, "[data-stx-accordion-item]").className).toContain("border-transparent")
+    accordion.unmount()
+
+    const defaultAccordion = renderKit("accordion", {
+      props: { items: [{ title: "Q1", value: "q1", content: "A1" }], border: false },
+    })
+    expect(q(defaultAccordion.container, "[data-stx-accordion-item]").parentElement?.className).toContain("border-transparent")
+  })
+
   it("MetricCardKit formats positive, negative and non-numeric deltas", () => {
     const up = renderKit("metric_card", {
       props: { label: "Requests", value: "12,480", unit: "req/s", delta: 12.5, delta_suffix: "%", sparkline: [1, 3, 2, 5, 4, 9] },

@@ -105,6 +105,23 @@ describe("DataGridKit", () => {
     expect(screen.getByText("Page 2 of 3")).toBeInTheDocument()
   })
 
+  it("falls back to a safe page size and page when props are non-numeric", () => {
+    const rows = Array.from({ length: 23 }, (_, i) => ({ name: `Row ${i + 1}` }))
+    const view = renderKit("data_grid", {
+      props: { columns: ["name"], rows, page_size: "not-a-number" },
+    })
+    expect(rowNames(view.container)).toHaveLength(10)
+    expect(screen.getByText("Page 1 of 3")).toBeInTheDocument()
+    view.unmount()
+
+    const server = renderKit("data_grid", {
+      props: { columns: ["name"], rows, server_side: true, total_rows: 42, page: "nope", page_size: 10 },
+      state: { page: "nope" },
+    })
+    expect(screen.getByText("Page 1 of 5")).toBeInTheDocument()
+    expect(server.container.querySelector("[data-stx-datagrid-summary]")).toHaveTextContent("Showing 1–10 of 42 (42 total) rows")
+  })
+
   it("selects rows and emits the selected row objects", async () => {
     const user = userEvent.setup()
     const { container, setTriggerValue, setStateValue } = renderKit("data_grid", {

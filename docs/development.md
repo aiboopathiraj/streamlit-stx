@@ -17,7 +17,7 @@ Everything needed to set up, test, change and package `streamlit-stx`.
 
 ## Prerequisites
 
-- Python 3.11+ (3.13.5 was used for 1.5.0).
+- Python 3.11+ (3.13.5 was used for 1.5.1).
 - Node.js 24 + pnpm 11 — **only** if you change the frontend. Users never need
   Node: compiled assets live in `src/stx/frontend/dist/` and ship in the wheel.
 - Google Chrome / Chromium — only for the Playwright E2E suite.
@@ -56,8 +56,8 @@ Run from the repository root:
 ```bash
 .venv/bin/ruff check src tests scripts examples cookbook   # lint (line length 100, rules E,F,I,UP,B; E501 ignored)
 .venv/bin/python -m mypy src/stx                     # PEP 561 inline annotations / public surface
-.venv/bin/pytest -q                                  # 262 tests (3 callable-entrypoint tests skip on Streamlit < 1.69)
-node tests/e2e/run.mjs                               # 25 real-browser Playwright scenarios
+.venv/bin/pytest -q                                  # 263 tests (3 callable-entrypoint tests skip on Streamlit < 1.69)
+node tests/e2e/run.mjs                               # 26 real-browser Playwright scenarios
 .venv/bin/python scripts/benchmark.py                # real timings + asset sizes
 ```
 
@@ -65,7 +65,7 @@ Frontend (from `src/stx/frontend`):
 
 ```bash
 pnpm typecheck    # tsc --noEmit (strict), includes types/window-stx.typecheck.ts
-pnpm test         # vitest run: 12 files, 230 tests
+pnpm test         # vitest run: 12 files, 239 tests
 pnpm build        # builds kit + runtime bundles, copies type files into dist/
 ```
 
@@ -299,7 +299,7 @@ What it starts:
 - `python -m uvicorn examples.multipage.api:api` on a third free port
   (the multipage example mounted beside FastAPI routes).
 
-`tests/e2e/run.mjs` checks `/healthz` reports version `1.5.0`.
+`tests/e2e/run.mjs` checks `/healthz` reports version `1.5.1`.
 
 Environment variables:
 
@@ -312,8 +312,10 @@ Environment variables:
 The script requires frontend dev dependencies (`playwright-core`, `axe-core`)
 under `src/stx/frontend/node_modules`, so run `pnpm install` there first. It
 saves screenshots and server logs to `tests/e2e/artifacts/` (git-ignored) and
-exits non-zero if any scenario fails. The 25 scenarios cover all 47 frontend
+exits non-zero if any scenario fails. The 26 scenarios cover all 47 frontend
 kinds, the styled inline HTML+CSS boot loader with separately delayed CSS/JS,
+`border=False` chrome removal across the 11 card-like components/themes
+(including the `bento_grid` per-item override),
 the `extra-streamlit-components` compatibility components (Router, TabBar,
 StepperBar, CookieManager, BouncingImage),
 explicit dark/light themes forcing native Streamlit chrome under the opposite
@@ -375,8 +377,10 @@ node cookbook/render_pdf.mjs                  # prints cookbook/rendered/cookboo
 Version numbers live in: `pyproject.toml` (`[project].version`),
 `src/stx/pyproject.toml`, `src/stx/__init__.py` (`__version__`),
 `src/stx/frontend/package.json`, `src/stx/frontend/src/runtime.ts` (`VERSION`,
-exposed as `window.stx.version`), and the E2E health assertion in
-`tests/e2e/run.mjs`. Keep them in sync and add a `CHANGELOG.md` entry.
+exposed as `window.stx.version`), `src/stx/frontend/src/runtime.test.ts`,
+`src/stx/frontend/types/window-stx.d.ts` (doc example), and the E2E health
+assertion in `tests/e2e/run.mjs`. Keep them in sync and add a `CHANGELOG.md`
+entry.
 
 Checklist before tagging:
 
@@ -393,18 +397,18 @@ node tests/e2e/run.mjs
 .venv/bin/python -m twine check dist/*
 
 # 3. inspect the wheel contents
-unzip -l dist/streamlit_stx-1.5.0-py3-none-any.whl
+unzip -l dist/streamlit_stx-1.5.1-py3-none-any.whl
 # expect: stx/frontend/dist/{kit-*.js,runtime-*.js,style-*.css},
 #         stx/frontend/dist/{window-stx.d.ts,stx-client.ts},
 #         stx/py.typed, stx/types.py, stx/themes.json, stx/pyproject.toml,
 #         stx/*.py (incl. _compat.py), streamlit_stx.py,
-#         streamlit_stx-1.5.0.dist-info/*
+#         streamlit_stx-1.5.1.dist-info/*
 #         and a separate pyproject.toml entry for V2 plugin discovery;
 #         no tests/ or examples/
 
 # 4. smoke-test the wheel in a throwaway venv (not the dev venv)
 python3 -m venv /tmp/stx-wheel-venv
-/tmp/stx-wheel-venv/bin/pip install dist/streamlit_stx-1.5.0-py3-none-any.whl
+/tmp/stx-wheel-venv/bin/pip install dist/streamlit_stx-1.5.1-py3-none-any.whl
 /tmp/stx-wheel-venv/bin/python -c "import stx, streamlit_stx; print(stx.__version__, stx.theme_count(), len(stx.__all__))"
 /tmp/stx-wheel-venv/bin/stx info
 /tmp/stx-wheel-venv/bin/stx typings --out /tmp/stx-wheel-types
@@ -413,22 +417,24 @@ python3 -m venv /tmp/stx-wheel-venv
 In the throwaway venv, also verify manifest resolution by rendering a
 component through `streamlit.testing.v1.AppTest` (the E2E suite can be run
 against the venv with `STX_PYTHON=/tmp/stx-wheel-venv/bin/python node
-tests/e2e/run.mjs` if the frontend dev dependencies remain installed).
+tests/e2e/run.mjs` if the frontend dev dependencies remain installed; install
+FastAPI in that venv, or use the wheel's `[app]` extra, because the E2E
+multipage fixture mounts FastAPI).
 
 PyPI releases are uploaded manually with `twine`; there is no CI/CD workflow.
 Use the API token from the environment (`TWINE_PASSWORD`, username
 `__token__`) or `~/.pypirc`:
 
 ```bash
-.venv/bin/python -m twine upload dist/streamlit_stx-1.5.0-py3-none-any.whl dist/streamlit_stx-1.5.0.tar.gz \
+.venv/bin/python -m twine upload dist/streamlit_stx-1.5.1-py3-none-any.whl dist/streamlit_stx-1.5.1.tar.gz \
   --username __token__
-pip install "streamlit-stx==1.5.0"   # then smoke-test in a clean venv
+pip install "streamlit-stx==1.5.1"   # then smoke-test in a clean venv
 ```
 
 Also verify the sdist installs and renders without Node (the sdist ships
 `dist/` too). `streamlit-stx` 0.1.0, 0.1.1, 0.1.2, 0.1.3, 1.0.0, 1.1.0, 1.1.1,
-1.1.2, 1.1.3, 1.2.0, 1.3.0, 1.4.0 and 1.5.0 are published on PyPI; plain
-`pip install streamlit-stx` resolves the latest release (1.5.0). GitHub installs
+1.1.2, 1.1.3, 1.2.0, 1.3.0, 1.4.0, 1.5.0 and 1.5.1 are published on PyPI; plain
+`pip install streamlit-stx` resolves the latest release (1.5.1). GitHub installs
 (`pip install "git+https://github.com/aiboopathiraj/streamlit-stx.git"`) work
 too.
 
@@ -436,21 +442,25 @@ too.
 
 This repository intentionally includes no CI/CD workflow. Run the checks
 above locally before every push and release. Results recorded while releasing
-1.5.0 on macOS 12.7.6 (x86_64), Node 24.22.3, pnpm 11.0.9:
+1.5.1 on macOS 12.7.6 (x86_64), Node 24.22.3, pnpm 11.0.9:
 
 - **Python 3.13.5 / Streamlit 1.69.0**: `ruff check src tests scripts examples
-  cookbook` clean; `mypy src/stx` clean; `pytest -q` → 262 passed; frontend
-  `pnpm typecheck` clean, `pnpm test` → 230 passed across 12 files, `pnpm
-  build` succeeds; `node tests/e2e/run.mjs` → 25/25 scenarios (all 47 frontend
-  kinds, including native chrome forcing and System mode);
-  `cookbook/verify_recipes.py` passes; Cookbook rebuilt and verified at 36 A4
-  pages with embedded fonts; `python -m build` + `twine check` passed.
+  cookbook` clean; `mypy src/stx` clean; `pytest -q` → 263 passed; frontend
+  `pnpm typecheck` clean, `pnpm test` → 239 passed across 12 files, `pnpm
+  build` succeeds; `node tests/e2e/run.mjs` → 26/26 scenarios (all 47 frontend
+  kinds, including border customization, native chrome forcing and System
+  mode); `cookbook/verify_recipes.py` passes; Cookbook rebuilt and verified at
+  36 A4 pages with embedded fonts; `python -m build` + `twine check` passed.
+- **Clean venvs (Python 3.12.13 / Streamlit 1.69.0)**: wheel and sdist installs
+  pass `stx info`, `stx typings`, theme/export counts and `AppTest` rendering;
+  the full 26/26 browser E2E suite also passed with `STX_PYTHON` pointed at
+  the wheel venv (with FastAPI installed for the multipage fixture).
 - **Python 3.13.5 / Streamlit 1.67.0 and 1.60.0**: last run on 1.1.2 —
   `pytest -q` → 228 passed, 3 skipped (the three callable-entrypoint live
   tests, because upstream `st.App` lacks callables before 1.69); both
   `streamlit run examples/showcase_asgi.py` and `streamlit run
   examples/showcase_api.py` served all endpoints 200 with zero log errors.
-  **Not re-run for 1.5.0.**
+  **Not re-run for 1.5.1.**
 - **Older Safari / WebKit**: last run on 1.1.2 — Playwright WebKit 17.4
   (1.45.3, with `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1`) rendered the
   full 44-kind showcase and committed a button click (1 rerun, no
@@ -459,13 +469,13 @@ above locally before every push and release. Results recorded while releasing
   topologies (`stx.App` in FastAPI via `api.mount("/", streamlit_app)`;
   reverse plain `st.App` + `stx.standard_middleware()` via
   `streamlit_app.mount("/", api)`) on Streamlit 1.60.0, 1.67.0 and 1.69.0
-  with the injected polyfill. **Not re-run for 1.5.0.**
+  with the injected polyfill. **Not re-run for 1.5.1.**
 - **Packaging**: wheel, sdist and PyPI installs smoke-tested in clean Python
   3.13.5 / Streamlit 1.69.0 venvs (`stx info`, `AppTest` auto-mount for
   `stepper`/`tabs`, `stx typings`, `py.typed`/declaration presence, E2E
   against the wheel).
 - **Not run locally**: Python 3.12/3.14, Linux, Windows, Firefox, mobile
-  browsers and Streamlit versions other than 1.69.0 for 1.5.0 (1.60.0/1.67.0
+  browsers and Streamlit versions other than 1.69.0 for 1.5.1 (1.60.0/1.67.0
   last verified on 1.1.2). Native chrome forcing was verified on Streamlit
   1.69.0 only; a static single `[theme]` config pins native chrome.
 

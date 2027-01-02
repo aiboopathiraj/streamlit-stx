@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { KitApp } from "@/app"
 import { resetNativeThemeForTests } from "@/lib/nativeTheme"
 import { q, renderKit } from "@/test/helpers"
 import { installMatchMedia, restoreMatchMedia } from "@/test/media"
@@ -246,6 +247,50 @@ describe("ToasterKit", () => {
     expect(container.querySelector("[data-stx-toaster]")).toBeNull()
   })
 
+  it("does not restart another toast's timer when one is dismissed", () => {
+    vi.useFakeTimers()
+    const { container } = renderKit("toaster", {
+      props: {
+        toasts: [
+          { id: "a", description: "First", duration: 1 },
+          { id: "b", description: "Second", duration: 2 },
+        ],
+      },
+    })
+    act(() => {
+      vi.advanceTimersByTime(500)
+    })
+    fireEvent.click(container.querySelectorAll('button[aria-label="Dismiss notification"]')[0])
+    expect(screen.getAllByRole("status")).toHaveLength(1)
+    act(() => {
+      vi.advanceTimersByTime(1500)
+    })
+    expect(container.querySelector("[data-stx-toaster]")).toBeNull()
+  })
+
+  it("shows a new toast when a dismissed id is reused with new content", async () => {
+    const user = userEvent.setup()
+    const view = renderKit("toaster", {
+      props: { toast: { id: "reused", description: "First message", duration: 30 } },
+    })
+    expect(screen.getByRole("status")).toHaveTextContent("First message")
+    await user.click(screen.getByRole("button", { name: "Dismiss notification" }))
+    expect(screen.queryByRole("status")).not.toBeInTheDocument()
+
+    view.rerender(
+      <KitApp
+        payload={{
+          ...view.payload,
+          props: { toast: { id: "reused", description: "Second message", duration: 30 } },
+        }}
+        frontendKey="test-key"
+        setStateValue={view.setStateValue}
+        setTriggerValue={view.setTriggerValue}
+      />,
+    )
+    expect(await screen.findByRole("status")).toHaveTextContent("Second message")
+  })
+
   it("renders multiple toasts in order and uses the default variant", () => {
     const { container } = renderKit("toaster", {
       props: {
@@ -405,6 +450,15 @@ describe("FilterBarKit", () => {
     await user.type(q(container, '[data-stx-filter-field="q"]'), "ok{Enter}")
     expect(setStateValue).toHaveBeenCalledWith("filters", { q: "ok" })
     for (const call of setStateValue.mock.calls) expect(call[0]).toBe("filters")
+  })
+
+  it("removes the border and shadow when border is false", () => {
+    const { container } = renderKit("filter_bar", {
+      props: { fields: [{ name: "q", label: "Search", type: "text" }], border: false },
+    })
+    const bar = q(container, "[data-stx-filterbar]")
+    expect(bar.className).toContain("border-transparent")
+    expect(bar.className).toContain("shadow-none")
   })
 
   it("hides reset when show_reset is false", () => {

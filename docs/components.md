@@ -38,6 +38,15 @@ arguments on most components are:
 | `width` | `"stretch"` | CSS width for the component root, e.g. `"content"`, `"320px"`, `"50%"`. |
 | `height` | `"content"` | CSS height; use a fixed height for scrollable DataGrids if needed. |
 
+**Border (1.5.1).** Card-like components (`card`, `metric_card`, `bento_grid`,
+`bento_card`, `alert`, `empty_state`, `data_grid`, `json_viewer`, `accordion`,
+`thinking_block`, `filter_bar`) accept `border: bool = True`. The default keeps
+the themed card chrome; `border=False` removes the outer border and shadow
+(and makes `metric_card` transparent, matching a borderless `st.metric`)
+without hard-coding colors, so it works with all 66 themes and System mode.
+`bento_grid` items can also override the grid-level default with individual
+`"border": False` / `True` keys.
+
 **Options.** Wherever `options` is accepted, each item can be:
 
 ```python
@@ -361,8 +370,8 @@ for a wizard example.
 
 ```python
 stx.accordion(items, *, value=None, multiple=False, on_change=None,
-              collapsible=True, variant="default", disabled=False, key=None,
-              width="stretch", height="content") -> str | list[str]
+              collapsible=True, variant="default", disabled=False, border=True,
+              key=None, width="stretch", height="content") -> str | list[str]
 ```
 
 Collapsible sections. Items: strings, or
@@ -399,9 +408,10 @@ stx.alert_dialog(trigger_label="Open", *, title=None, description=None,
                  on_cancel=None, key=None, width="stretch", height="content") -> str | None
 ```
 
-Confirmation variant with Radix AlertDialog semantics (no outside-click
-dismiss; `destructive=True` styles the confirm button as destructive).
-Returns `"confirm"` / `"cancel"` / `None`. See `examples/settings.py`.
+Confirmation variant with Radix AlertDialog semantics (no outside-click or
+Escape dismiss — an explicit Confirm/Cancel choice is required;
+`destructive=True` styles the confirm button as destructive). Returns
+`"confirm"` / `"cancel"` / `None`. See `examples/settings.py`.
 
 ### `sheet`
 
@@ -475,7 +485,7 @@ Returns the selected item's value on that run.
 ```python
 stx.card(title=None, *, subtitle=None, body=None, items=None, footer=None,
          icon=None, badge=None, badge_variant="secondary", variant="default",
-         key=None, width="stretch", height="content") -> None
+         border=True, key=None, width="stretch", height="content") -> None
 ```
 
 Content card: header (`title`, `subtitle`, `icon`, `badge`), `body` text,
@@ -487,8 +497,8 @@ Content card: header (`title`, `subtitle`, `icon`, `badge`), `body` text,
 
 ```python
 stx.metric_card(label, value, *, delta=None, delta_suffix=None, description=None,
-                icon=None, trend="auto", sparkline=None, unit=None, key=None,
-                width="stretch", height="content") -> None
+                icon=None, trend="auto", sparkline=None, unit=None, border=True,
+                key=None, width="stretch", height="content") -> None
 ```
 
 KPI card. `delta` shows a coloured trend pill (`trend="auto"` infers up/down
@@ -499,13 +509,14 @@ sequence drawn as an inline chart, `unit` is appended to `value`.
 ### `bento_grid`
 
 ```python
-stx.bento_grid(items, *, columns=3, key=None, width="stretch",
+stx.bento_grid(items, *, columns=3, border=True, key=None, width="stretch",
                height="content") -> None
 ```
 
 Responsive 1–4 column bento grid. Each item: a string (title only) or dict
 with `title`, `description`, `value`, `tag`, `icon`, `accent` (`primary`,
-`accent`, `success`, `warning`, `muted`), and `span` (1–4 columns).
+`accent`, `success`, `warning`, `muted`), `span` (1–4 columns), and `border`
+(overrides the grid-level `border` default).
 
 ```python
 stx.bento_grid([
@@ -519,7 +530,8 @@ stx.bento_grid([
 
 ```python
 stx.bento_card(title, *, description=None, value=None, icon=None, tag=None,
-               accent="primary", key=None, width="stretch", height="content") -> None
+               accent="primary", border=True, key=None, width="stretch",
+               height="content") -> None
 ```
 
 Single bento-style card when you do not need a grid. Prefer `bento_grid` for
@@ -539,7 +551,8 @@ Small status badge. Variants: `default`, `secondary`, `outline`, `success`,
 
 ```python
 stx.alert(title=None, *, description=None, variant="info", icon=None,
-          show_icon=True, key=None, width="stretch", height="content") -> None
+          show_icon=True, border=True, key=None, width="stretch",
+          height="content") -> None
 ```
 
 Inline callout. `title` is positional; use `description=` for the body.
@@ -619,7 +632,7 @@ are rendered as keycaps.
 
 ```python
 stx.empty_state(title, *, description=None, icon=None, action_label=None,
-                action_icon=None, on_action=None, key=None,
+                action_icon=None, on_action=None, border=True, key=None,
                 width="stretch", height="content") -> bool
 ```
 
@@ -630,7 +643,8 @@ run triggered by clicking the action.
 
 ```python
 stx.json_viewer(data, *, title=None, expanded_depth=2, max_height=None,
-                copyable=True, key=None, width="stretch", height="content") -> None
+                copyable=True, border=True, key=None, width="stretch",
+                height="content") -> None
 ```
 
 Collapsible, syntax-coloured JSON tree with a copy button. `data` must be
@@ -682,8 +696,8 @@ stx.data_grid(rows, columns=None, *, title=None, description=None, page_size=10,
               selectable=False, selection_label=None, server_side=False,
               page=None, total_rows=None, filter_placeholder=None,
               empty_text=None, row_click=None, on_row_click=None,
-              on_selection_change=None, on_page_change=None, key=None,
-              width="stretch", height="content") -> dict[str, Any]
+              on_selection_change=None, on_page_change=None, border=True,
+              key=None, width="stretch", height="content") -> dict[str, Any]
 
 stx.data_grid_page(key, default=1) -> int
 ```
@@ -766,8 +780,8 @@ dict. `filter_bar` therefore stores its state under the key `filters`.
 ```python
 stx.filter_bar(fields, *, value=None, title="Filters", hint=None,
                apply_label=None, reset_label=None, show_reset=True,
-               loading=False, on_change=None, key=None, width="stretch",
-               height="content") -> dict[str, Any]
+               loading=False, border=True, on_change=None, key=None,
+               width="stretch", height="content") -> dict[str, Any]
 ```
 
 Draft-locally, apply-once filter bar. Fields are strings (a text field) or
@@ -816,8 +830,8 @@ that run (`None` otherwise). In `examples/ai_chat.py` it appends a turn.
 
 ```python
 stx.thinking_block(content="", *, title="Thinking", status="done",
-                   elapsed_seconds=None, default_open=True, key=None,
-                   width="stretch", height="content") -> None
+                   elapsed_seconds=None, default_open=True, border=True,
+                   key=None, width="stretch", height="content") -> None
 ```
 
 Collapsible "thinking" / reasoning panel for AI interfaces. `status`:

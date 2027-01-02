@@ -340,6 +340,10 @@ const TOAST_ICONS: Record<string, { icon: typeof Info; tone: string }> = {
 
 type ToastItem = { id: string; title?: string; description: string; variant: string; duration: number }
 
+function toastSignature(item: ToastItem): string {
+  return `${item.title ?? ""}\u0000${item.description}\u0000${item.variant}\u0000${item.duration}`
+}
+
 export function ToasterKit() {
   const { props } = useStx()
   const items = useMemo<ToastItem[]>(() => {
@@ -352,25 +356,39 @@ export function ToasterKit() {
       duration: Number(t.duration ?? 4),
     }))
   }, [props.toasts, props.toast])
-  const [gone, setGone] = useState<Set<string>>(new Set())
+  // Dismissal is tied to an id + content signature: a new toast that reuses a
+  // dismissed id (different copy or after the old one left props) shows again.
+  const [dismissed, setDismissed] = useState<Record<string, string>>({})
   const timers = useRef<number[]>([])
+
+  useEffect(() => {
+    const ids = new Set(items.map((item) => item.id))
+    setDismissed((prev) => {
+      const keep = Object.entries(prev).filter(([id]) => ids.has(id))
+      return keep.length === Object.keys(prev).length ? prev : Object.fromEntries(keep)
+    })
+  }, [items])
 
   useEffect(() => {
     timers.current.forEach((t) => window.clearTimeout(t))
     timers.current = []
     for (const item of items) {
-      if (gone.has(item.id)) continue
+      const signature = toastSignature(item)
       const ms = Math.max(0.5, item.duration) * 1000
-      timers.current.push(window.setTimeout(() => setGone((prev) => new Set(prev).add(item.id)), ms))
+      timers.current.push(
+        window.setTimeout(
+          () => setDismissed((prev) => (prev[item.id] === signature ? prev : { ...prev, [item.id]: signature })),
+          ms,
+        ),
+      )
     }
     return () => {
       timers.current.forEach((t) => window.clearTimeout(t))
       timers.current = []
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items])
 
-  const visible = items.filter((item) => !gone.has(item.id))
+  const visible = items.filter((item) => dismissed[item.id] !== toastSignature(item))
   if (visible.length === 0) return null
 
   return (
@@ -398,7 +416,9 @@ export function ToasterKit() {
             <button
               type="button"
               aria-label="Dismiss notification"
-              onClick={() => setGone((prev) => new Set(prev).add(item.id))}
+              onClick={() =>
+                setDismissed((prev) => ({ ...prev, [item.id]: toastSignature(item) }))
+              }
               className="stx-focus-ring absolute right-2 top-2 inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
               <X className="size-3.5" />
@@ -554,6 +574,7 @@ export function FilterBarKit() {
       data-stx-filterbar
       className={cn(
         "w-full rounded-[var(--radius)] border border-border bg-card p-4 text-card-foreground shadow-[0_1px_2px_rgb(0_0_0/0.04)]",
+        props.border === false && "border-transparent shadow-none",
         props.className,
       )}
     >

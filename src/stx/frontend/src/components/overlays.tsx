@@ -137,7 +137,7 @@ export function DialogKit() {
           <AlertDialogPrimitive.Content
             className="relative"
             {...(props.description ? {} : { "aria-describedby": undefined })}
-            onEscapeKeyDown={() => trigger("cancel", true)}
+            onEscapeKeyDown={(event) => event.preventDefault()}
           >
             {content}
           </AlertDialogPrimitive.Content>

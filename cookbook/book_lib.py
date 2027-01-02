@@ -39,7 +39,7 @@ RECIPES = CB / "recipes"
 SCREENSHOTS = CB / "screenshots"
 FIGURES = CB / "rendered" / "figures"
 
-EDITION = "1.5.0"
+EDITION = "1.5.1"
 PAGES: list[dict] = []
 
 YOUTUBE = "https://youtu.be/y-g38hxzCmk"
@@ -433,7 +433,7 @@ def assemble_html(css_text: str) -> str:
         "<title>The streamlit-stx Cookbook</title>"
         '<meta name="author" content="boopathiraj">'
         '<meta name="description" content="14 tested recipes for polished, minimal-rerun '
-        'Streamlit apps with streamlit-stx 1.5.0">'
+        'Streamlit apps with streamlit-stx 1.5.1">'
         f"<style>{css_text}\n{pygments_css('.code-body')}</style>"
         "</head><body>"
         f"{sheets}"
@@ -902,9 +902,9 @@ def page_components() -> None:
             "Call styles",
             bullets(
                 [
-                    "Display components render what Python passes and return nothing.",
+                    "Display components render what Python passes and return nothing; card-like ones accept <code class=\"inline\">border=False</code>.",
                     "Stateful controls return the committed value; triggers such as <code class=\"inline\">button</code> return <code class=\"inline\">True</code> on the run they cause.",
-                    "Callbacks are keyword-only: <code class=\"inline\">on_change</code>, <code class=\"inline\">on_click</code>, <code class=\"inline\">on_select</code>, <code class=\"inline\">on_confirm</code> / <code class=\"inline\">on_cancel</code>, <code class=\"inline\">on_action</code>, plus the grid's row, selection and page hooks.",
+                    "Callbacks are keyword-only: <code class=\"inline\">on_change</code>, <code class=\"inline\">on_click</code>, <code class=\"inline\">on_select</code>, <code class=\"inline\">on_confirm</code> / <code class=\"inline\">on_cancel</code>, <code class=\"inline\">on_action</code>, plus grid row/selection/page hooks.",
                 ],
                 "tight",
             ),
@@ -943,13 +943,13 @@ def page_components() -> None:
 
 def page_verified() -> None:
     verified_items = [
-        "<strong>Python tests</strong> — 262 passed on Python 3.13.5 / Streamlit 1.69.0; <code class=\"inline\">mypy src/stx</code> clean; 1.67.0/1.60.0 last checked on 1.1.2 (228 passed, 3 skipped), not 1.5.0.",
-        "<strong>Frontend</strong> — 230 Vitest across 12 files; <code class=\"inline\">pnpm typecheck</code> clean (incl. <code class=\"inline\">window.stx</code>); build reproducible; System/native tests.",
-        "<strong>Real-browser E2E</strong> — 25/25 Playwright scenarios in Chromium on macOS 12.7.6 (x86_64): all 47 frontend kinds, styled HTML+CSS loader with delayed CSS/JS, extras compatibility, explicit-theme native forcing over the OS (incl. pinned-native reset and OS changes), live System mode, picker/toggle System semantics, 0-rerun theme switching, persistence, rerun counts, FilterBar, client/server DataGrid, toast lifecycle, zero-call auto-mount, axe scan, <code class=\"inline\">stx.App</code>, both FastAPI topologies and multipage navigation. WebKit 17.4 smokes last on 1.1.2 (44 kinds), not 1.5.0.",
-        "<strong>Packaging</strong> — wheel + sdist inspected, <code class=\"inline\">twine check</code> passes, clean-venv installs tested; PyPI 1.5.0 installed and checked (incl. <code class=\"inline\">stx typings</code>).",
+        "<strong>Python tests</strong> — 263 passed on Python 3.13.5 / Streamlit 1.69.0; <code class=\"inline\">mypy src/stx</code> clean; 1.67.0/1.60.0 last checked on 1.1.2 (228 passed, 3 skipped), not 1.5.1.",
+        "<strong>Frontend</strong> — 239 Vitest across 12 files; <code class=\"inline\">pnpm typecheck</code> clean (incl. <code class=\"inline\">window.stx</code>); build reproducible; border, overlay and System/native tests.",
+        "<strong>Real-browser E2E</strong> — 26/26 Playwright scenarios in Chromium on macOS 12.7.6 (x86_64): all 47 frontend kinds, <code class=\"inline\">border=False</code> across 11 card-like components (incl. bento per-item override), styled HTML+CSS loader with delayed CSS/JS, extras compatibility, native forcing over the OS (incl. pinned-native reset/OS changes), live System mode &amp; picker/toggle, 0-rerun switching, persistence, rerun counts, FilterBar, client/server DataGrid, toast lifecycle, zero-call auto-mount, axe scan, <code class=\"inline\">stx.App</code>, both FastAPI topologies and multipage. WebKit 17.4 smokes last on 1.1.2 (44 kinds), not 1.5.1.",
+        "<strong>Packaging</strong> — wheel + sdist inspected, <code class=\"inline\">twine check</code> passes, clean-venv installs tested; PyPI 1.5.1 installed and checked (incl. <code class=\"inline\">stx typings</code>).",
     ]
     not_items = [
-        "<strong>Other runtimes</strong> — Python 3.12 / 3.14 and Streamlit versions other than 1.69.0 were not run for 1.5.0 (1.67.0/1.60.0 last verified on 1.1.2); there is no CI matrix. Only macOS 12.7.6 was used locally.",
+        "<strong>Other runtimes</strong> — Python 3.12 / 3.14 and Streamlit versions other than 1.69.0 were not run for 1.5.1 (1.67.0/1.60.0 last verified on 1.1.2); there is no CI matrix. Only macOS 12.7.6 was used locally.",
         "<strong>Other desktops and browsers</strong> — Windows, Linux desktops, Firefox and mobile are untested (the E2E script includes Linux Chrome paths, but only macOS was run). WebKit 17.4 passed focused showcase smokes only (last run on 1.1.2), not the full E2E suite.",
         "<strong>Accessibility</strong> — no screen-reader testing or full WCAG conformance claim. The axe scan is structural, with <code class=\"inline\">color-contrast</code> and <code class=\"inline\">region</code> disabled; some muted theme tokens sit below 4.5:1 (e.g. Nord <code class=\"inline\">#6d727c</code> ≈ 3.96–4.19:1).",
         "<strong>Production &amp; SaaS</strong> — no multi-user load, soak or scaling tests; no accounts, billing, multi-tenancy, RBAC or compliance packages. A customer-facing commercial SaaS needs a standalone TypeScript SPA/PWA + FastAPI (docs/typescript.md).",
