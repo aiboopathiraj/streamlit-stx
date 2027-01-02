@@ -62,7 +62,7 @@ for the monorepo layout, reuse table and hybrid fallback.
 
 ## Python typing (PEP 561)
 
-`streamlit-stx` 1.4.0 ships `stx/py.typed` in the wheel and sdist, so mypy and
+`streamlit-stx` 1.5.0 ships `stx/py.typed` in the wheel and sdist, so mypy and
 pyright consume the inline annotations automatically. The typed payloads live
 in `stx.types` (not added to `stx.__all__`, so the top-level export count stays
 77):
@@ -111,10 +111,10 @@ calls `stx.setup()` installs a small browser helper:
 
 | API | Meaning |
 | --- | --- |
-| `window.stx.version` | Mounted runtime version string, e.g. `"1.4.0"`. |
-| `window.stx.getTheme()` | Currently stored theme name, or `null` when none is stored. |
-| `window.stx.setTheme(name, { force? })` | Switch theme client-side (0 Streamlit reruns, no network request). `force: true` also updates the stored Python setup default. |
-| `stx:theme-change` DOM event | `CustomEvent<{ theme: string }>` fired on each theme change. |
+| `window.stx.version` | Mounted runtime version string, e.g. `"1.5.0"`. |
+| `window.stx.getTheme()` | Currently stored preference (a theme name or `"system"`), or `null` when none is stored. |
+| `window.stx.setTheme(name, { force? })` | Switch theme client-side (0 Streamlit reruns, no network request). Pass `"system"` to follow the OS light/dark appearance live; `force: true` also updates the stored Python setup default. |
+| `stx:theme-change` DOM event | `CustomEvent<{ theme: string }>` fired on each theme change; `detail.theme` is the selected preference (theme name or `"system"`). |
 
 Copy the ambient declarations and zero-dependency helper into any frontend or
 custom component project:
@@ -140,9 +140,10 @@ This writes two files:
 import { getStx, onStxThemeChange } from "./types/stx-client"
 
 const stop = onStxThemeChange((detail) => {
-  console.log("theme is now", detail.theme) // detail.theme is string
+  console.log("theme is now", detail.theme) // detail.theme is string ("nord" or "system")
 })
 getStx().setTheme("nord", { force: true })
+getStx().setTheme("system") // follow the OS light/dark live
 stop()
 ```
 
@@ -183,9 +184,13 @@ output and need no `stx`-specific package.
 - `README.md` — the exact `stx typings` / `openapi-typescript` / `tsc`
   workflow.
 
-## Verification status (1.4.0)
+## Verification status (1.5.0)
 
 - `mypy src/stx` passes with `py.typed` and `stx.types`.
+- `window-stx.d.ts`, `stx-client.ts` and `runtime.ts` document `"system"` as
+  a valid preference alongside bundled theme names; `pnpm typecheck` includes
+  positive and `@ts-expect-error` checks, and the Vitest suites cover System
+  resolution and native chrome sync.
 - Consumer fixtures in `tests/typing/` verify valid calls pass and invalid
   argument/keyword combinations fail.
 - `pnpm typecheck` covers `window-stx.d.ts`, the `@ts-expect-error` fixture

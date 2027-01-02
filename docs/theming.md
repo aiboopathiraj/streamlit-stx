@@ -2,10 +2,13 @@
 
 `streamlit-stx` ships **66 themes**: 35 DaisyUI built-in palettes and 31
 curated palettes adapted from PyDataUI (MIT). 43 are light and 23 are dark.
-Every `stx.*` component reads the active theme from a per-root CSS variable
-scope, so switching is instant and never reruns Python.
+On top of those, the reserved selector `"system"` follows the operating
+system's light/dark preference live. Every `stx.*` component reads the active
+theme from a per-root CSS variable scope, so switching is instant and never
+reruns Python.
 
 - [How switching works](#how-switching-works)
+- [System mode and native Streamlit chrome](#system-mode-and-native-streamlit-chrome)
 - [Setup and auto-mount interactions](#setup-and-auto-mount-interactions)
 - [Storage keys, events and JavaScript API](#storage-keys-events-and-javascript-api)
 - [Theme picker and toggle](#theme-picker-and-toggle)
@@ -20,26 +23,98 @@ scope, so switching is instant and never reruns Python.
 1. Each component mount sends `theme: {defaultTheme, persist, storageKey}`
    from Python (from `stx.setup()` or the defaults: `"light"`, `True`,
    `"stx-theme"`).
-2. The component's `ThemeProvider` resolves the initial theme:
-   stored value in `localStorage` (or `sessionStorage` when `persist=False`)
-   under `storageKey`, otherwise `defaultTheme`.
-3. The root element gets `data-stx-theme="<theme>"`. All tokens are plain CSS
-   variables scoped to that selector (`[data-stx-theme="nord"] { --primary: … }`).
+2. The component's `ThemeProvider` resolves the initial **preference**:
+   the stored value in `localStorage` (or `sessionStorage` when `persist=False`)
+   under `storageKey`, otherwise `defaultTheme`. The preference is either a
+   bundled theme name or the reserved selector `"system"`.
+3. `"system"` is resolved to the bundled `"light"` or `"dark"` theme from the
+   OS `prefers-color-scheme` media query, live. The root element gets
+   `data-stx-theme="<resolved theme>"`; all tokens are plain CSS variables
+   scoped to that selector (`[data-stx-theme="nord"] { --primary: … }`). The
+   raw preference (possibly `"system"`) stays in storage and `getTheme()`.
 4. `theme_picker` / `theme_toggle` (or `window.stx.setTheme(name)`) write the
-   new name to storage and dispatch `stx:theme-change` on `window`. Every
-   mounted component listens and updates its `data-stx-theme` immediately —
-   **zero Streamlit reruns, zero network requests**.
-5. On reruns, the tiny runtime component (`streamlit-stx.runtime`, ≈ 1.3 kB)
+   new preference to storage and dispatch `stx:theme-change` on `window`.
+   Every mounted component listens and updates its `data-stx-theme`
+   immediately — **zero Streamlit reruns, zero network requests**.
+5. On reruns, the tiny runtime component (`streamlit-stx.runtime`, ≈ 7 kB)
    reconciles the Python-requested `theme` with browser storage:
    - `theme` is `None`: never overwrite the user's stored choice.
    - `theme` differs from the last setup-applied value (`<storageKey>:setup`):
      write it and broadcast.
    - same value as last setup-applied: keep the user's stored choice.
    - `force=True`: re-apply `theme` on every run, overriding the user's pick.
+6. The runtime and every `ThemeProvider` also synchronise **native Streamlit
+   chrome** with the effective preference — see
+   [System mode and native Streamlit chrome](#system-mode-and-native-streamlit-chrome).
 
-Only kit components are restyled. Streamlit's own chrome (sidebar, headings,
-native widgets) is themed by Streamlit; use
-[native config export](#native-streamlit-theme-export) to align it.
+## System mode and native Streamlit chrome
+
+The reserved selector `"system"` follows the OS light/dark appearance live for
+both `stx` components and native Streamlit chrome (sidebar, headings, native
+widgets), with zero reruns:
+
+```python
+stx.setup(theme="system")        # first visit follows the OS live
+# or from the browser API:
+# window.stx.setTheme("system")
+# or pick "System" in stx.theme_picker()
+```
+
+- In System mode, `stx` resolves to the bundled `light` theme on a light OS and
+  the bundled `dark` theme on a dark OS. When the OS flips, every mounted
+  component and native Streamlit chrome flip with it; the preference stays
+  `"system"` in storage and `window.stx.getTheme()`.
+- Choosing any of the 66 explicit themes forces **both** `stx` components and
+  native Streamlit chrome to that theme's light/dark mode regardless of the OS
+  setting. For example, `stx.setup(theme="supabase")` (a dark curated palette)
+  keeps `stx` dark and native chrome dark even on a light OS, and switching to
+  `nord` (light) keeps both light even on a dark OS.
+- With no `stx.setup()` call and no stored choice, the effective default is the
+  explicit `"light"` theme, so native chrome is forced light too. Pass
+  `theme="system"` to follow the OS instead.
+- `theme_toggle` from System switches to the explicit opposite of what the OS
+  currently resolves to (light OS → explicit `dark`; dark OS → explicit
+  `light`). `on_change` receives `"system"` when System is picked.
+
+### How native chrome is synchronised
+
+The runtime and `ThemeProvider`s run in the top page context (Streamlit
+Components V2 mounts isolated components in an open shadow root in the main
+document). For an explicit `stx` theme they:
+
+1. Ensure Streamlit's own active theme is its System/Auto slot. If the browser
+   previously pinned native `Light` or `Dark`, the runtime clicks Streamlit's
+   own main-menu theme radio for System while the popover is hidden with a
+   temporary style, then closes it. The interaction takes roughly 150 ms and
+   never shows the menu.
+2. Temporarily wrap `window.matchMedia("(prefers-color-scheme: dark)")` to
+   report the requested mode and dispatch `afterprint`, which is the event
+   Streamlit's theme provider listens to. Streamlit then applies its own dark
+   or light theme.
+3. Re-assert the explicit mode when the real OS appearance changes, so native
+   chrome stays on the explicit `stx` theme instead of flipping back to the OS.
+
+In System mode no override is installed: native chrome stays in its System/Auto
+slot and follows the OS itself, alongside `stx` components.
+
+Limitations and caveats:
+
+- **A static `[theme]` config pins native chrome.** Streamlit hides its theme
+  radio when `.streamlit/config.toml` contains a single `[theme]` block with
+  `base = "light"` or `base = "dark"`, and applies that palette unconditionally.
+  In that case native chrome cannot be overridden from the browser, so it can
+  disagree with an explicit `stx` theme. For live theming leave `[theme]`
+  unset (or use a dual `[theme.light]` / `[theme.dark]` config, which keeps the
+  System/Auto choice) and let `stx` drive the theme.
+- `stx theme export` writes that static single-theme config for apps that want
+  a fixed native palette; it is not used by the runtime sync.
+- Native synchronisation was verified on **Streamlit 1.69.0** (Chromium). It
+  relies on Streamlit's native `afterprint`/`prefers-color-scheme` behaviour
+  and on the main-menu `data-testid` names used to reset a previously pinned
+  native selection. Other Streamlit versions may need that reset selector
+  updated; forcing works whenever native starts in System/Auto.
+- The hidden native reset runs on mount, so a previously pinned native
+  Light/Dark selection may paint briefly before being corrected.
 
 ## Setup and auto-mount interactions
 
@@ -49,9 +124,10 @@ auto-mounts the runtime once, using stored setup config or defaults
 
 | Call pattern | Result |
 | --- | --- |
-| No `stx.setup()` at all | Runtime auto-mounts on first component with `theme=None`; browser's stored theme is kept, `"light"` on a first visit. |
+| No `stx.setup()` at all | Runtime auto-mounts on first component with `theme=None`; browser's stored preference is kept, `"light"` (explicit, forces native chrome light) on a first visit. |
 | `stx.setup()` before components | Runtime mounts once with your config; auto-mount is a no-op. |
-| `stx.setup(theme="nord")` before components, every run | First visit applies `nord`; a client pick (e.g. `dracula`) persists across reloads because the setup value did not change. |
+| `stx.setup(theme="system")` before components, every run | First visit follows the OS light/dark appearance live for both `stx` components and native Streamlit chrome; a client pick persists across reloads because the setup value did not change. |
+| `stx.setup(theme="nord")` before components, every run | First visit applies `nord` and forces native chrome light (even on a dark OS); a client pick (e.g. `dracula` or `system`) persists across reloads because the setup value did not change. |
 | `stx.setup(theme="nord", force=True)` before components | `nord` is applied on every run, overriding client picks. |
 | `stx.setup(theme="nord")` **after** a component in the same run | Runtime already auto-mounted this run, so the new theme is stored for the **next** run. **Call `setup()` before components.** |
 | `stx.setup(mount=False)` before components | No runtime is mounted this run and auto-mount is suppressed for this run; components still receive the theme as their default. |
@@ -61,7 +137,7 @@ auto-mounts the runtime once, using stored setup config or defaults
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
-| `theme` | `None` | Initial theme name (one of the 66). `None` leaves the stored choice untouched. |
+| `theme` | `None` | Initial theme name (one of the 66) or the reserved selector `"system"` to follow the OS live. `None` leaves the stored choice untouched. |
 | `persist` | `True` | Store in `localStorage`; `False` uses `sessionStorage`. |
 | `storage_key` | `"stx-theme"` | Storage key for the selected theme. |
 | `force` | `False` | Re-apply `theme` on every run. |
@@ -77,7 +153,7 @@ With the default `storage_key="stx-theme"`:
 
 | Key | Written by | Purpose |
 | --- | --- | --- |
-| `stx-theme` | runtime, picker, toggle, `window.stx.setTheme` | Current theme name. |
+| `stx-theme` | runtime, picker, toggle, `window.stx.setTheme` | Current preference: a bundled theme name or `"system"`. |
 | `stx-theme:setup` | runtime when a Python-requested theme is applied | Last setup theme applied, so unchanged values do not override client picks. |
 | `stx-theme:last-light` / `stx-theme:last-dark` | `theme_toggle` | Last non-default light/dark theme, so toggling returns to your palette. |
 
@@ -87,10 +163,11 @@ With the default `storage_key="stx-theme"`:
 - Global helper installed by the runtime:
 
   ```js
-  window.stx.version            // "1.4.0"
-  window.stx.getTheme()         // current stored theme name or null
+  window.stx.version            // "1.5.0"
+  window.stx.getTheme()         // current stored preference ("nord", "system") or null
   window.stx.setTheme("dracula")              // client-side switch, 0 reruns
   window.stx.setTheme("dracula", {force: true}) // also pins <storageKey>:setup
+  window.stx.setTheme("system")               // follow the OS light/dark live
   ```
 
 - TypeScript declarations for `window.stx` and `stx:theme-change`, plus the
@@ -116,21 +193,30 @@ stx.theme_toggle(on_change=lambda name: ..., key="toggle_cb")
 ```
 
 - `theme_picker` lists all 66 themes with preview swatches, a search box and
-  All / DaisyUI / Curated filters. Picking closes the popover and switches
-  instantly.
+  All / DaisyUI / Curated filters. It also has a **System** row at the top
+  under "Appearance" when the search box is empty and the All tab is active;
+  the row shows what the OS currently resolves to. The search placeholder
+  still says "Search 66 themes…" and the count tracks the 66 themed rows; with
+  System visible there are 67 option buttons. Picking closes the popover and
+  switches instantly. In System mode the System row is marked active instead
+  of the resolved light/dark palette.
 - `theme_toggle` flips between the current light/dark family. From `nord` it
   goes to the last dark theme (default `dark`); from `dracula` it returns to
-  the last light theme (default `light`).
-- `on_change`, when passed, receives the new theme name and reruns once.
-  Without it, neither component registers a callback and never reruns Python.
+  the last light theme (default `light`). From System it switches to the
+  explicit opposite of the resolved OS mode and does not write the
+  `:last-light` / `:last-dark` markers.
+- `on_change`, when passed, receives the new preference (a theme name or
+  `"system"`) and reruns once. Without it, neither component registers a
+  callback and never reruns Python.
 - Both accept `key`, `width`, `height`; bottom footers note that switching is
   client-side.
 
 ## Token model and CSS variables
 
 Theme CSS is generated by `scripts/generate_themes.py` into
-`src/stx/frontend/src/generated/themes.css` (CSS variables) and `themes.ts`
-(picker metadata), and `src/stx/themes.json` (Python registry). Each theme
+`src/stx/frontend/src/generated/themes.css` (CSS variables), `themes.ts`
+(picker metadata), `themeModes.ts` (each palette's light/dark mode for native
+synchronisation), and `src/stx/themes.json` (Python registry). Each theme
 block defines:
 
 - **DaisyUI 5 tokens**: `--color-base-100`, `--color-base-200`,
@@ -169,8 +255,11 @@ native Streamlit theme. `stx.get_theme("nord")` returns the full record
 
 ## Native Streamlit theme export
 
-Native Streamlit widgets and app chrome are styled by Streamlit's own
-`[theme]` config. Generate it from any bundled theme:
+Native Streamlit widgets and app chrome are styled by Streamlit's own theme
+provider. When `stx` runs, the runtime synchronises that provider with the
+active `stx` theme (System mode follows the OS; explicit themes force the
+matching light/dark mode). You can **also** pin a static native palette via
+`[theme]` config — generate it from any bundled theme:
 
 ```bash
 stx theme export nord                     # writes .streamlit/config.toml
@@ -205,8 +294,12 @@ orangeColor = "#ebcb8b"
 - `streamlit_theme_toml(name)` returns the TOML text;
   `streamlit_theme_options(name)` returns the flat dict (oklch tokens are
   converted to sRGB hex; `base` is the theme's light/dark mode).
-- Restart Streamlit after editing `config.toml`. The native theme is one
-  static palette per app; it does **not** follow client-side switching.
+- Restart Streamlit after editing `config.toml`. The exported native theme is
+  one static palette per app and is not used by the runtime sync; a single
+  `[theme]` block also disables the runtime's ability to override native
+  chrome (see [System mode and native Streamlit chrome](#system-mode-and-native-streamlit-chrome)).
+- For live `stx`-driven native theming, leave `[theme]` unset (or use dual
+  `[theme.light]` / `[theme.dark]` blocks) instead of exporting a static base.
 - Unknown names raise `KeyError` with a "Did you mean" hint (CLI exit code 2);
   CLI validation tests cover all 66 themes.
 
@@ -323,11 +416,18 @@ CLI equivalents: `stx theme list [--source ...] [--mode ...] [--search ...]
   (curated tokens) or DaisyUI inputs and rebuild (`python
   scripts/generate_themes.py && pnpm build`). See
   [development.md](development.md).
-- **No automatic OS `prefers-color-scheme` switching.** The default is
-  `"light"` until a user picks a theme or the script calls
-  `stx.setup(theme=...)`.
-- **Native Streamlit chrome is separate.** Only components rendered by `stx`
-  follow the client-side theme; native widgets follow `config.toml`.
+- **System mode follows the OS live, but explicit themes win.** Use
+  `stx.setup(theme="system")`, the picker's System row or
+  `window.stx.setTheme("system")` to follow OS light/dark. Any of the 66
+  explicit themes forces both `stx` and native chrome to that mode; the
+  default first-visit theme remains explicit `"light"`.
+- **Static native `[theme]` config cannot be overridden.** A single `[theme]`
+  block with `base = "light"` or `"dark"` pins Streamlit's native chrome, and
+  Streamlit hides its theme radio in that mode. Leave `[theme]` unset or use
+  dual `[theme.light]` / `[theme.dark]` blocks for runtime synchronisation.
+  Native forcing was verified on Streamlit 1.69.0 in Chromium; the hidden
+  reset relies on Streamlit's main-menu `data-testid` names and a brief
+  prior-native paint is possible when the browser had pinned Light/Dark.
 - **Contrast is not guaranteed for every token.** Semantic tokens are derived
   with `color-mix`; some muted text combinations are below WCAG AA 4.5:1. The
   E2E axe-core scan therefore disables the `color-contrast` rule; for example

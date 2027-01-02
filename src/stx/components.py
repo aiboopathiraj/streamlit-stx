@@ -2255,11 +2255,14 @@ def theme_picker(
     width: Any = "content",
     height: Any = "content",
 ) -> str | None:
-    """Searchable palette picker for the 66 bundled themes.
+    """Searchable palette picker for the 66 bundled themes plus System.
 
-    Switching is client-side and instant (no rerun). If you pass ``on_change``,
-    that callback reruns and receives the new theme name; the wrapper returns
-    the newly picked theme name on that run, otherwise ``None``.
+    The System choice follows the OS light/dark appearance live; picking any
+    bundled theme overrides the OS for both stx components and native Streamlit
+    chrome. Switching is client-side and instant (no rerun). If you pass
+    ``on_change``, that callback reruns and receives the new theme name (or
+    ``"system"``); the wrapper returns the newly picked theme name on that run,
+    otherwise ``None``.
     """
     triggers: dict[str, Callback] = {"change": on_change} if on_change is not None else {}
     _, result = mount(
@@ -2283,7 +2286,12 @@ def theme_toggle(
     width: Any = "content",
     height: Any = "content",
 ) -> str | None:
-    """Light/dark toggle that remembers the last light and dark theme picked."""
+    """Light/dark toggle that remembers the last light and dark theme picked.
+
+    When the active preference is System, the first click switches to the
+    explicit opposite of the resolved OS mode (System → Dark on OS light,
+    System → Light on OS dark).
+    """
     triggers: dict[str, Callback] = {"change": on_change} if on_change is not None else {}
     _, result = mount(
         "theme_toggle",

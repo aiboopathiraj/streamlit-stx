@@ -51,7 +51,7 @@ describe("theme runtime (runtime.ts)", () => {
     const cleanup = run({ theme: "nord", persist: true, storageKey: "stx-theme" })
     expect(typeof cleanup).toBe("function")
     const api = (window as unknown as RuntimeWindow).stx!
-    expect(api.version).toBe("1.4.0")
+    expect(api.version).toBe("1.5.0")
     expect(api.getTheme()).toBe("nord")
     expect(window.localStorage.getItem("stx-theme")).toBe("nord")
     expect(window.localStorage.getItem("stx-theme:setup")).toBe("nord")
@@ -159,6 +159,22 @@ describe("theme runtime (runtime.ts)", () => {
     expect(window.sessionStorage.getItem("second")).toBe("dracula")
     expect(window.localStorage.getItem("first")).toBe("nord")
     expect(api.getTheme()).toBe("dracula")
+  })
+
+  it("stores the reserved system preference verbatim and round-trips it", () => {
+    const { events, stop } = captureThemeEvents()
+    run({ theme: "system", persist: true, storageKey: "stx-theme" })
+    const api = (window as unknown as RuntimeWindow).stx!
+    expect(api.getTheme()).toBe("system")
+    expect(window.localStorage.getItem("stx-theme")).toBe("system")
+    expect(window.localStorage.getItem("stx-theme:setup")).toBe("system")
+    expect(events).toEqual(["system"])
+
+    api.setTheme(" System ")
+    expect(api.getTheme()).toBe("system")
+    expect(window.localStorage.getItem("stx-theme")).toBe("system")
+    expect(events).toEqual(["system", "system"])
+    stop()
   })
 
   it("keeps a single global runtime object across mounts", () => {

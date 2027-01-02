@@ -20,10 +20,12 @@ def normalize_theme_name(theme: str) -> str:
     if not isinstance(theme, str):
         raise TypeError(f"theme must be a string, got {type(theme).__name__}")
     name = theme.strip().lower()
+    if name == "system":
+        return "system"
     if not is_theme(name):
         raise ValueError(
             f"Unknown theme {theme!r}. Use stx.list_themes() or `stx theme list` "
-            "to see the 66 bundled themes."
+            "to see the 66 bundled themes, or pass 'system' to follow the OS."
         )
     return name
 
@@ -55,8 +57,12 @@ def setup(
     Parameters
     ----------
     theme:
-        Initial theme name for this script. Must be one of the bundled themes.
-        When ``None``, the stored client choice is left untouched.
+        Initial theme name for this script. Must be one of the bundled themes,
+        or the reserved selector ``"system"`` to follow the OS light/dark
+        appearance live (updating both stx components and native Streamlit
+        chrome). Explicit themes force both stx components and native
+        Streamlit chrome regardless of the OS appearance. When ``None``, the
+        stored client choice is left untouched.
     persist:
         Persist the client's theme choice in ``localStorage`` (default) instead
         of ``sessionStorage``.

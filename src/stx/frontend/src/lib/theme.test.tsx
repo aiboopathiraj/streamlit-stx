@@ -1,25 +1,31 @@
 import { act, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { resetNativeThemeForTests } from "@/lib/nativeTheme"
 import {
   DEFAULT_THEME_CONFIG,
+  SYSTEM_THEME,
   THEME_EVENT,
   ThemeProvider,
   emitThemeChange,
+  isThemeSelection,
   normalizeTheme,
   readStoredTheme,
   resolveInitialTheme,
+  resolveThemeName,
   setThemeClient,
   useTheme,
   writeStoredTheme,
   type ThemeConfig,
 } from "@/lib/theme"
+import { installMatchMedia, restoreMatchMedia } from "@/test/media"
 
 function Probe({ config }: { config?: Partial<ThemeConfig> }) {
-  const { theme, setTheme } = useTheme()
+  const { theme, preference, setTheme } = useTheme()
   return (
     <div>
       <span data-testid="theme">{theme}</span>
+      <span data-testid="preference">{preference}</span>
       <button type="button" onClick={() => setTheme("nord")}>
         pick-nord
       </button>
@@ -35,10 +41,20 @@ function renderProbe(config?: Partial<ThemeConfig>) {
   )
 }
 
+const ORIGINAL_MATCH_MEDIA = window.matchMedia
+
 beforeEach(() => {
+  resetNativeThemeForTests()
   window.localStorage.clear()
   window.sessionStorage.clear()
   delete (window as unknown as { stx?: unknown }).stx
+})
+
+afterEach(() => {
+  resetNativeThemeForTests()
+  restoreMatchMedia(ORIGINAL_MATCH_MEDIA)
+  window.localStorage.clear()
+  window.sessionStorage.clear()
 })
 
 describe("theme storage helpers", () => {
@@ -48,6 +64,30 @@ describe("theme storage helpers", () => {
     expect(normalizeTheme("not-a-theme")).toBe("light")
     expect(normalizeTheme(null)).toBe("light")
     expect(normalizeTheme(42)).toBe("light")
+  })
+
+  it("accepts and round-trips the reserved system selector", () => {
+    expect(SYSTEM_THEME).toBe("system")
+    expect(normalizeTheme("system")).toBe("system")
+    expect(isThemeSelection("system")).toBe(true)
+    expect(isThemeSelection("nord")).toBe(true)
+    expect(isThemeSelection("not-a-theme")).toBe(false)
+    writeStoredTheme("system", { storageKey: "k" })
+    expect(window.localStorage.getItem("k")).toBe("system")
+    expect(readStoredTheme({ storageKey: "k" })).toBe("system")
+    expect(resolveInitialTheme({ storageKey: "k", defaultTheme: "nord" })).toBe("system")
+  })
+
+  it("resolves system to light/dark while keeping explicit themes unchanged", () => {
+    expect(resolveThemeName("system", true)).toBe("dark")
+    expect(resolveThemeName("system", false)).toBe("light")
+    expect(resolveThemeName("system")).toBe("light")
+    const media = installMatchMedia(true)
+    expect(resolveThemeName("system")).toBe("dark")
+    expect(resolveThemeName("nord")).toBe("nord")
+    expect(resolveThemeName("dracula")).toBe("dracula")
+    media.setDark(false)
+    expect(resolveThemeName("system")).toBe("light")
   })
 
   it("reads and writes localStorage by default", () => {
@@ -112,6 +152,10 @@ describe("theme storage helpers", () => {
     // Unknown names are normalized before storage.
     expect(setThemeClient("bogus", { storageKey: "k" })).toBe("light")
     expect(window.localStorage.getItem("k")).toBe("light")
+    // The reserved system selector is preserved verbatim.
+    expect(setThemeClient("system", { storageKey: "k" })).toBe("system")
+    expect(window.localStorage.getItem("k")).toBe("system")
+    expect((listener.mock.calls.at(-1)?.[0] as CustomEvent<{ theme: string }>).detail.theme).toBe("system")
     window.removeEventListener(THEME_EVENT, listener)
   })
 
@@ -166,6 +210,65 @@ describe("ThemeProvider", () => {
     expect(window.localStorage.getItem("k")).toBe("nord")
     expect(events).toContain("nord")
     window.removeEventListener(THEME_EVENT, onEvent)
+  })
+
+  it("resolves the system preference from the OS and reacts live", () => {
+    const media = installMatchMedia(true)
+    renderProbe({ defaultTheme: "system", storageKey: "k" })
+    expect(screen.getByTestId("preference").textContent).toBe("system")
+    expect(screen.getByTestId("theme").textContent).toBe("dark")
+    act(() => {
+      media.setDark(false)
+    })
+    expect(screen.getByTestId("theme").textContent).toBe("light")
+    act(() => {
+      media.setDark(true)
+    })
+    expect(screen.getByTestId("theme").textContent).toBe("dark")
+    // A stored system preference overrides a light default too.
+  })
+
+  it("prefers a stored system preference and resolves it from the OS", () => {
+    installMatchMedia(true)
+    window.localStorage.setItem("k", "system")
+    renderProbe({ defaultTheme: "light", storageKey: "k" })
+    expect(screen.getByTestId("preference").textContent).toBe("system")
+    expect(screen.getByTestId("theme").textContent).toBe("dark")
+  })
+
+  it("keeps an explicit theme regardless of OS changes", () => {
+    const media = installMatchMedia(false)
+    renderProbe({ defaultTheme: "dracula", storageKey: "k" })
+    expect(screen.getByTestId("theme").textContent).toBe("dracula")
+    act(() => {
+      media.setDark(true)
+    })
+    expect(screen.getByTestId("theme").textContent).toBe("dracula")
+  })
+
+  it("accepts system selections from runtime events and storage events", () => {
+    const media = installMatchMedia(true)
+    renderProbe({ defaultTheme: "light", storageKey: "k" })
+    expect(screen.getByTestId("theme").textContent).toBe("light")
+    act(() => {
+      window.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: { theme: "system" } }))
+    })
+    expect(screen.getByTestId("preference").textContent).toBe("system")
+    expect(screen.getByTestId("theme").textContent).toBe("dark")
+    act(() => {
+      media.setDark(false)
+    })
+    expect(screen.getByTestId("theme").textContent).toBe("light")
+    act(() => {
+      window.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: { theme: "nord" } }))
+    })
+    expect(screen.getByTestId("preference").textContent).toBe("nord")
+    expect(screen.getByTestId("theme").textContent).toBe("nord")
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: "k", newValue: "system" }))
+    })
+    expect(screen.getByTestId("preference").textContent).toBe("system")
+    expect(screen.getByTestId("theme").textContent).toBe("light")
   })
 
   it("setTheme uses sessionStorage when persist is false", async () => {

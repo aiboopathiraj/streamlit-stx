@@ -10,14 +10,17 @@ CSS 4 and DaisyUI 5, a tiny client runtime that **auto-mounts on the first
 `stx.*` call**, a styled inline HTML+CSS loading screen, and a minimal-rerun
 interaction model — all using Streamlit's public APIs.
 
-> Status: **v1.4.0, available on PyPI as [`streamlit-stx`](https://pypi.org/project/streamlit-stx/).**
+> Status: **v1.5.0, available on PyPI as [`streamlit-stx`](https://pypi.org/project/streamlit-stx/).**
 > Install with `pip install streamlit-stx` (or from GitHub / a local clone; see
-> [Install](#install)). Plain `pip install streamlit-stx` resolves 1.4.0, the
-> latest release. 1.4.0 adds PEP 561 typing (`py.typed` + `stx.types`),
-> ambient TypeScript declarations for `window.stx` and `stx:theme-change`,
-> zero-dependency browser helpers, the `stx typings` CLI command, and a
-> TypeScript/custom-frontend guide on top of 1.3.0's `stx.stepper`, full
-> `extra-streamlit-components` parity (Router, CookieManager, TabBar,
+> [Install](#install)). Plain `pip install streamlit-stx` resolves 1.5.0, the
+> latest release. 1.5.0 adds a live **System** theme mode plus native Streamlit
+> chrome synchronisation: explicit `stx` themes force sidebar, headings and
+> native widgets to the same light/dark mode regardless of the OS, while
+> `"system"` follows the OS live — on top of 1.4.0's PEP 561 typing
+> (`py.typed` + `stx.types`), ambient TypeScript declarations for `window.stx`
+> and `stx:theme-change`, zero-dependency browser helpers, the `stx typings`
+> CLI command, TypeScript/custom-frontend guide, and 1.3.0's `stx.stepper`,
+> full `extra-streamlit-components` parity (Router, CookieManager, TabBar,
 > StepperBar, BouncingImage), styled inline loading screen, `stx info`
 > install-name guard, and the deployment, testing, FastAPI auth, AI chat,
 > product-scale and migration guides. Never run
@@ -39,6 +42,11 @@ Watch the walkthrough on YouTube: https://youtu.be/y-g38hxzCmk
 - **66 themes** (35 DaisyUI palettes + 31 curated palettes; 43 light, 23 dark)
   with instant client-side switching, searchable picker, light/dark toggle and
   optional native Streamlit `config.toml` export.
+- **System mode and native chrome sync (1.5.0)**: the reserved `"system"`
+  selector (`stx.setup(theme="system")`, `window.stx.setTheme("system")` or the
+  picker's System row) follows the OS light/dark preference live for both
+  `stx` components and native Streamlit chrome, with zero reruns. Explicit
+  themes force both to that theme's mode regardless of the OS.
 - **44 component functions / 47 frontend kinds**: buttons, inputs, selects,
   sliders, tabs, steppers, dialogs, sheets, command palette, toasts,
   metric/bento cards, a TanStack DataGrid, FilterBar, animated images, AI chat
@@ -64,7 +72,7 @@ Watch the walkthrough on YouTube: https://youtu.be/y-g38hxzCmk
   a client DataGrid, typing, and drafting filters are local browser state (0
   reruns). Committed values rerun once; FilterBar commits every changed field
   together in exactly one rerun.
-- **Typing and TypeScript (1.4.0)**: `stx` ships `py.typed` with named
+- **Typing and TypeScript (1.4.0; current release 1.5.0)**: `stx` ships `py.typed` with named
   `TypedDict` payloads in `stx.types` (`HealthPayload`, `ThemeRecord`,
   `SetupState`, …), plus ambient declarations for `window.stx` and the typed
   `stx:theme-change` event. `stx typings --out DIR` copies `window-stx.d.ts`
@@ -84,17 +92,18 @@ Watch the walkthrough on YouTube: https://youtu.be/y-g38hxzCmk
 From PyPI:
 
 ```bash
-pip install streamlit-stx            # latest: 1.4.0
+pip install streamlit-stx            # latest: 1.5.0
 # optional FastAPI extra (for the API mounting example):
-pip install "streamlit-stx[app]"     # latest: 1.4.0 + FastAPI
+pip install "streamlit-stx[app]"     # latest: 1.5.0 + FastAPI
 ```
 
-> 1.4.0 is the latest release: it adds PEP 561 typing, `stx.types`, ambient
-> TypeScript declarations for `window.stx`, the `stx typings` command and the
-> TypeScript/custom-frontend guide on top of 1.3.0's `stx.stepper`, full
-> `extra-streamlit-components` parity, styled loading screen, `stx info`
-> package-collision guard, and guides. Pin
-> `streamlit-stx[app]>=1.4.0` for the full set (or `>=1.2.0` if you only need
+> 1.5.0 is the latest release: it adds the live System theme mode and native
+> Streamlit chrome synchronisation on top of 1.4.0's PEP 561 typing,
+> `stx.types`, ambient TypeScript declarations for `window.stx`, the
+> `stx typings` command, TypeScript/custom-frontend guide, and 1.3.0's
+> `stx.stepper`, full `extra-streamlit-components` parity, styled loading
+> screen, `stx info` package-collision guard, and guides. Pin
+> `streamlit-stx[app]>=1.5.0` for the full set (or `>=1.2.0` if you only need
 > `CloudProxyMiddleware`).
 >
 > **Install-name warning:** this package is `streamlit-stx` (it imports as
@@ -121,7 +130,7 @@ python -m venv .venv && . .venv/bin/activate
 pip install -e .
 ```
 
-Requirements: Python ≥ 3.11, Streamlit ≥ 1.60 (1.4.0 tested on 3.13.5 with
+Requirements: Python ≥ 3.11, Streamlit ≥ 1.60 (1.5.0 tested on 3.13.5 with
 1.69.0; 1.67.0 and 1.60.0 were last verified on 1.1.2). `stx.App` needs
 Streamlit's `st.App` (1.60+). The callable
 form `stx.App(page)` needs **Streamlit ≥ 1.69** (Streamlit added callable
@@ -141,13 +150,14 @@ st.set_page_config(page_title="Hello stx", layout="centered")
 st.title("streamlit-stx")
 
 # Optional: the client runtime auto-mounts on the first stx.* call.
-# stx.setup(theme="nord")
+# stx.setup(theme="system")            # follow the OS light/dark live
+# stx.setup(theme="nord")              # or force an explicit theme
 
 left, right, _ = st.columns([1, 1, 3])
 with left:
-    stx.theme_picker(key="picker")      # 66 themes, switched in the browser
+    stx.theme_picker(key="picker")      # 66 themes + System, browser-switched
 with right:
-    stx.theme_toggle(key="toggle")      # light/dark, remembers your picks
+    stx.theme_toggle(key="toggle")      # light/dark (System-aware)
 
 stx.rerun_badge("Script runs", key="runs")
 
@@ -185,9 +195,10 @@ uvicorn examples.multipage.api:api --port 8502     # multipage mounted beside Fa
 You do not have to call anything to enable runtime features:
 
 1. The **first `stx.*` call in a script run** mounts the tiny client runtime
-   (≈ 1.3 kB JS) before the component, using any configuration stored by
-   `stx.setup()` or defaults (`theme: None` → keep the browser's stored theme,
-   or `"light"` on a first visit; `persist: True`; storage key `"stx-theme"`).
+   (≈ 7 kB JS) before the component, using any configuration stored by
+   `stx.setup()` or defaults (`theme: None` → keep the browser's stored
+   preference, or explicit `"light"` on a first visit; `persist: True`;
+   storage key `"stx-theme"`).
 2. The runtime is mounted **at most once per script run**. Calling
    `stx.setup()` before components mounts it once with your configuration; the
    auto-mount is then a no-op. A later `stx.setup()` in the same run updates
@@ -205,6 +216,7 @@ Opting out / controlling it:
 | Only change defaults without mounting | `stx.setup(theme=..., mount=False)` — still passes the theme to components. |
 | Pin a theme, ignoring a user's client-side pick | `stx.setup(theme="nord", force=True)` before components; re-applies on every run. |
 | Avoid overwriting a user's saved theme | Pass `stx.setup(theme="nord")` **without** `force`; it applies when the value changes, then the browser's pick is kept. |
+| Follow the OS light/dark appearance live | `stx.setup(theme="system")` (also `window.stx.setTheme("system")` or the picker's System row). |
 
 ## Minimal reruns, honestly
 
@@ -347,16 +359,30 @@ rows = stx.data_grid(
   `dracula`, `synthwave`, `retro`, `cupcake`, `cyberpunk`, …) and 31 curated
   palettes (`catppuccin`, `claude`, `cursor`, `linear`, `vercel`, `stripe`,
   `supabase`, `tokyo_night`, `aurora_glass`, `bauhaus`, …).
+- **System mode (`"system"`)**: the reserved selector follows the OS light/dark
+  appearance live for both `stx` components and native Streamlit chrome, with
+  zero reruns:
+  `stx.setup(theme="system")`, `window.stx.setTheme("system")`, or the
+  picker's **System** row (shown under "Appearance" when the search box is
+  empty and All is selected). System resolves to the bundled `light` theme on
+  a light OS and `dark` on a dark OS, while storage and `window.stx.getTheme()`
+  keep `"system"`.
+- **Explicit themes force native chrome**: choosing any of the 66 themes keeps
+  both `stx` components and Streamlit's own sidebar, headings and native
+  widgets on that theme's light/dark mode regardless of the OS setting. The
+  runtime resets a previously pinned native Light/Dark choice to System
+  invisibly and re-asserts the explicit mode if the OS changes.
 - Switching happens **in the browser**: the runtime writes the choice to
   `localStorage` (key `stx-theme` by default; `persist=False` uses
   `sessionStorage`) and broadcasts `stx:theme-change` so every mounted
   component restyles without a rerun or network request.
-- Theme controls: `stx.theme_picker()`, `stx.theme_toggle()`. JavaScript API:
-  `window.stx.getTheme()`, `window.stx.setTheme(name)`.
+- Theme controls: `stx.theme_picker()`, `stx.theme_toggle()`. Toggling from
+  System picks the explicit opposite of the currently resolved OS mode.
+  JavaScript API: `window.stx.getTheme()`, `window.stx.setTheme(name)`.
 - Python API: `stx.list_themes(...)`, `stx.get_theme(name)`, `stx.is_theme(name)`,
   `stx.theme_count()`, `stx.theme_names(...)`, `stx.streamlit_theme_options(name)`,
   `stx.streamlit_theme_toml(name)`, `stx.write_streamlit_theme(name, path)`.
-- Native Streamlit chrome can follow the same palette via `config.toml`:
+- Native Streamlit chrome can also be given a static palette via `config.toml`:
 
   ```bash
   stx theme list                 # 66 themes
@@ -365,10 +391,15 @@ rows = stx.data_grid(
   stx info                       # environment + asset diagnostics
   ```
 
-  Restart Streamlit after changing `config.toml`. Native Streamlit components
-  are styled by Streamlit itself; `stx` components are styled by the kit's CSS.
+  Restart Streamlit after changing `config.toml`. A single static `[theme]`
+  block (`base = "light"` or `base = "dark"`) pins native chrome and hides
+  Streamlit's theme radio, so the runtime cannot override it. For live
+  `stx`-driven native theming leave `[theme]` unset (or use dual
+  `[theme.light]` / `[theme.dark]` blocks). Native forcing was verified on
+  Streamlit 1.69.0 in Chromium.
 
-Details, token model and customisation: [`docs/theming.md`](docs/theming.md).
+Details, token model, native sync internals and caveats:
+[`docs/theming.md`](docs/theming.md).
 
 ## `stx.App`: health check, headers, ASGI mounting
 
@@ -398,7 +429,7 @@ if __name__ == "__main__":
 > Streamlit raises a `TypeError` explaining the 1.69 requirement.
 > `examples/api_app.py` uses the callable form, so it needs Streamlit 1.69+.
 
-- `GET /healthz` → `{"status":"ok","service":"streamlit-stx","version":"1.4.0","streamlit":"…","uptime_seconds":…}`
+- `GET /healthz` → `{"status":"ok","service":"streamlit-stx","version":"1.5.0","streamlit":"…","uptime_seconds":…}`
   with `Cache-Control: no-store`. Configure with `healthz=False` or
   `healthz_path="/livez"`. A user route with the same path wins.
 - Adds security headers when missing: `x-content-type-options: nosniff`,
@@ -444,7 +475,7 @@ leaves a blank page. `stx`'s components do not need those helpers.
 
 ### Mounting in FastAPI
 
-**Topology: FastAPI owns `/`** — install `"streamlit-stx[app]>=1.4.0"` and
+**Topology: FastAPI owns `/`** — install `"streamlit-stx[app]>=1.5.0"` and
 mount Streamlit inside FastAPI with `api.mount("/", streamlit_app)`. Step-by-step
 walkthrough in [`docs/mounting-and-multipage.md`](docs/mounting-and-multipage.md).
 
@@ -645,7 +676,7 @@ deploy; both topologies are verified locally with `streamlit run` on 1.60.0,
 | **Self-hosted / EC2 / Docker / local** | `uvicorn asgi_app:app --host 0.0.0.0 --port 8501` / `python asgi_app.py` (Streamlit parent, `streamlit_app.mount("/", api)`) or `uvicorn api:api --host 0.0.0.0 --port 8501` / `python api.py` (FastAPI parent, `api.mount("/", streamlit_app)`) | Everything, fully supported and documented: `/`, `/api/*`, Swagger UI at `/docs`, `/healthz`, security headers and the Safari polyfill. |
 
 - **Community Cloud (either topology):** install the `[app]` extra
-  (`pip install "streamlit-stx[app]>=1.4.0"`, which adds FastAPI; uvicorn ships
+  (`pip install "streamlit-stx[app]>=1.5.0"`, which adds FastAPI; uvicorn ships
   with Streamlit), keep the page (`app.py`) separate from the ASGI wrapper,
   and set the Community Cloud main file to the wrapper
   ([`examples/showcase_asgi.py`](examples/showcase_asgi.py) or
@@ -756,29 +787,38 @@ page.run()
 
 Verified locally (macOS 12.7.6, Intel i7-4770HQ, Node 24.22.3, pnpm 11.0.9):
 
-- **Python tests**: 260 passed on Python 3.13.5 / Streamlit 1.69.0 (`pytest
+- **Python tests**: 262 passed on Python 3.13.5 / Streamlit 1.69.0 (`pytest
   -q`), and `mypy src/stx` is clean. Streamlit 1.67.0 and 1.60.0 were last
   checked on 1.1.2 (228 passed, 3 callable-entrypoint live tests skipped) and
-  were not re-run for 1.4.0. The 1.4.0 suite adds PEP 561/`stx.types` checks,
-  valid/invalid mypy consumer fixtures, `stx typings` copy/force/error tests, a
-  compiled sample TypeScript project and the `examples/typescript-client/`
-  compile check, on top of the existing bare-mode, auto-mount, asset manifest,
-  `stx.App`, `CloudProxyMiddleware`, plain-`st.App` helpers, FastAPI/multipage
-  examples, `stx.stepper`, validation, CLI and example smoke tests.
-- **Frontend tests**: 209 passed across 11 files (`pnpm test`), `pnpm typecheck`
+  were not re-run for 1.5.0. The 1.5.0 suite adds System-selector setup and
+  runtime tests; 1.4.0 added PEP 561/`stx.types`, mypy consumer fixtures,
+  `stx typings` copy/force/error tests, a compiled sample TypeScript project
+  and the `examples/typescript-client/` compile check, on top of the existing
+  bare-mode, auto-mount, asset manifest, `stx.App`, `CloudProxyMiddleware`,
+  plain-`st.App` helpers, FastAPI/multipage examples, `stx.stepper`,
+  validation, CLI and example smoke tests.
+- **Frontend tests**: 230 passed across 12 files (`pnpm test`), `pnpm typecheck`
   clean (including the ambient `window.stx` type fixture with
-  `@ts-expect-error` negative checks), production build succeeds.
-- **Real-browser E2E**: 22/22 scenarios passed in Chromium via Playwright on
+  `@ts-expect-error` negative checks), production build succeeds. New 1.5.0
+  tests cover native matchMedia override/menu reset, System resolution and
+  live OS changes, the picker's System row/search filtering and System-aware
+  toggle semantics.
+- **Real-browser E2E**: 25/25 scenarios passed in Chromium via Playwright on
   Python 3.13.5 / Streamlit 1.69.0 — all 47 frontend kinds render, the styled
   inline HTML+CSS boot loader is verified with separately delayed CSS/JS, the
   `extra-streamlit-components` compatibility components work end to end, theme
-  switching costs 0 reruns, reload persistence holds, dialog/command palette/
-  select/combobox/chips/FilterBar/DataGrid rerun counts match, toast lifecycle
-  and zero-call auto-mount pass, axe-core structural scan (with `color-contrast` and `region` disabled — see
-  limitations), `stx.App` health and headers, FastAPI-mounted showcase and
-  multipage routes, multipage navigation with persistent theme and shared
-  session state, deep linking, zero console/kit errors on normal flows and all
-  prebuilt assets HTTP 200. (On a hard multipage deep link, only Streamlit's
+  switching costs 0 reruns, reload persistence holds, explicit dark/light
+  themes force native chrome under the opposite OS (including resetting a
+  pinned native Light/Dark choice and staying forced across OS changes), System
+  follows live OS changes for both stx and native chrome with 0 reruns, the
+  picker's System row and System-aware toggle work with 0 reruns,
+  dialog/command palette/select/combobox/chips/FilterBar/DataGrid rerun counts
+  match, toast lifecycle and zero-call auto-mount pass, axe-core structural
+  scan (with `color-contrast` and `region` disabled — see limitations),
+  `stx.App` health and headers, FastAPI-mounted showcase and multipage routes,
+  multipage navigation with persistent theme and shared session state, deep
+  linking, zero console/kit errors on normal flows and all prebuilt assets
+  HTTP 200. (On a hard multipage deep link, only Streamlit's
   own two benign `_stcore` probe 404s are allowed through; see
   [Multipage apps](#multipage-apps).)
 - **Packaging & PyPI**: wheel + sdist build, contents inspected, `twine check`
@@ -788,11 +828,11 @@ Verified locally (macOS 12.7.6, Intel i7-4770HQ, Node 24.22.3, pnpm 11.0.9):
   the wheel and an sdist `AppTest` smoke run.
   Releases are uploaded manually with `twine` (no CI/CD workflow is included);
   the published PyPI release was installed from PyPI in a clean venv and
-  smoke-tested (`stx info`, `AppTest` auto-mount, `stx typings`). The 1.4.0
+  smoke-tested (`stx info`, `AppTest` auto-mount, `stx typings`). The 1.5.0
   wheel, sdist and PyPI release are smoke-tested the same way.
 - **Older Safari / WebKit**: Playwright WebKit 17.4 (the Safari 17.x engine,
   Playwright 1.45.3) rendered the full 44-kind showcase (the last WebKit run,
-  on 1.1.2; not re-run for 1.4.0), mounted all 44 component roots and
+  on 1.1.2; not re-run for 1.5.0), mounted all 44 component roots and
   committed a button click (1 rerun, no console/page errors) for plain
   `streamlit run app.py` on Streamlit 1.60.0 and 1.67.0 (1.69.0's own shell
   lacks the polyfill and fails without stx middleware), and for both
@@ -805,7 +845,7 @@ Verified locally (macOS 12.7.6, Intel i7-4770HQ, Node 24.22.3, pnpm 11.0.9):
 Not verified yet (be honest):
 
 - Python 3.12 and 3.14, and Streamlit versions other than 1.60.0, 1.67.0 and
-  1.69.0 for 1.4.0 (the 1.4.0 suite was run on 1.69.0 only; there is no CI
+  1.69.0 for 1.5.0 (the 1.5.0 suite was run on 1.69.0 only; there is no CI
   matrix, and only macOS 12.7.6 was used locally).
 - Windows and Linux desktops (the E2E script includes Linux Chrome paths, but
   only macOS was run locally).
@@ -813,7 +853,7 @@ Not verified yet (be honest):
   structural scan; `color-contrast` is disabled because some muted theme tokens
   fall below 4.5:1 (e.g. Nord `#6d727c` ≈ 3.96–4.19:1). See
   [`docs/capabilities-and-limitations.md`](docs/capabilities-and-limitations.md).
-- The full 22-scenario E2E suite ran in Chromium; WebKit was checked with the
+- The full 25-scenario E2E suite ran in Chromium; WebKit was checked with the
   focused showcase smoke above, not the whole suite. Firefox, mobile devices,
   production load and multi-user stress were not tested.
 - SaaS/commercial product features: auth policy/RBAC, billing/subscriptions,

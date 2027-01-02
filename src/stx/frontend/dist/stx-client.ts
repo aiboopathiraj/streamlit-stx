@@ -11,6 +11,8 @@
  * The runtime attaches `window.stx` after the first `stx.*` component (or
  * `stx.setup()`) mounts. `getStx()` turns a missing runtime into a clear error
  * and `onStxThemeChange()` gives a typed listener with an unsubscribe handle.
+ * Theme selections are bundled theme names or the reserved `"system"` selector
+ * (which follows the OS light/dark appearance live).
  */
 
 export type StxThemeChangeHandler = (

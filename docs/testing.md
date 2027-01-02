@@ -133,8 +133,10 @@ Use Playwright against a running Streamlit/ASGI app when asserting:
 - network errors and console errors.
 
 The repository's `tests/e2e/run.mjs` starts fixtures on free ports, launches
-Playwright Chromium, and runs 22 scenarios (including the styled loading-screen
-and `extra-streamlit-components` compatibility checks). Run it with:
+Playwright Chromium, and runs 25 scenarios (including the styled loading-screen
+and `extra-streamlit-components` compatibility checks, explicit-theme native
+chrome forcing under the opposite OS, native Light/Dark reset, System mode
+following OS changes live, and picker/toggle System semantics). Run it with:
 
 ```bash
 cd src/stx/frontend && pnpm install   # once; provides playwright-core + axe-core
@@ -174,6 +176,7 @@ Useful selectors emitted by the kit:
 | `[data-stx-root][data-stx-kind="<kind>"][data-stx-key="_stx_<kind>_<key>"]` | one mounted component |
 | `[data-stx-error]` | kit error boundary or render failure |
 | `[data-stx-theme-picker-trigger]` | theme picker button |
+| `[data-stx-theme-option="system"]` | System row inside the open theme picker (visible only with an empty search on the All tab) |
 | `[data-stx-tab="<value>"]`, `[data-stx-step-button="<value>"]` | tab / stepper controls |
 | `[data-stx-datagrid]`, `[data-stx-toast]` | grid root / toast |
 | `[data-stx-kind]` count | every kind mounted (showcase/test fixture) |

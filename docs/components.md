@@ -86,8 +86,8 @@ fires a **trigger** event. What the real-browser suite verifies:
 
 | Interaction | Reruns |
 | --- | --- |
-| `theme_picker` / `theme_toggle` pick (without `on_change`) | 0 — client-side only |
-| `theme_picker` / `theme_toggle` pick **with** `on_change` | 1 (callback receives the new theme name) |
+| `theme_picker` / `theme_toggle` pick, System/OS-appearance changes (without `on_change`) | 0 — client-side only (includes native chrome sync) |
+| `theme_picker` / `theme_toggle` pick **with** `on_change` | 1 (callback receives the new preference: theme name or `"system"`) |
 | Open/close `dialog`, `alert_dialog`, `sheet`, `popover`, `dropdown_menu`, `command_palette` | 0 |
 | Confirm / cancel in `dialog` / `alert_dialog`; select in `dropdown_menu` / `command_palette` | 1 |
 | Type in `input` / `textarea` (default) | 0; 1 on blur or Enter (Ctrl/Cmd+Enter for textarea) |
@@ -289,10 +289,15 @@ stx.theme_picker(*, compact=False, on_change=None, key=None,
 ```
 
 Searchable picker for all 66 themes with DaisyUI / Curated / All filters.
-Switching is client-side and instant: **0 reruns** when `on_change` is omitted.
-With `on_change`, picking a theme fires the callback and reruns once; the
-wrapper returns the picked theme name on that run (`None` otherwise).
-`compact=True` hides the theme label on small screens.
+When the search box is empty and All is selected, an **Appearance** section
+adds a System row that follows the OS light/dark preference live for both
+`stx` components and native Streamlit chrome (67 option buttons when visible;
+the count and search placeholder still describe the 66 themes). Switching is
+client-side and instant: **0 reruns** when `on_change` is omitted. With
+`on_change`, picking a theme (or System) fires the callback and reruns once;
+the wrapper returns the picked preference (`"system"` or a theme name) on
+that run (`None` otherwise). `compact=True` hides the theme label on small
+screens.
 
 ### `theme_toggle`
 
@@ -302,8 +307,10 @@ stx.theme_toggle(*, label=None, storage_key=None, on_change=None, key=None,
 ```
 
 Light/dark toggle. Remembers the last light and last dark non-default theme
-picked (`<storage_key>:last-light` / `:last-dark` in `localStorage`). 0 reruns
-unless `on_change` is passed. See [theming.md](theming.md).
+picked (`<storage_key>:last-light` / `:last-dark` in `localStorage`). In
+System mode it switches to the explicit opposite of the currently resolved OS
+mode without writing those markers. 0 reruns unless `on_change` is passed.
+See [theming.md](theming.md).
 
 ## Disclosure and overlays (10)
 
@@ -829,8 +836,10 @@ stx.debug(*, expanded=True) -> dict
 - `setup()` is **optional**; see the README section on zero-call auto-mount.
   Call it before components when you use it. Returns
   `{"theme", "persist", "storage_key", "force", "effective_default"}` and stores
-  the config in `st.session_state["__stx_setup__"]`. Unknown theme names raise
-  `ValueError`.
+  the config in `st.session_state["__stx_setup__"]`. `theme` accepts one of the
+  66 theme names or the reserved selector `"system"` (case-insensitive, stored
+  as `"system"`) to follow the OS light/dark appearance live for both `stx`
+  and native Streamlit chrome. Unknown theme names raise `ValueError`.
 - `setup_state()` returns the stored config (`{"theme": None, "persist": True,
   "storage_key": "stx-theme"}` if `setup()` was never called).
 - `theme_names(...)` is a convenience wrapper over `stx.list_themes`.

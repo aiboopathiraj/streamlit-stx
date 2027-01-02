@@ -131,8 +131,9 @@ The frontend under `src/stx/frontend` is a Vite library build:
   (`themes: false`) and the generated theme CSS (`[data-stx-theme="…"]`
   variable blocks) imported in `src/styles.css`.
 - **`runtime-[hash].js`** — a dependency-free, CSS-free client runtime
-  (≈ 1.3 kB) that syncs the Python-requested theme with browser storage and
-  installs `window.stx`.
+  (≈ 7 kB) that syncs the Python-requested theme with browser storage,
+  installs `window.stx`, and drives the invisible native Streamlit chrome
+  override for System/explicit themes (`lib/nativeTheme.ts`).
 
 `scripts/build.mjs` builds the kit first (config in `vite.config.ts`) and
 then the runtime with a second inline Vite config. Both builds define
@@ -345,12 +346,27 @@ rerun counts for each interaction.
    payload and mounts the runtime with `{theme, force, persist, storageKey}`.
 2. The runtime writes `localStorage[<key>]` (or `sessionStorage` when
    `persist=False`), records `<key>:setup` when Python applies a theme, and
-   dispatches `stx:theme-change` on `window`.
-3. Each `ThemeProvider` resolves the stored value (else the payload's
-   `defaultTheme`) and sets `data-stx-theme` on its root; CSS variables scoped
-   to `[data-stx-theme="name"]` restyle the component instantly.
+   dispatches `stx:theme-change` on `window`. The stored value is the raw
+   preference: a bundled theme name or the reserved `"system"` selector.
+3. Each `ThemeProvider` resolves the stored preference (else the payload's
+   `defaultTheme`) to a bundled theme name: `"system"` maps to `"light"` or
+   `"dark"` from the OS `prefers-color-scheme` query and updates live when the
+   OS changes. It sets `data-stx-theme` to the resolved name on its root; CSS
+   variables scoped to `[data-stx-theme="name"]` restyle the component
+   instantly.
 4. `theme_picker` / `theme_toggle` / `window.stx.setTheme()` write storage
-   and dispatch the same event. No rerun, no network request.
+   and dispatch the same event. No rerun, no network request. The picker
+   offers 66 themes plus a conditional System row; the toggle from System
+   chooses the explicit opposite of the resolved OS mode.
+5. Native Streamlit chrome synchronisation (`lib/nativeTheme.ts` +
+   generated `themeModes.ts`): for an explicit theme, the runtime wraps
+   `window.matchMedia("(prefers-color-scheme: dark)")`, resets a previously
+   pinned native Light/Dark choice to System/Auto via Streamlit's hidden main
+   menu radio, dispatches `afterprint` so Streamlit re-themes itself, and
+   re-asserts on real OS changes. For `"system"` no override is installed and
+   native chrome follows the OS itself. A static `[theme]` config hides
+   Streamlit's radio and pins native chrome; see
+   [theming.md](theming.md#system-mode-and-native-streamlit-chrome).
 
 The runtime only overrides a client-side choice when the Python `theme`
 argument changed since the last setup-applied value (`<key>:setup`) or when
@@ -543,7 +559,7 @@ storage across page changes, and `st.session_state` is shared by all pages.
 [`mounting-and-multipage.md#multipage-apps`](mounting-and-multipage.md#multipage-apps)
 for the multipage layout, mounting snippets and Community Cloud URLs.
 
-## Typing and TypeScript surface (1.4.0)
+## Typing and TypeScript surface (1.4.0; current release 1.5.0)
 
 - `src/stx/py.typed` marks the Python package as PEP 561 typed; stable payload
   shapes are named in `stx/types.py` and re-exported as `stx.types` without
@@ -568,7 +584,9 @@ for the multipage layout, mounting snippets and Community Cloud URLs.
   raised if a future Streamlit renames them), the same storage Streamlit's
   own `routes=` uses.
 - No server-side theme switching beyond `setup(theme=...)` delivery and
-  native `config.toml` export.
+  native `config.toml` export. Native chrome sync is client-side and verified
+  on Streamlit 1.69.0; a static single `[theme]` config cannot be overridden
+  from the browser.
 - No published npm package, standalone React component library or supported
   way to patch/replace Streamlit's frontend shell with a TypeScript app; see
   the
@@ -578,6 +596,6 @@ for the multipage layout, mounting snippets and Community Cloud URLs.
   `examples/multipage/`), auth, database/admin tooling, tunnelling,
   mobile/desktop packaging, or scheduled jobs.
 - Published to PyPI as `streamlit-stx` (0.1.0, 0.1.1, 0.1.2, 0.1.3, 1.0.0,
-  1.1.0, 1.1.1, 1.1.2, 1.1.3, 1.2.0, 1.3.0 and 1.4.0; uploaded manually with
-  `twine`); no public custom-theme registration API in 1.4.0. No CI/CD
+  1.1.0, 1.1.1, 1.1.2, 1.1.3, 1.2.0, 1.3.0, 1.4.0 and 1.5.0; uploaded manually
+  with `twine`); no public custom-theme registration API in 1.5.0. No CI/CD
   workflow is included.

@@ -249,6 +249,35 @@ async function waitThemes(page, expected, desc) {
   }, desc || `all kit roots to use theme ${expected}`)
 }
 
+async function nativeIsDark(page) {
+  return page.evaluate(() => {
+    const match = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(getComputedStyle(document.body).backgroundColor)
+    if (!match) return null
+    const [r, g, b] = match.slice(1, 4).map(Number)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b < 128
+  })
+}
+
+async function waitNativeMode(page, dark, desc, timeout = 8000) {
+  return waitUntil(async () => (await nativeIsDark(page)) === dark, desc, timeout, 100)
+}
+
+async function nativeSelection(page) {
+  return page.evaluate(() => {
+    const raw = localStorage.getItem(`stActiveTheme-${location.pathname}-v2`)
+    if (raw === null) return null
+    try {
+      return JSON.parse(raw)
+    } catch {
+      return raw
+    }
+  })
+}
+
+async function nativeMenuVisible(page) {
+  return page.evaluate(() => document.querySelector('[data-testid="stMainMenuPopover"]') !== null)
+}
+
 const sameState = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 function chromeExecutable() {
@@ -401,6 +430,212 @@ try {
   })
 
   // -------------------------------------------------------------------------
+  // System / explicit theme behaviour against native Streamlit chrome
+  // -------------------------------------------------------------------------
+  await scenario("explicit light stx theme forces native chrome light under a dark OS, even when native was pinned Dark", async () => {
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 900 },
+      colorScheme: "dark",
+    })
+    const page = await context.newPage()
+    const errors = watchPage(page, "theme-force-light")
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        `stActiveTheme-${location.pathname}-v2`,
+        JSON.stringify("Dark"),
+      )
+    })
+    await page.goto(`${base}/?suite=interact`, { waitUntil: "domcontentloaded" })
+    await page.locator("[data-stx-theme-picker-trigger]").waitFor({ state: "visible", timeout: 25000 })
+    await waitThemes(page, "nord")
+    await waitState(page, (s) => s.runs === 1, "theme force light initial state")
+    await waitNativeMode(page, false, "native chrome forced light for explicit nord under dark OS")
+    await waitUntil(
+      async () => (await nativeSelection(page)) === "System",
+      "pinned native Dark selection to reset to System",
+    )
+    expect(!(await nativeMenuVisible(page)), "native main menu popover stayed open after the System reset")
+
+    // OS flips light then back to dark: the explicit stx theme must keep native light.
+    await page.emulateMedia({ colorScheme: "light" })
+    await sleep(400)
+    await waitNativeMode(page, false, "native chrome stays light after OS flips to light")
+    await page.emulateMedia({ colorScheme: "dark" })
+    await sleep(500)
+    await waitNativeMode(page, false, "native chrome stays light after OS flips back to dark")
+    await waitThemes(page, "nord")
+    await sleep(300)
+    expect((await readState(page)).runs === 1, "forced native theme sync caused a rerun")
+    expect(errors.length === 0, errors.join("\n"))
+    await context.close()
+  })
+
+  await scenario("explicit dark stx theme forces native chrome dark under a light OS and System follows OS live via window.stx", async () => {
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 900 },
+      colorScheme: "light",
+    })
+    const page = await context.newPage()
+    const errors = watchPage(page, "theme-force-dark")
+    await page.goto(`${base}/?suite=auto`, { waitUntil: "domcontentloaded" })
+    await page.locator("[data-stx-theme-picker-trigger]").waitFor({ state: "visible", timeout: 25000 })
+    await waitThemes(page, "light")
+    const before = await waitState(page, (s) => s.runs === 1, "theme force dark initial state")
+    await waitNativeMode(page, false, "default explicit light forces native light")
+
+    await page.locator("[data-stx-theme-picker-trigger]").click()
+    await page.locator("[data-stx-theme-search]").fill("dracula")
+    await waitUntil(
+      async () => (await page.locator("[data-stx-theme-option]").count()) === 1,
+      "theme search to filter to dracula",
+    )
+    await page.locator('[data-stx-theme-option="dracula"]').click()
+    await waitThemes(page, "dracula")
+    await waitNativeMode(page, true, "native chrome forced dark for explicit dracula under light OS")
+
+    // OS flips dark then back to light: explicit dracula must stay dark.
+    await page.emulateMedia({ colorScheme: "dark" })
+    await sleep(400)
+    await waitNativeMode(page, true, "native chrome stays dark after OS flips to dark")
+    await page.emulateMedia({ colorScheme: "light" })
+    await sleep(500)
+    await waitNativeMode(page, true, "native chrome stays dark after OS flips back to light")
+
+    // Reserved system selector via the JavaScript API follows the OS live.
+    await page.evaluate(() => window.stx.setTheme("system"))
+    await waitThemes(page, "light", "stx components follow OS light in system mode")
+    await waitNativeMode(page, false, "native chrome follows OS light in system mode")
+    await page.emulateMedia({ colorScheme: "dark" })
+    await waitThemes(page, "dark", "stx components follow OS dark in system mode")
+    await waitNativeMode(page, true, "native chrome follows OS dark in system mode")
+    await page.emulateMedia({ colorScheme: "light" })
+    await waitThemes(page, "light", "stx components follow OS light again in system mode")
+    await waitNativeMode(page, false, "native chrome follows OS light again in system mode")
+    expect(
+      (await page.evaluate(() => localStorage.getItem("stx-theme"))) === "system",
+      "system selector was not stored verbatim",
+    )
+    await sleep(400)
+    expect(sameState(before, await readState(page)), "theme and native syncing caused a rerun")
+    expect(errors.length === 0, errors.join("\n"))
+    await context.close()
+  })
+
+  await scenario("System picker row and toggle follow the OS live with 0 reruns", async () => {
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 900 },
+      colorScheme: "light",
+    })
+    const page = await context.newPage()
+    const errors = watchPage(page, "theme-system-ui")
+    await page.goto(`${base}/?suite=auto`, { waitUntil: "domcontentloaded" })
+    await page.locator("[data-stx-theme-picker-trigger]").waitFor({ state: "visible", timeout: 25000 })
+    await waitThemes(page, "light")
+    const before = await waitState(page, (s) => s.runs === 1, "theme system UI initial state")
+    const trigger = page.locator("[data-stx-theme-picker-trigger]")
+
+    await trigger.click()
+    await page.locator("[data-stx-theme-search]").waitFor({ state: "visible", timeout: 5000 })
+    expect(
+      (await page.locator("[data-stx-theme-option]").count()) === 67,
+      "picker should show 66 themes plus the System row",
+    )
+    const systemRow = page.locator('[data-stx-theme-option="system"]')
+    expect((await systemRow.getAttribute("aria-pressed")) === "false", "System row should start inactive")
+
+    // The System row is hidden while searching or filtering by source.
+    await page.locator("[data-stx-theme-search]").fill("dracula")
+    await waitUntil(
+      async () => (await page.locator("[data-stx-theme-option]").count()) === 1,
+      "theme search to hide the System row",
+    )
+    expect((await systemRow.count()) === 0, "System row should hide during search")
+    await page.locator("[data-stx-theme-search]").fill("")
+    await waitUntil(
+      async () => (await page.locator("[data-stx-theme-option]").count()) === 67,
+      "clearing search to restore the System row",
+    )
+    await page.locator('[data-stx-theme-source="curated"]').click()
+    expect((await systemRow.count()) === 0, "System row should hide on the Curated tab")
+    await page.locator('[data-stx-theme-source="all"]').click()
+    await waitUntil(async () => (await systemRow.count()) === 1, "All tab to restore the System row")
+
+    await systemRow.click()
+    await waitThemes(page, "light", "System resolves to light under a light OS")
+    await waitNativeMode(page, false, "native chrome light for System under light OS")
+    await waitUntil(async () => (await page.locator("[data-stx-theme-picker]").count()) === 0, "picker to close after System pick")
+    expect(
+      (await page.evaluate(() => localStorage.getItem("stx-theme"))) === "system",
+      "System preference was not stored verbatim",
+    )
+    expect(
+      (await trigger.getAttribute("aria-label")) === "Theme: System (Light). Change theme",
+      `unexpected System trigger label: ${await trigger.getAttribute("aria-label")}`,
+    )
+
+    // Reopen: the System row is the active choice, not the resolved light palette.
+    await trigger.click()
+    await page.locator("[data-stx-theme-search]").waitFor({ state: "visible", timeout: 5000 })
+    const activeRow = page.locator('[data-stx-theme-option="system"]')
+    expect((await activeRow.getAttribute("aria-pressed")) === "true", "System row should be active")
+    expect(
+      (await page.locator('[data-stx-theme-option="light"]').getAttribute("aria-pressed")) === "false",
+      "resolved light palette should not be marked active in System mode",
+    )
+    await page.keyboard.press("Escape")
+    await waitUntil(async () => (await page.locator("[data-stx-theme-picker]").count()) === 0, "picker to close with Escape")
+
+    // OS appearance changes update both stx and native chrome live with no rerun.
+    await page.emulateMedia({ colorScheme: "dark" })
+    await waitThemes(page, "dark", "System stx components follow OS dark")
+    await waitNativeMode(page, true, "native chrome follows OS dark in System mode")
+    expect(
+      (await trigger.getAttribute("aria-label")) === "Theme: System (Dark). Change theme",
+      "System trigger label did not update with the OS",
+    )
+    await page.emulateMedia({ colorScheme: "light" })
+    await waitThemes(page, "light", "System stx components follow OS light again")
+    await waitNativeMode(page, false, "native chrome follows OS light again in System mode")
+
+    // From System on a light OS, toggling chooses the explicit opposite (dark).
+    await page.locator("[data-stx-theme-toggle]").click()
+    await waitThemes(page, "dark", "toggle from System on light OS selects explicit dark")
+    await waitNativeMode(page, true, "explicit dark from toggle forces native dark")
+    expect(
+      (await page.evaluate(() => localStorage.getItem("stx-theme"))) === "dark",
+      "toggle from System did not store explicit dark",
+    )
+    expect(
+      await page.evaluate(
+        () =>
+          localStorage.getItem("stx-theme:last-light") === null &&
+          localStorage.getItem("stx-theme:last-dark") === null,
+      ),
+      "toggle from System should not write last-light/last-dark markers",
+    )
+
+    // From System on a dark OS, toggling chooses explicit light and forces native light.
+    await page.emulateMedia({ colorScheme: "dark" })
+    await trigger.click()
+    await page.locator("[data-stx-theme-search]").waitFor({ state: "visible", timeout: 5000 })
+    await page.locator('[data-stx-theme-option="system"]').click()
+    await waitThemes(page, "dark", "System resolves dark under a dark OS")
+    await page.locator("[data-stx-theme-toggle]").click()
+    await waitThemes(page, "light", "toggle from System on dark OS selects explicit light")
+    await waitNativeMode(page, false, "explicit light from toggle forces native light under dark OS")
+    expect(
+      (await page.evaluate(() => localStorage.getItem("stx-theme"))) === "light",
+      "toggle from System under dark OS did not store explicit light",
+    )
+
+    await sleep(400)
+    expect(sameState(before, await readState(page)), "System picker/toggle interactions caused a rerun")
+    expect(errors.length === 0, errors.join("\n"))
+    await page.screenshot({ path: path.join(artifactsDir, "theme-system.png"), fullPage: false })
+    await context.close()
+  })
+
+  // -------------------------------------------------------------------------
   // Interact suite (one page, shared Streamlit session)
   // -------------------------------------------------------------------------
   const interactContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
@@ -468,7 +703,7 @@ try {
     await page.screenshot({ path: path.join(artifactsDir, "interact-initial.png"), fullPage: false })
   })
 
-  await scenario("theme picker switches 66 themes client-side with exactly 0 reruns", async () => {
+  await scenario("theme picker switches 66 themes plus System client-side with exactly 0 reruns", async () => {
     expect(loaded, "page did not load")
     const before = await readState(page)
     const bgBefore = await page
@@ -483,7 +718,11 @@ try {
     await page.locator("[data-stx-theme-picker-trigger]").click()
     await page.locator("[data-stx-theme-picker]").waitFor({ state: "visible", timeout: 5000 })
     const optionCount = await page.locator("[data-stx-theme-option]").count()
-    expect(optionCount === 66, `expected 66 theme options, got ${optionCount}`)
+    expect(optionCount === 67, `expected 67 theme options (66 themes + System), got ${optionCount}`)
+    expect(
+      (await page.locator('[data-stx-theme-option="system"]').count()) === 1,
+      "System option missing from the theme picker",
+    )
     await page.locator("[data-stx-theme-search]").fill("dracula")
     await waitUntil(async () => (await page.locator("[data-stx-theme-option]").count()) === 1, "theme search to filter to 1 option")
     await page.locator('[data-stx-theme-option="dracula"]').click()
@@ -969,7 +1208,7 @@ try {
     expect(health.status === 200, `health status ${health.status}`)
     const body = await health.json()
     expect(body.status === "ok" && body.service === "streamlit-stx", `unexpected health body: ${JSON.stringify(body)}`)
-    expect(body.version === "1.4.0" && typeof body.streamlit === "string" && typeof body.uptime_seconds === "number", `unexpected health fields: ${JSON.stringify(body)}`)
+    expect(body.version === "1.5.0" && typeof body.streamlit === "string" && typeof body.uptime_seconds === "number", `unexpected health fields: ${JSON.stringify(body)}`)
     expect(health.headers.get("content-type")?.includes("application/json"), "health content-type not JSON")
     expect(health.headers.get("cache-control") === "no-store", `cache-control=${health.headers.get("cache-control")}`)
     expect(health.headers.get("x-content-type-options") === "nosniff", "missing nosniff on health")

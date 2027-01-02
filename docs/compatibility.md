@@ -4,28 +4,29 @@
 
 | Component | Supported | Verified locally in this repo | Notes |
 | --- | --- | --- | --- |
-| Python | ≥ 3.11 (3.11, 3.12, 3.13, 3.14) | 3.13.5 | `requires-python = ">=3.11"`. The 1.4.0 suite (260 tests) and E2E were executed on 3.13.5. Python 3.11.9 was last used for 0.1.x (the 1.1.2 release also ran the pytest suite on 3.11.9); Python 3.12/3.14 were not run and the repo has no CI workflow. |
-| Streamlit | ≥ 1.60 (`dependencies = ["streamlit>=1.60"]`) | 1.69.0 (1.67.0 and 1.60.0 last verified on 1.1.2) | Components V2 (`st.components.v2.component`) and `st.App` are required. 1.69.0 (1.4.0): 260 passed + clean `mypy src/stx` + full E2E (22/22, all 47 frontend kinds). On 1.1.2, 1.67.0 and 1.60.0 passed 228 tests with 3 skipped (the callable-entrypoint live tests, because upstream `st.App` only accepts callables from 1.69) and both `streamlit run examples/showcase_asgi.py` and `streamlit run examples/showcase_api.py` served all endpoints 200 with zero log errors; they were not re-run for 1.4.0. `stx.App` accepts a script path on 1.60+; callable `stx.App(page)` needs **1.69+**. |
+| Python | ≥ 3.11 (3.11, 3.12, 3.13, 3.14) | 3.13.5 | `requires-python = ">=3.11"`. The 1.5.0 suite (262 tests) and E2E were executed on 3.13.5. Python 3.11.9 was last used for 0.1.x (the 1.1.2 release also ran the pytest suite on 3.11.9); Python 3.12/3.14 were not run and the repo has no CI workflow. |
+| Streamlit | ≥ 1.60 (`dependencies = ["streamlit>=1.60"]`) | 1.69.0 (1.67.0 and 1.60.0 last verified on 1.1.2) | Components V2 (`st.components.v2.component`) and `st.App` are required. 1.69.0 (1.5.0): 262 passed + clean `mypy src/stx` + full E2E (25/25, all 47 frontend kinds, including native chrome forcing and System mode). Native chrome forcing relies on 1.69.0's `afterprint`/`prefers-color-scheme` listener and main-menu `data-testid` names; it was not verified on other Streamlit versions. On 1.1.2, 1.67.0 and 1.60.0 passed 228 tests with 3 skipped (the callable-entrypoint live tests, because upstream `st.App` only accepts callables from 1.69) and both `streamlit run examples/showcase_asgi.py` and `streamlit run examples/showcase_api.py` served all endpoints 200 with zero log errors; they were not re-run for 1.5.0. `stx.App` accepts a script path on 1.60+; callable `stx.App(page)` needs **1.69+**. |
 | Node.js (frontend dev only) | 24.x used | 24.22.3 | Not needed to use the kit — prebuilt assets and TypeScript declarations ship in the wheel. |
 | pnpm (frontend dev only) | 11.x used | 11.0.9 | Only for rebuilding `src/stx/frontend/dist/`. |
 | Python typing | PEP 561 (`py.typed`) | mypy 2.5.0 on Python 3.13.5 | `mypy src/stx` is clean; `stx.types` exposes `HealthPayload`, `ThemeRecord`, `SetupState`, etc. Consumer fixtures in `tests/typing/` are checked by `tests/test_typing.py`. `mypy` is in the `dev` extra, not a runtime dependency. |
 | TypeScript (optional) | TypeScript 5.x / `tsc` | frontend TypeScript pinned in `package.json` | `window-stx.d.ts` + `stx-client.ts` ship in the wheel and are copied with `stx typings`; `pnpm typecheck` checks positive/`@ts-expect-error` cases. No npm package is published. |
-| Browser | Chromium (E2E) + Safari 17.x-class WebKit | Chromium (Playwright "Chrome for Testing" build 1228); Playwright WebKit 17.4 (1.45.3) last verified on 1.1.2 | Full 22-scenario E2E runs in Chromium (1.4.0: all 47 frontend kinds mounted, including the styled loading-screen and extras-compatibility scenarios). WebKit 17.4 was last verified on 1.1.2 with a focused showcase smoke (44 kinds mounted, button commit, zero errors) on Streamlit 1.60.0, 1.67.0 and 1.69.0: plain `streamlit run` on 1.60.0 and 1.67.0 (1.69.0's plain shell fails without the polyfill), and both full-stack topologies (`api.mount("/", streamlit_app)`, and plain `st.App` + `stx.standard_middleware()` reverse with `streamlit_app.mount("/", api)`) with the polyfill on all three versions. Firefox and mobile browsers were not verified locally. |
+| Browser | Chromium (E2E) + Safari 17.x-class WebKit | Chromium (Playwright "Chrome for Testing" build 1228); Playwright WebKit 17.4 (1.45.3) last verified on 1.1.2 | Full 25-scenario E2E runs in Chromium (1.5.0: all 47 frontend kinds mounted, including styled loading-screen, extras-compatibility, explicit-theme native forcing and System-mode scenarios). WebKit 17.4 was last verified on 1.1.2 with a focused showcase smoke (44 kinds mounted, button commit, zero errors) on Streamlit 1.60.0, 1.67.0 and 1.69.0: plain `streamlit run` on 1.60.0 and 1.67.0 (1.69.0's plain shell fails without the polyfill), and both full-stack topologies (`api.mount("/", streamlit_app)`, and plain `st.App` + `stx.standard_middleware()` reverse with `streamlit_app.mount("/", api)`) with the polyfill on all three versions. Firefox and mobile browsers were not verified locally. |
 | OS | OS Independent | macOS 12.7.6 (x86_64) | Linux and Windows endpoints were not run locally. |
 
 There is **no CI/CD workflow** in this repository. Verification is manual on
 macOS 12.7.6 (see `docs/development.md` for the commands); the "Verified
-locally" column records what was actually executed while building 1.4.0:
+locally" column records what was actually executed while building 1.5.0:
 
 - Python 3.13.5 + Streamlit 1.69.0: `ruff` clean, `mypy src/stx` clean,
-  `pytest -q` (260 passed), frontend `pnpm typecheck`, `pnpm test` (209
-  passed), `pnpm build`, `node tests/e2e/run.mjs` (22/22 scenarios, all 47
-  frontend kinds), `python -m build`, `twine check`, and clean-venv installs
-  from wheel, sdist and PyPI (including `stx typings`).
+  `pytest -q` (262 passed), frontend `pnpm typecheck`, `pnpm test` (230
+  passed across 12 files), `pnpm build`, `node tests/e2e/run.mjs` (25/25
+  scenarios, all 47 frontend kinds), `cookbook/verify_recipes.py`,
+  `python -m build`, `twine check`, and clean-venv installs from wheel, sdist
+  and PyPI (including `stx typings`).
 - Python 3.13.5 + Streamlit 1.67.0 and 1.60.0: last run on 1.1.2 (`pytest -q`
   228 passed, 3 skipped — the three callable-entrypoint live tests, because
   upstream `st.App` lacks callables before 1.69; both `streamlit run` examples
-  served all endpoints 200 with zero log errors). **Not re-run for 1.4.0.**
+  served all endpoints 200 with zero log errors). **Not re-run for 1.5.0.**
 - Playwright WebKit 17.4 (1.45.3, with `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1`):
   last run on 1.1.2 — showcase smoke rendered all 44 kinds and committed a
   button click with zero console/page errors for plain `streamlit run` on
@@ -33,8 +34,8 @@ locally" column records what was actually executed while building 1.4.0:
   (`api.mount("/", streamlit_app)`; reverse `st.App` +
   `stx.standard_middleware()` with `streamlit_app.mount("/", api)`) on
   Streamlit 1.60.0, 1.67.0 and 1.69.0 (polyfill injected). **Not re-run for
-  1.4.0.**
-- Python 3.11/3.12/3.14, Linux and Windows were not run locally for 1.4.0.
+  1.5.0.**
+- Python 3.11/3.12/3.14, Linux and Windows were not run locally for 1.5.0.
 
 ## Runtime mode compatibility
 
@@ -82,7 +83,7 @@ prefix-aware Swagger UI recipe.
 - **Full stack, Streamlit parent:** make the main file a top-level
   `streamlit_app = st.App(...)` module that calls `streamlit_app.mount("/", api)`
   (see `examples/showcase_asgi.py`) and install the `[app]` extra
-  (`streamlit-stx[app]>=1.4.0`). `streamlit run` auto-detects `st.App` and
+  (`streamlit-stx[app]>=1.5.0`). `streamlit run` auto-detects `st.App` and
   serves it with uvicorn in-process: Streamlit keeps `/` and its internals,
   FastAPI serves `/api/*` and `/docs`, and `stx.standard_routes()` /
   `stx.standard_middleware()` supply `/healthz`, security headers and the
@@ -94,7 +95,7 @@ prefix-aware Swagger UI recipe.
   `/~/+/docs` on Community Cloud (the manual prefix-aware recipe in
   [`community-cloud.md`](community-cloud.md) is only needed for custom docs
   HTML). Verified locally with simulated `/~/+/` proxy tests; the live Cloud
-  deploy was not re-verified for 1.4.0.
+  deploy was not re-verified for 1.5.0.
 - **Full stack, FastAPI parent:** make the main file a top-level
   `api = FastAPI(...)` module that calls `api.mount("/", streamlit_app)` (see
   `examples/showcase_api.py`) and install the `[app]` extra. `streamlit run`
@@ -254,9 +255,19 @@ It fills missing `Iterator.prototype` helpers (`toArray`, `toSorted`, `map`,
   storage per tab simply won't sync across tabs.
 - Browser storage is per origin (scheme + host + port). All apps on the same
   origin share `stx-theme` unless they pass distinct `storage_key` values.
-- System `prefers-color-scheme` is not consulted; the default theme is
-  `"light"` until a user picks a theme or the script calls
-  `stx.setup(theme=...)`.
+- Theme mode is `"system"` when selected via `stx.setup(theme="system")`, the
+  picker's System row, `window.stx.setTheme("system")` or the toggle; it then
+  follows OS `prefers-color-scheme` live for both `stx` components and native
+  Streamlit chrome. Explicit themes force both to that theme's light/dark mode
+  regardless of the OS. The first-visit default remains explicit `"light"`.
+- Native chrome forcing (`lib/nativeTheme.ts`) wraps `window.matchMedia` and
+  resets a pinned native Light/Dark selection through Streamlit's main-menu
+  radio. It was verified on Streamlit 1.69.0 in Chromium; other Streamlit
+  versions may need the reset selector updated. A static `.streamlit/config.toml`
+  with a single `[theme]` block (`base = "light"` or `"dark"`) hides that radio
+  and pins native chrome, so runtime sync cannot override it (use no `[theme]`
+  config or dual `[theme.light]`/`[theme.dark]` blocks). A previously pinned
+  native selection may paint briefly before the hidden reset corrects it.
 - The E2E suite disables axe-core's `color-contrast` and `region` rules; see
   [capabilities-and-limitations.md](capabilities-and-limitations.md).
 
@@ -274,7 +285,7 @@ SPA while keeping FastAPI + PyO3 Rust is covered in the
 - Built with `setuptools>=77` and `wheel`; verified with `python -m build`
   (sdist + wheel) and `twine check`. Published to PyPI as `streamlit-stx`
   (0.1.0, 0.1.1, 0.1.2, 0.1.3, 1.0.0, 1.1.0, 1.1.1, 1.1.2, 1.1.3, 1.2.0,
-  1.3.0 and 1.4.0), uploaded manually with `twine`.
+  1.3.0, 1.4.0 and 1.5.0), uploaded manually with `twine`.
 - `src/streamlit_stx.py` is installed as a top-level module shim, and
   `src/stx` is the package. The console script is `stx` (`stx.cli:main`);
   `python -m stx` works too.
@@ -286,6 +297,6 @@ SPA while keeping FastAPI + PyO3 Rust is covered in the
   otherwise pip resolves `streamlit>=1.60`.
 - `stx.App` itself imports Starlette (installed with Streamlit). FastAPI is
   only needed for the FastAPI mounting examples (`pip install
-  "streamlit-stx[app]>=1.4.0"`), though when FastAPI is installed `import stx`
+  "streamlit-stx[app]>=1.5.0"`), though when FastAPI is installed `import stx`
   imports it eagerly to patch `FastAPI.mount` for automatic
   `CloudProxyMiddleware` wiring (see [`benchmarks.md`](benchmarks.md)).

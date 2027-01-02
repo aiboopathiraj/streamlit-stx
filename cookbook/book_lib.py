@@ -39,7 +39,7 @@ RECIPES = CB / "recipes"
 SCREENSHOTS = CB / "screenshots"
 FIGURES = CB / "rendered" / "figures"
 
-EDITION = "1.4.0"
+EDITION = "1.5.0"
 PAGES: list[dict] = []
 
 YOUTUBE = "https://youtu.be/y-g38hxzCmk"
@@ -433,7 +433,7 @@ def assemble_html(css_text: str) -> str:
         "<title>The streamlit-stx Cookbook</title>"
         '<meta name="author" content="boopathiraj">'
         '<meta name="description" content="14 tested recipes for polished, minimal-rerun '
-        'Streamlit apps with streamlit-stx 1.4.0">'
+        'Streamlit apps with streamlit-stx 1.5.0">'
         f"<style>{css_text}\n{pygments_css('.code-body')}</style>"
         "</head><body>"
         f"{sheets}"
@@ -531,9 +531,9 @@ def page_start() -> None:
   <h1 class="start-title">Small kit.<br><em>Serious polish.</em></h1>
   <p class="start-copy"><strong>streamlit-stx</strong> (import <code class="inline">stx</code>) is a standalone
     extension for Streamlit 1.60+ that adds a complete design system using only Streamlit's
-    public APIs: 66 switchable themes, 44 component functions with
+    public APIs: 66 switchable themes plus live System mode, 44 component functions with
     <code class="inline">extra-streamlit-components</code> parity, a styled HTML+CSS loading screen, a tiny auto-mounting client
-    runtime, and a minimal-rerun interaction model.</p>
+    runtime, live System theming with native chrome sync, and a minimal-rerun interaction model.</p>
   <p class="start-copy">This cookbook is the field guide. Every recipe is a runnable script
     (or small app) that was verified with Streamlit's <code class="inline">AppTest</code> and,
     where it matters, a live Chromium session. You get the code, the result, and the honest
@@ -606,7 +606,7 @@ def page_start() -> None:
 def page_model() -> None:
     flow_cards = [
         ("01", "Import", "A normal Python import. No provider, no wrapper app, no config file."),
-        ("02", "First stx call", "Auto-mounts the ≈1.3 kB client runtime once per script run and passes theme config."),
+        ("02", "First stx call", "Auto-mounts the ≈7 kB client runtime once per script run and passes theme config."),
         ("03", "Render", "Each call is a regular Components V2 element carrying its props, state and callbacks."),
         ("04", "Commit", "Only values or triggers that need Python cross back — one rerun, then a fresh return value."),
     ]
@@ -691,7 +691,7 @@ def page_model() -> None:
             "What stx adds",
             bullets(
                 [
-                    "A 66-palette theme registry compiled into CSS variables, plus the picker, toggle and CLI export.",
+                    "A 66-palette theme registry in CSS variables, plus System mode, picker, toggle and CLI export.",
                     "44 component functions (46 public UI functions) built on Radix, TanStack Table and Tailwind / DaisyUI, plus Router, CookieManager, TabBar, StepperBar and BouncingImage parity.",
                     "A tiny client runtime: localStorage / sessionStorage, <code class=\"inline\">window.stx</code>, zero-call auto-mount and a styled HTML+CSS loading screen.",
                 ],
@@ -801,7 +801,7 @@ def page_theme_gallery() -> None:
     tiles = "".join(_swatch(t) for t in curated)
     tiles += (
         '<div class="swatch-note"><b>66 themes total</b>'
-        "<span>43 light · 23 dark. Switch any time: picker, toggle, or window.stx.setTheme(name).</span></div>"
+        "<span>43 light · 23 dark. Switch any time: picker (+ System), toggle, or window.stx.setTheme(name).</span></div>"
     )
     head2 = f"""
 <div class="gallery-head">
@@ -816,8 +816,8 @@ def page_theme_gallery() -> None:
 """
     foot2 = """
 <div class="gallery-foot">
-  <span><b>Two ways to switch:</b> <code class="inline">stx.theme_picker()</code> for browsing 66 swatches, or
-    <code class="inline">stx.theme_toggle()</code> for a one-click light/dark flip that remembers your last palette.</span>
+  <span><b>Two ways to switch:</b> <code class="inline">stx.theme_picker()</code> for 66 swatches plus
+    System, or <code class="inline">stx.theme_toggle()</code> for a one-click light/dark flip that remembers your last palette.</span>
   <div class="gf-chips">""" + chips(["0 reruns", "localStorage", "searchable", "filters"], "lime-chip") + """</div>
 </div>
 """
@@ -943,13 +943,13 @@ def page_components() -> None:
 
 def page_verified() -> None:
     verified_items = [
-        "<strong>Python tests</strong> — 260 passed on Python 3.13.5 / Streamlit 1.69.0; <code class=\"inline\">mypy src/stx</code> clean; 1.67.0/1.60.0 last checked on 1.1.2 (228 passed, 3 skipped), not re-run for 1.4.0.",
-        "<strong>Frontend</strong> — 209 Vitest tests across 11 files; <code class=\"inline\">pnpm typecheck</code> clean (incl. <code class=\"inline\">window.stx</code> checks); build reproducible.",
-        "<strong>Real-browser E2E</strong> — 22/22 Playwright scenarios in Chromium on macOS 12.7.6 (x86_64): all 47 frontend kinds, the styled HTML+CSS boot loader with separately delayed CSS/JS, extras compatibility (Router, CookieManager, TabBar, StepperBar, BouncingImage), theme switching with 0 reruns, persistence, rerun counts, FilterBar, client/server DataGrid, toast lifecycle, zero-call auto-mount, axe structural scan, <code class=\"inline\">stx.App</code>, both FastAPI mount topologies and multipage navigation. WebKit 17.4 showcase smokes last run on 1.1.2 (44 kinds), not re-run for 1.4.0.",
-        "<strong>Packaging</strong> — wheel + sdist inspected, <code class=\"inline\">twine check</code> passes, clean-venv installs tested; PyPI 1.4.0 installed and checked (incl. <code class=\"inline\">stx typings</code>).",
+        "<strong>Python tests</strong> — 262 passed on Python 3.13.5 / Streamlit 1.69.0; <code class=\"inline\">mypy src/stx</code> clean; 1.67.0/1.60.0 last checked on 1.1.2 (228 passed, 3 skipped), not 1.5.0.",
+        "<strong>Frontend</strong> — 230 Vitest across 12 files; <code class=\"inline\">pnpm typecheck</code> clean (incl. <code class=\"inline\">window.stx</code>); build reproducible; System/native tests.",
+        "<strong>Real-browser E2E</strong> — 25/25 Playwright scenarios in Chromium on macOS 12.7.6 (x86_64): all 47 frontend kinds, styled HTML+CSS loader with delayed CSS/JS, extras compatibility, explicit-theme native forcing over the OS (incl. pinned-native reset and OS changes), live System mode, picker/toggle System semantics, 0-rerun theme switching, persistence, rerun counts, FilterBar, client/server DataGrid, toast lifecycle, zero-call auto-mount, axe scan, <code class=\"inline\">stx.App</code>, both FastAPI topologies and multipage navigation. WebKit 17.4 smokes last on 1.1.2 (44 kinds), not 1.5.0.",
+        "<strong>Packaging</strong> — wheel + sdist inspected, <code class=\"inline\">twine check</code> passes, clean-venv installs tested; PyPI 1.5.0 installed and checked (incl. <code class=\"inline\">stx typings</code>).",
     ]
     not_items = [
-        "<strong>Other runtimes</strong> — Python 3.12 / 3.14 and Streamlit versions other than 1.69.0 were not run for 1.4.0 (1.67.0/1.60.0 last verified on 1.1.2); there is no CI matrix. Only macOS 12.7.6 was used locally.",
+        "<strong>Other runtimes</strong> — Python 3.12 / 3.14 and Streamlit versions other than 1.69.0 were not run for 1.5.0 (1.67.0/1.60.0 last verified on 1.1.2); there is no CI matrix. Only macOS 12.7.6 was used locally.",
         "<strong>Other desktops and browsers</strong> — Windows, Linux desktops, Firefox and mobile are untested (the E2E script includes Linux Chrome paths, but only macOS was run). WebKit 17.4 passed focused showcase smokes only (last run on 1.1.2), not the full E2E suite.",
         "<strong>Accessibility</strong> — no screen-reader testing or full WCAG conformance claim. The axe scan is structural, with <code class=\"inline\">color-contrast</code> and <code class=\"inline\">region</code> disabled; some muted theme tokens sit below 4.5:1 (e.g. Nord <code class=\"inline\">#6d727c</code> ≈ 3.96–4.19:1).",
         "<strong>Production &amp; SaaS</strong> — no multi-user load, soak or scaling tests; no accounts, billing, multi-tenancy, RBAC or compliance packages. A customer-facing commercial SaaS needs a standalone TypeScript SPA/PWA + FastAPI (docs/typescript.md).",
@@ -958,7 +958,7 @@ def page_verified() -> None:
         ("01", "Callable stx.App needs 1.69+", "The <code class=\"inline\">stx.App(page)</code> callable form needs Streamlit 1.69+. On 1.60–1.68 pass a script path: <code class=\"inline\">stx.App(\"app.py\")</code>."),
         ("02", "stx.App is not AST-detected", "<code class=\"inline\">streamlit run</code> recognises top-level <code class=\"inline\">st.App(...)</code> and <code class=\"inline\">FastAPI(...)</code>, not <code class=\"inline\">stx.App(...)</code>. For a Streamlit-parent mount, wrap the page in plain <code class=\"inline\">st.App(...)</code> plus <code class=\"inline\">stx.standard_routes()</code> / <code class=\"inline\">standard_middleware()</code>; otherwise run <code class=\"inline\">python app.py</code> or <code class=\"inline\">uvicorn module:app</code>."),
         ("03", "Pages live in app_pages/", "Use <code class=\"inline\">app_pages/</code>, not <code class=\"inline\">pages/</code> (which triggers Streamlit's legacy auto-discovery). Give each <code class=\"inline\">st.Page</code> a unique <code class=\"inline\">url_path</code>."),
-        ("04", "Native chrome is separate", "stx styles its own components. For dark stx themes, also set Streamlit's native base (export <code class=\"inline\">config.toml</code> or set the base) so headings and native widgets match."),
+        ("04", "Native chrome syncs", "Explicit stx themes force native Streamlit chrome light/dark over the OS; System follows the OS live. A static single <code class=\"inline\">[theme]</code> config block pins native chrome, so leave it unset or use dual light/dark blocks. Verified on 1.69.0."),
         ("05", "Community Cloud prefixes /~/+/", "Community Cloud serves the app under <code class=\"inline\">/~/+/</code>, so its Swagger UI is <code class=\"inline\">/~/+/docs</code>, never root <code class=\"inline\">/docs</code>. Since 1.2.0 both mount topologies attach <code class=\"inline\">CloudProxyMiddleware</code> automatically, so stock docs/OAuth2 work there."),
     ]
     gtk_html = "".join(
@@ -969,7 +969,7 @@ def page_verified() -> None:
 <div class="recipe-head" style="margin-bottom:3.5mm">
   <div class="kicker-row">
     <div class="kicker"><span class="k-num">F4</span>FIELD NOTE · VERIFIED & LIMITS</div>
-    {pills(("Checked 1 Jan 2027", "rn"), ("Honest by default", "rn"))}
+    {pills(("Checked 2 Jan 2027", "rn"), ("Honest by default", "rn"))}
   </div>
   <h1 class="recipe-title">Verified, <em>and honestly not.</em></h1>
   <p class="lead">A cookbook is only useful if you can trust what is inside it. Here is exactly what was

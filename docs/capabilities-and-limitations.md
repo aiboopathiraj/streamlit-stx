@@ -1,6 +1,6 @@
 # Capabilities and limitations
 
-This page is the honest inventory: what `streamlit-stx` 1.4.0 does, how it was
+This page is the honest inventory: what `streamlit-stx` 1.5.0 does, how it was
 verified, and what it deliberately does **not** do.
 
 ## Capabilities
@@ -57,7 +57,8 @@ separately to verify this.
 
 ### Minimal-rerun behaviour (verified in Chromium)
 
-- Theme picker/toggle switching: **0 reruns** (without `on_change`).
+- Theme picker/toggle switching and System/OS-appearance changes: **0 reruns**
+  (without `on_change`).
 - Opening/closing dialogs, alert dialogs, sheets, popovers, dropdown menus and
   the command palette: **0 reruns** until confirm/cancel/select.
 - Typing in inputs/textareas: **0 reruns** until blur/Enter commit.
@@ -75,15 +76,31 @@ separately to verify this.
 
 - 66 bundled palettes (35 DaisyUI built-ins + 31 curated; 43 light, 23 dark),
   generated from tokens into scoped CSS variables.
+- **System mode (`"system"`, new in 1.5.0)**: the reserved selector is accepted
+  by `stx.setup(theme="system")`, `window.stx.setTheme("system")`, the picker's
+  System row and the toggle, and stored verbatim. It follows the OS
+  `prefers-color-scheme` live, resolving to the bundled `light`/`dark` theme
+  for `stx` components and letting native Streamlit chrome follow the OS too.
+- **Explicit-theme native chrome sync (new in 1.5.0)**: any of the 66 explicit
+  themes forces both `stx` components and native Streamlit chrome (sidebar,
+  headings, native widgets) to that palette's light/dark mode regardless of the
+  OS setting. A previously pinned native Light/Dark selection is reset to
+  System/Auto invisibly via Streamlit's own main menu; the explicit mode is
+  re-asserted on OS changes. Works with no `[theme]` config or dual
+  `[theme.light]`/`[theme.dark]` config; a single static `[theme]` block pins
+  native chrome and cannot be overridden (documented limitation).
 - Client-side switching without reruns or network requests, persisted in
   `localStorage` (or `sessionStorage`), cross-tab sync via `storage` events,
   `window.stx` JS helpers and an `stx:theme-change` DOM event.
 - `stx.setup(theme=..., persist=..., storage_key=..., force=...)` with
   change-detection so a user's client-side pick survives reruns and reloads
   unless the Python argument changes or `force=True`.
+- Theme picker with 66 themes plus a System row (67 option buttons when visible;
+  search placeholder still "Search 66 themes…") and a System-aware light/dark
+  toggle (from System it picks the explicit opposite of the resolved OS mode).
 - Native Streamlit theme export to `.streamlit/config.toml` via
-  `stx theme export`, plus a theme CLI (`list`, `show`, `export`, `count`) and
-  `stx info`.
+  `stx theme export` (static palette; not used by the live sync), plus a theme
+  CLI (`list`, `show`, `export`, `count`) and `stx info`.
 
 ### Zero-call runtime auto-mount
 
@@ -142,7 +159,7 @@ separately to verify this.
   persistent client theme, optional FastAPI mount). `stx` provides no separate
   multipage wrapper; pages are ordinary Streamlit scripts.
 
-### Typing and TypeScript (1.4.0)
+### Typing and TypeScript (1.4.0; current release 1.5.0)
 
 - The wheel and sdist ship `stx/py.typed`, so mypy and pyright consume the
   inline annotations. Stable payload shapes are named in `stx.types`:
@@ -168,18 +185,19 @@ separately to verify this.
 
 - One wheel/sdist with prebuilt frontend assets; users need no Node.js.
 - Published on PyPI as `streamlit-stx` (0.1.0, 0.1.1, 0.1.2, 0.1.3, 1.0.0,
-  1.1.0, 1.1.1, 1.1.2, 1.1.3, 1.2.0, 1.3.0 and 1.4.0). Releases are uploaded
-  manually with `twine`; the repository includes no CI/CD workflow.
+  1.1.0, 1.1.1, 1.1.2, 1.1.3, 1.2.0, 1.3.0, 1.4.0 and 1.5.0). Releases are
+  uploaded manually with `twine`; the repository includes no CI/CD workflow.
 - `stx info` checks the wheel's asset manifest and warns when the unrelated
   PyPI distribution `stx` (STX Language) is installed alongside this package.
 - `stx` console script and `python -m stx`; `import streamlit_stx` works as
   an alias of `import stx`.
-- 260 Python tests on Python 3.13.5 / Streamlit 1.69.0 (228 + 3 skipped on
-  Streamlit 1.67.0/1.60.0 was last checked on 1.1.2, not re-run for 1.4.0),
-  209 frontend tests in 11 files (Vitest + Testing Library), a clean
-  `mypy src/stx`, and a 22-scenario Playwright Chromium E2E suite covering all
-  47 frontend kinds. Focused WebKit 17.4 showcase smokes were last run on
-  1.1.2 (44 kinds).
+- 262 Python tests on Python 3.13.5 / Streamlit 1.69.0 (228 + 3 skipped on
+  Streamlit 1.67.0/1.60.0 was last checked on 1.1.2, not re-run for 1.5.0),
+  230 frontend tests in 12 files (Vitest + Testing Library), a clean
+  `mypy src/stx`, and a 25-scenario Playwright Chromium E2E suite covering all
+  47 frontend kinds, including System mode and explicit-theme native chrome
+  forcing. Focused WebKit 17.4 showcase smokes were last run on 1.1.2
+  (44 kinds).
 
 ## Limitations
 
@@ -314,14 +332,25 @@ stores per-run state as attributes on that context object, keyed by a token of
 
 ### Theming limits
 
-- No public custom-theme registration API in 1.0 — themes are compiled into
-  the bundle at build time (extend `scripts/generate_themes.py` and rebuild).
-- Native Streamlit chrome (sidebar, headings, native widgets) is governed by
-  Streamlit's own theme. `stx theme export` writes a static `[theme]` config
-  for it; native chrome does not follow client-side switching, and Streamlit
-  must be restarted after `config.toml` changes.
-- No automatic OS `prefers-color-scheme` switching; default is `"light"` until
-  a user picks a theme or Python calls `setup(theme=...)`.
+- No public custom-theme registration API — themes are compiled into the
+  bundle at build time (extend `scripts/generate_themes.py` and rebuild).
+- **Static native `[theme]` config pins native chrome.** A single `.streamlit/
+  config.toml` `[theme]` block with `base = "light"` or `base = "dark"` hides
+  Streamlit's theme radio and applies that palette unconditionally, so the
+  runtime cannot override it; native chrome can then disagree with an explicit
+  `stx` theme. Leave `[theme]` unset or use dual `[theme.light]` /
+  `[theme.dark]` blocks for live `stx`-driven theming. `stx theme export`
+  writes the static single-theme form and requires a Streamlit restart.
+- **Native forcing depends on Streamlit 1.69.0 internals.** It uses Streamlit's
+  native `afterprint`/`prefers-color-scheme` listener and main-menu
+  `data-testid` names to reset a previously pinned Light/Dark selection.
+  Verified in Chromium on 1.69.0; other Streamlit versions may need the reset
+  selector updated (forcing still works whenever native starts in
+  System/Auto). A prior pinned native paint may flash briefly before the
+  hidden reset completes (~150 ms).
+- **System mode is opt-in; explicit themes win.** The first-visit default is
+  still explicit `"light"`; use `stx.setup(theme="system")`, the picker's
+  System row or `window.stx.setTheme("system")` to follow the OS live.
 - Browser storage is per origin. Apps sharing an origin share `stx-theme`
   unless they use distinct `storage_key` values.
 - oklch tokens are converted to sRGB hex for native config export, so exported
@@ -347,15 +376,16 @@ stores per-run state as attributes on that context object, keyed by a token of
 
 ### Performance and footprint
 
-- All 47 frontend kinds ship in one `kit` bundle: 850,718 B raw / 208,279 B
-  gzip-9, plus 309,723 B raw / 36,408 B gzip-9 CSS served locally by
+- All 47 frontend kinds ship in one `kit` bundle: 859,377 B raw / 210,675 B
+  gzip-9, plus 309,752 B raw / 36,413 B gzip-9 CSS served locally by
   Streamlit. There is no per-component code splitting; the first page load
-  fetches the full bundle. The runtime bundle is 1,271 B raw / 584 B gzip-9.
+  fetches the full bundle. The runtime bundle is 6,970 B raw / 2,434 B gzip-9
+  (it grew from ≈ 1.3 kB in 1.4.0 to carry native theme synchronisation).
 - When FastAPI is installed, `import stx` imports it eagerly (to patch
   `FastAPI.mount` for automatic `CloudProxyMiddleware` wiring), which added
   ~497 ms to import time in the 1.3.0 benchmark run (1425 ms vs 929 ms for
   `import streamlit` alone on a loaded machine). Without FastAPI installed the
-  import is skipped. This code path is unchanged in 1.4.0.
+  import is skipped. This code path is unchanged in 1.5.0.
 - `scripts/benchmark.py` measures Python import time, theme helpers and
   AppTest script-run wall time. Browser paint, interaction latency, memory and
   multi-user load were **not** benchmarked. See [benchmarks.md](benchmarks.md).
@@ -363,13 +393,14 @@ stores per-run state as attributes on that context object, keyed by a token of
 ### Platform and version coverage
 
 - Verified locally on macOS 12.7.6 (x86_64), Python 3.13.5 with Streamlit
-  1.69.0 (260 pytest tests + clean `mypy src/stx` + full Chromium E2E, all 47
-  frontend kinds). Node 24.22.3, pnpm 11.0.9 and Chromium via Playwright 1.66
-  were used for the frontend/E2E checks. Streamlit 1.67.0 and 1.60.0 (228
-  passed + 3 callable-entrypoint tests skipped; both `streamlit run` examples
-  serving all endpoints 200 with zero log errors) and Playwright WebKit 17.4
-  smokes (44 kinds) were last verified on 1.1.2 and were **not** re-run for
-  1.4.0.
+  1.69.0 (262 pytest tests + clean `mypy src/stx` + 230 Vitest tests in 12
+  files + 25/25 Chromium E2E scenarios covering all 47 frontend kinds,
+  including native chrome forcing and System mode). Node 24.22.3, pnpm 11.0.9
+  and Chromium via Playwright 1.66 were used for the frontend/E2E checks.
+  Streamlit 1.67.0 and 1.60.0 (228 passed + 3 callable-entrypoint tests
+  skipped; both `streamlit run` examples serving all endpoints 200 with zero
+  log errors) and Playwright WebKit 17.4 smokes (44 kinds) were last verified
+  on 1.1.2 and were **not** re-run for 1.5.0.
 - WebKit 17.4 (1.45.3) passed focused showcase smokes on 1.1.2 (all 44 kinds
   mounted and a button click committed): plain `streamlit run` on Streamlit
   1.60.0 and 1.67.0, and both full-stack topologies (FastAPI-mounted `stx.App`;
@@ -381,7 +412,7 @@ stores per-run state as attributes on that context object, keyed by a token of
   and keeps the stored theme (verified in Chromium on 1.69.0; client-side
   navigation produces no such probes).
 - Python 3.12, 3.14 and Streamlit versions other than 1.69.0 were **not run
-  locally** with 1.4.0 (1.60.0/1.67.0 were last run on 1.1.2); there is no
+  locally** with 1.5.0 (1.60.0/1.67.0 were last run on 1.1.2); there is no
   CI/CD workflow in the repository.
 - Firefox, mobile browsers, Linux and Windows were not tested locally. WebKit
   17.4 was only exercised by the focused showcase smoke, not by the full E2E
@@ -425,11 +456,13 @@ path.
   a separate project against your FastAPI backend (see the
   [migration path](product-scale-fastapi.md#maximum-reuse-migration-mvp-to-typescript-spa)).
 - CI/CD automation: tests and PyPI uploads are run manually.
-- Version 1.0.0 was the first stable release; 1.4.0 is the current stable
+- Version 1.0.0 was the first stable release; 1.5.0 is the current stable
   release. 1.1.1 predates `.mount()` (depend on `>=1.1.2` for it); 1.2.0 added
   automatic `CloudProxyMiddleware` and `/~/+/docs` support (depend on
   `>=1.2.0` for it); 1.3.0 added `stx.stepper`, full
   `extra-streamlit-components` parity, the styled loading screen and the `stx
-  info` collision guard; 1.4.0 adds PEP 561 typing, `stx.types`, ambient
-  TypeScript declarations, `stx typings` and the TypeScript guide. Pre-1.0
-  releases (0.1.0–0.1.3) were beta and are kept in the changelog for history.
+  info` collision guard; 1.4.0 added PEP 561 typing, `stx.types`, ambient
+  TypeScript declarations, `stx typings` and the TypeScript guide; 1.5.0 adds
+  the live System theme selector and explicit-theme native Streamlit chrome
+  sync. Pre-1.0 releases (0.1.0–0.1.3) were beta and are kept in the changelog
+  for history.

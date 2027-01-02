@@ -22,16 +22,25 @@ type StxSetThemeOptions = {
 }
 
 type StxThemeChangeDetail = {
-  /** The newly selected bundled theme name (for example `"nord"`). */
+  /**
+   * The newly selected bundled theme name (for example `"nord"`) or the
+   * reserved `"system"` selector that follows the OS appearance live.
+   */
   readonly theme: string
 }
 
 type StxGlobal = {
-  /** Package version of the mounted runtime (for example `"1.4.0"`). */
+  /** Package version of the mounted runtime (for example `"1.5.0"`). */
   readonly version: string
-  /** Return the currently stored theme name, or `null` when none is stored. */
+  /**
+   * Return the currently stored preference (`"nord"` or `"system"`), or
+   * `null` when none is stored.
+   */
   readonly getTheme: () => string | null
-  /** Switch the theme client-side (no Streamlit rerun, no network request). */
+  /**
+   * Switch the theme client-side (no Streamlit rerun, no network request).
+   * Pass `"system"` to follow the OS light/dark appearance live.
+   */
   readonly setTheme: (name: string, options?: StxSetThemeOptions) => void
 }
 

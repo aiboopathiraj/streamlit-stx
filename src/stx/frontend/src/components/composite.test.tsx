@@ -1,7 +1,16 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { resetNativeThemeForTests } from "@/lib/nativeTheme"
 import { q, renderKit } from "@/test/helpers"
+import { installMatchMedia, restoreMatchMedia } from "@/test/media"
+
+const ORIGINAL_MATCH_MEDIA = window.matchMedia
+
+afterEach(() => {
+  resetNativeThemeForTests()
+  restoreMatchMedia(ORIGINAL_MATCH_MEDIA)
+})
 
 describe("ThemePickerKit", () => {
   it("switches theme client-side, persists it, and emits change only when registered", async () => {
@@ -42,6 +51,68 @@ describe("ThemePickerKit", () => {
     await user.click(option)
     expect(window.localStorage.getItem("stx-theme")).toBe("dracula")
     expect(setTriggerValue).not.toHaveBeenCalled()
+  })
+
+  it("offers a System option that follows the OS live and stores the raw preference", async () => {
+    const media = installMatchMedia(true)
+    const user = userEvent.setup()
+    const { container, setTriggerValue } = renderKit("theme_picker", {
+      events: ["change"],
+      theme: { defaultTheme: "light", storageKey: "stx-theme" },
+    })
+    await user.click(q(container, "[data-stx-theme-picker-trigger]"))
+    await waitFor(() => expect(document.querySelector("[data-stx-theme-search]")).not.toBeNull())
+    expect(document.querySelectorAll("[data-stx-theme-option]")).toHaveLength(67)
+    const system = document.querySelector<HTMLButtonElement>('[data-stx-theme-option="system"]')!
+    expect(system).toHaveAttribute("aria-pressed", "false")
+    await user.click(system)
+
+    expect(window.localStorage.getItem("stx-theme")).toBe("system")
+    expect(container.querySelector("[data-stx-root]")?.getAttribute("data-stx-theme")).toBe("dark")
+    expect(setTriggerValue).toHaveBeenCalledWith("change", "system")
+    const trigger = q(container, "[data-stx-theme-picker-trigger]")
+    expect(trigger).toHaveTextContent("System")
+    expect(trigger).toHaveAttribute("aria-label", "Theme: System (Dark). Change theme")
+
+    // OS appearance changes update the resolved theme with no rerun or new event.
+    act(() => {
+      media.setDark(false)
+    })
+    expect(container.querySelector("[data-stx-root]")?.getAttribute("data-stx-theme")).toBe("light")
+    expect(trigger).toHaveAttribute("aria-label", "Theme: System (Light). Change theme")
+  })
+
+  it("hides the System row while filtering by source or search text", async () => {
+    const user = userEvent.setup()
+    const { container } = renderKit("theme_picker", { events: [] })
+    await user.click(q(container, "[data-stx-theme-picker-trigger]"))
+    await waitFor(() => expect(document.querySelector("[data-stx-theme-search]")).not.toBeNull())
+    expect(document.querySelector('[data-stx-theme-option="system"]')).not.toBeNull()
+
+    await user.click(screen.getByRole("tab", { name: "Curated" }))
+    expect(document.querySelector('[data-stx-theme-option="system"]')).toBeNull()
+
+    await user.click(screen.getByRole("tab", { name: "All" }))
+    const search = document.querySelector<HTMLInputElement>("[data-stx-theme-search]")!
+    await user.type(search, "dracula")
+    expect(document.querySelectorAll("[data-stx-theme-option]")).toHaveLength(1)
+    expect(document.querySelector('[data-stx-theme-option="system"]')).toBeNull()
+  })
+
+  it("shows System as active when the stored preference is system", async () => {
+    installMatchMedia(false)
+    window.localStorage.setItem("stx-theme", "system")
+    const user = userEvent.setup()
+    const { container } = renderKit("theme_picker", { events: [] })
+    expect(container.querySelector("[data-stx-root]")?.getAttribute("data-stx-theme")).toBe("light")
+    expect(q(container, "[data-stx-theme-picker-trigger]")).toHaveAttribute(
+      "aria-label",
+      "Theme: System (Light). Change theme",
+    )
+    await user.click(q(container, "[data-stx-theme-picker-trigger]"))
+    await waitFor(() => expect(document.querySelector("[data-stx-theme-search]")).not.toBeNull())
+    expect(document.querySelector('[data-stx-theme-option="system"]')).toHaveAttribute("aria-pressed", "true")
+    expect(document.querySelector('[data-stx-theme-option="light"]')).toHaveAttribute("aria-pressed", "false")
   })
 
   it("filters by source tab and shows an empty state", async () => {
@@ -92,6 +163,47 @@ describe("ThemeToggleKit", () => {
     expect(window.localStorage.getItem("stx-theme:last-dark")).toBe("dracula")
     await user.click(toggle)
     expect(window.localStorage.getItem("stx-theme")).toBe("dracula")
+  })
+
+  it("toggles from System to the explicit opposite of the resolved OS mode", async () => {
+    const user = userEvent.setup()
+    installMatchMedia(true)
+    window.localStorage.setItem("stx-theme", "system")
+    const { container, setTriggerValue } = renderKit("theme_toggle", {
+      events: ["change"],
+      theme: { defaultTheme: "light" },
+    })
+    const toggle = q(container, "[data-stx-theme-toggle]")
+    expect(toggle).toHaveAttribute("aria-label", "Switch to light theme")
+    expect(toggle).toHaveAttribute("aria-pressed", "true")
+    expect(container.querySelector("[data-stx-root]")?.getAttribute("data-stx-theme")).toBe("dark")
+
+    await user.click(toggle)
+    expect(window.localStorage.getItem("stx-theme")).toBe("light")
+    expect(window.localStorage.getItem("stx-theme:last-light")).toBeNull()
+    expect(window.localStorage.getItem("stx-theme:last-dark")).toBeNull()
+    expect(container.querySelector("[data-stx-root]")?.getAttribute("data-stx-theme")).toBe("light")
+    expect(setTriggerValue).toHaveBeenCalledWith("change", "light")
+  })
+
+  it("toggles from System on a light OS to explicit dark", async () => {
+    const user = userEvent.setup()
+    installMatchMedia(false)
+    window.localStorage.setItem("stx-theme", "system")
+    const { container, setTriggerValue } = renderKit("theme_toggle", {
+      events: ["change"],
+      theme: { defaultTheme: "light" },
+    })
+    const toggle = q(container, "[data-stx-theme-toggle]")
+    expect(toggle).toHaveAttribute("aria-label", "Switch to dark theme")
+    expect(toggle).toHaveAttribute("aria-pressed", "false")
+
+    await user.click(toggle)
+    expect(window.localStorage.getItem("stx-theme")).toBe("dark")
+    expect(window.localStorage.getItem("stx-theme:last-light")).toBeNull()
+    expect(window.localStorage.getItem("stx-theme:last-dark")).toBeNull()
+    expect(container.querySelector("[data-stx-root]")?.getAttribute("data-stx-theme")).toBe("dark")
+    expect(setTriggerValue).toHaveBeenCalledWith("change", "dark")
   })
 
   it("does not emit a trigger when no change event is registered", async () => {

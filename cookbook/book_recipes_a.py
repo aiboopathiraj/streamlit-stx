@@ -58,7 +58,7 @@ def recipe_01() -> None:
                     ),
                     (
                         "The first call mounts",
-                        "<code class=\"inline\">theme_picker()</code> pulls in the ≈1.3 kB client runtime "
+                        "<code class=\"inline\">theme_picker()</code> pulls in the ≈7 kB client runtime "
                         "once per script run and hands it the theme config (defaults here). Until its "
                         "stylesheet is ready, an inline HTML+CSS boot loader is shown.",
                     ),
@@ -107,7 +107,7 @@ def recipe_01() -> None:
 
     n1 = panel(
         "01 · Zero-call auto-mount",
-        "<p>The first <code class=\"inline\">stx.*</code> call mounts the ≈1.3 kB client runtime once per "
+        "<p>The first <code class=\"inline\">stx.*</code> call mounts the ≈7 kB client runtime once per "
         "script run, using stored config or defaults. <code class=\"inline\">stx.setup()</code> is optional.</p>",
     )
     n2 = panel(
@@ -138,7 +138,7 @@ def recipe_01() -> None:
 <div class="stat-strip" style="margin-top:3.6mm">
   <div class="stat"><div class="big">18</div><div class="lbl">lines of Python</div></div>
   <div class="stat"><div class="big">0</div><div class="lbl">setup calls required</div></div>
-  <div class="stat"><div class="big">≈1.3<em> kB</em></div><div class="lbl">client runtime, auto-mounted</div></div>
+  <div class="stat"><div class="big">≈7<em> kB</em></div><div class="lbl">client runtime, auto-mounted</div></div>
   <div class="stat"><div class="big">66</div><div class="lbl">themes, switched client-side</div></div>
 </div>
 <div class="grid g2 gap-3" style="margin-top:3.8mm">"""
@@ -175,9 +175,10 @@ def recipe_02() -> None:
         + """
 <div class="callout plain" style="margin-top:3.4mm">
   <span class="c-icon">i</span>
-  <div><strong>Native Streamlit chrome is static.</strong> Exporting writes one palette to
-    <code class="inline">.streamlit/config.toml</code> for native headings, inputs, sidebar and widgets;
-    restart Streamlit after editing it. The stx components beside it keep switching live in the browser.</div>
+  <div><strong>Native chrome now follows stx.</strong> Explicit stx themes force Streamlit's own headings,
+    inputs, sidebar and widgets to the same light/dark mode; System follows the OS live. Exporting a static
+    palette to <code class="inline">config.toml</code> still works, but restart to apply it and note a single
+    <code class="inline">[theme]</code> block pins native chrome.</div>
 </div>
 """
         + '<div class="grid g2 gap-4 align-start" style="margin-top:3.4mm">'
@@ -189,7 +190,7 @@ def recipe_02() -> None:
             '"stx-theme"</span>, force=False, mount=True)</div>'
             + bullets(
                 [
-                    "<code class=\"inline\">theme</code>: first-visit palette. <code class=\"inline\">force=True</code>: re-apply every run.",
+                    "<code class=\"inline\">theme</code>: first-visit palette or <code class=\"inline\">\"system\"</code> (follow OS live). <code class=\"inline\">force=True</code>: re-apply every run.",
                     "<code class=\"inline\">persist</code>: localStorage or sessionStorage (per origin via <code class=\"inline\">storage_key</code>); <code class=\"inline\">mount=False</code>: no auto-mount.",
                 ],
                 "tight",
@@ -227,8 +228,9 @@ def recipe_02() -> None:
         "<i></i></span>browser console · global helper</span></div>"
         '<div class="term-body" style="font-size:6.55pt;line-height:1.68">'
         '<span class="t-c">// installed by the tiny runtime</span>\n'
-        'window.stx.version                <span class="t-c">// "1.4.0"</span>\n'
+        'window.stx.version                <span class="t-c">// "1.5.0"</span>\n'
         'window.stx.setTheme(<span class="t-g">"dracula"</span>)     <span class="t-c">// 0 reruns</span>\n'
+        'window.stx.setTheme(<span class="t-g">"system"</span>)      <span class="t-c">// follow OS live</span>\n'
         'window.<span class="t-v">addEventListener</span>(<span class="t-g">"stx:theme-change"</span>,\n'
         '  e =&gt; console.log(e.detail.theme))'
         "</div></div>"
@@ -242,8 +244,8 @@ def recipe_02() -> None:
         + '<div class="grid gap-5 align-start" style="grid-template-columns:0.92fr 1.08fr">'
         + figure(
             "fig_picker.jpg",
-            "The picker lists all 66 themes with live preview swatches, All / DaisyUI / Curated filters and a "
-            "search box. Picking one closes the popover and restyles every mounted component instantly.",
+            "The picker lists all 66 themes plus a System row with live preview swatches, All / DaisyUI / Curated "
+            "filters and a search box. Picking one closes the popover and restyles every mounted component instantly.",
             tag="Fig. 2.1",
         )
         + '<div class="panel" style="padding:4mm 4.2mm 4.2mm"><div class="panel-title">'
@@ -252,9 +254,10 @@ def recipe_02() -> None:
         + "</div></div>"
         + '<div class="grid g2 gap-4" style="margin-top:4.2mm">'
         + panel(
-            "Make native chrome follow",
-            "<p>Export the bundled palette to a native Streamlit config. One static palette per app; restart "
-            "Streamlit to apply it, and pass <code class=\"inline\">--force</code> to overwrite an existing file.</p>"
+            "Native chrome, synced live",
+            "<p>Explicit stx themes match Streamlit's own chrome to light or dark; System follows the OS live. "
+            "You can still export a static palette to <code class=\"inline\">config.toml</code> — restart to apply "
+            "it, and pass <code class=\"inline\">--force</code> to overwrite.</p>"
             '<div style="margin-top:2.6mm">'
             + terminal(
                 [

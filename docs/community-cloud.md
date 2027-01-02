@@ -213,28 +213,32 @@ docs route therefore works locally, self-hosted and on Community Cloud, and
 
 ## Installing the right package version
 
-`pip install streamlit-stx` installs the latest release from PyPI (**1.4.0**),
-which adds PEP 561 typing (`py.typed`, `stx.types`), ambient TypeScript
-declarations for `window.stx`, the `stx typings` command and the
-TypeScript/custom-frontend guide on top of 1.3.0's `stx.stepper`, full
+`pip install streamlit-stx` installs the latest release from PyPI (**1.5.0**),
+which adds the live System theme mode and native Streamlit chrome sync on top
+of 1.4.0's PEP 561 typing (`py.typed`, `stx.types`), ambient TypeScript
+declarations for `window.stx`, the `stx typings` command, TypeScript/
+custom-frontend guide, and 1.3.0's `stx.stepper`, full
 `extra-streamlit-components` parity, styled loading screen, `stx info`
 install-name guard and guides.
 Pin `>=1.2.0` when you only need automatic Cloud `/~/+/docs` handling (or
-`>=1.1.2` for `.mount()` alone); `>=1.3.0` adds the extras parity, and
-`>=1.4.0` gets the latest typing/TypeScript features:
+`>=1.1.2` for `.mount()` alone); `>=1.3.0` adds the extras parity, `>=1.5.0`
+adds typing/TypeScript, and `>=1.5.0` gets the latest System/native-theme
+features:
 
 ```bash
-pip install "streamlit-stx[app]"                 # latest: 1.4.0 (adds FastAPI)
+pip install "streamlit-stx[app]"                 # latest: 1.5.0 (adds FastAPI)
 # or in requirements.txt:
-streamlit-stx[app]>=1.4.0
+streamlit-stx[app]>=1.5.0
 ```
 
 ## Community Cloud deployment checklist
 
 1. `requirements.txt` includes `streamlit>=1.60,<1.70` and
-   `streamlit-stx[app]>=1.4.0` (Streamlit 1.60.0/1.67.0 were verified with
-   release 1.1.2; 1.4.0 was verified on Streamlit 1.69.0 plus simulated
-   `/~/+/` proxy tests).
+   `streamlit-stx[app]>=1.5.0` (Streamlit 1.60.0/1.67.0 were verified with
+   release 1.1.2; 1.5.0 was verified on Streamlit 1.69.0 plus simulated
+   `/~/+/` proxy tests). Note that live native-theme forcing was verified on
+   Streamlit 1.69.0, and a static `[theme]` config pins native chrome (see
+   [`theming.md`](theming.md#system-mode-and-native-streamlit-chrome)).
 2. Set the Community Cloud **Main file** to an ASGI entrypoint wrapper
    (`app.py`, `asgi_app.py` or `api.py` in the demo). `streamlit run`'s ASGI
    discovery (Streamlit 1.60+) serves it in-process with uvicorn on the single

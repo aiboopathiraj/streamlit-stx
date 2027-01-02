@@ -4,6 +4,7 @@ import type {
   FrontendRenderer,
   FrontendRendererArgs,
 } from "@streamlit/component-v2-lib"
+import { syncNativeTheme } from "./lib/nativeTheme"
 
 /**
  * Tiny client runtime mounted by `stx.setup()`.
@@ -13,6 +14,8 @@ import type {
  *   immediately (zero Streamlit reruns, zero network requests).
  * - Only re-applies a Python theme when `stx.setup(theme=...)` changes, or when
  *   `force=True`, so a client-side pick is not overwritten on every rerun.
+ * - Synchronises native Streamlit chrome with the effective theme (`"system"`
+ *   follows the OS live; explicit themes override the OS).
  */
 
 type RuntimeData = {
@@ -23,11 +26,17 @@ type RuntimeData = {
 }
 
 const DEFAULT_STORAGE_KEY = "stx-theme"
-const VERSION = "1.4.0"
+const VERSION = "1.5.0"
 
 let current: { storageKey: string; persist: boolean } = {
   storageKey: DEFAULT_STORAGE_KEY,
   persist: true,
+}
+let currentPreference: string | null = null
+
+function syncNative(preference: string | null): void {
+  // Keep the synergy with native Streamlit chrome; no-op without a native page.
+  void syncNativeTheme(preference ?? "light")
 }
 
 function storage(data?: RuntimeData): Storage | null {
@@ -71,10 +80,13 @@ function installGlobal(): void {
       }
     },
     setTheme: (name: string, options?: StxSetThemeOptions) => {
-      const value = String(name)
+      const raw = String(name)
+      const value = raw.trim().toLowerCase() === "system" ? "system" : raw
+      currentPreference = value
       write(current, current.storageKey, value)
       if (options?.force) write(current, `${current.storageKey}:setup`, value)
       dispatchTheme(value)
+      syncNative(value)
     },
   }
   window.stx = api
@@ -98,20 +110,30 @@ const runtime: FrontendRenderer = (args: FrontendRendererArgs) => {
     if (force || lastSetup !== theme) {
       write(data, setupKey, theme)
       write(data, key, theme)
+      currentPreference = theme
       dispatchTheme(theme)
     } else {
       // Keep components in sync with whatever is stored (e.g. first mount).
       const stored = read(data, key)
-      if (stored) dispatchTheme(stored)
-      else {
+      if (stored) {
+        currentPreference = stored
+        dispatchTheme(stored)
+      } else {
         write(data, key, theme)
+        currentPreference = theme
         dispatchTheme(theme)
       }
     }
   } else {
     const stored = read(data, key)
-    if (stored) dispatchTheme(stored)
+    if (stored) {
+      currentPreference = stored
+      dispatchTheme(stored)
+    } else {
+      currentPreference = "light"
+    }
   }
+  syncNative(currentPreference)
   return () => undefined
 }
 

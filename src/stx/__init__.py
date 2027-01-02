@@ -17,7 +17,7 @@ and ``st.App``. See the README and docs/ for the full API.
 
 from __future__ import annotations
 
-__version__ = "1.4.0"
+__version__ = "1.5.0"
 
 from . import theme as theme  # noqa: E402
 from . import types as types  # noqa: E402

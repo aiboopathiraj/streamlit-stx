@@ -84,9 +84,11 @@ deployment and operations.
 
 Streamlit supports TypeScript **custom components** — the whole
 `streamlit-stx` frontend is React + TypeScript built on Components V2 — and
-1.4.0 ships ambient `window.stx` declarations and browser helpers for that
-work (`stx typings`; see [`typescript.md`](typescript.md)). A component still
-runs inside Streamlit's page shell and needs the live Python server/websocket.
+1.5.0 ships ambient `window.stx` declarations and browser helpers for that
+work (`stx typings`; see [`typescript.md`](typescript.md)), plus the live
+System theme selector and native chrome sync for the typed UI. A component
+still runs inside Streamlit's page shell and needs the live Python
+server/websocket.
 
 A custom TypeScript **application** is a different trade-off: it is a
 standalone SPA/PWA that calls your FastAPI routes and owns routing, state,
@@ -254,7 +256,7 @@ product/
   api.py                 # FastAPI routes + auth + api.mount("/", stx.App("app.py"))
   auth.py                # JWT/OAuth2 dependencies (your policy)
   db.py                  # your database/cache layer
-  requirements.txt       # streamlit-stx[app]>=1.4.0, streamlit, your DB drivers
+  requirements.txt       # streamlit-stx[app]>=1.5.0, streamlit, your DB drivers
 ```
 
 ```python
@@ -293,7 +295,7 @@ scaling notes: [`deployment.md`](deployment.md).
 | Wizards, onboarding, settings | `stx.tabs`, `stx.stepper` (+ `stx.tab_bar`/`stx.stepper_bar` for legacy code), `stx.input`, `stx.select`, `stx.switch`, `stx.date_picker` |
 | Confirmations and detail views | `stx.dialog`, `stx.alert_dialog`, `stx.sheet`, `stx.popover`, `stx.tooltip`, `stx.dropdown_menu`, `stx.command_palette` |
 | AI/chat workflows | `st.chat_message`/`st.chat_input`, `stx.thinking_block`, `stx.prompt_chips`, `stx.json_viewer`, `stx.toast` — see [`ai-chat.md`](ai-chat.md) |
-| Branding and light/dark | `stx.setup(theme=...)`, `stx.theme_picker`, `stx.theme_toggle`, `stx theme export` for native chrome |
+| Branding and light/dark | `stx.setup(theme=...)` (incl. `"system"`), `stx.theme_picker`, `stx.theme_toggle`, live native chrome sync, `stx theme export` for a static native config |
 | Legacy `extra-streamlit-components` apps | `stx.Router`, `stx.CookieManager`, `stx.tab_bar`, `stx.stepper_bar`, `stx.bouncing_image` — see [`migrating-extra-streamlit-components.md`](migrating-extra-streamlit-components.md) |
 | API and auth | `stx.App`, `stx.standard_routes()`, `stx.standard_middleware()`, `stx.CloudProxyMiddleware`, `stx.configure_fastapi()` |
 
@@ -328,7 +330,7 @@ for implementation details.
 
 - [ ] Keep page scripts in `app.py` / `app_pages/`; keep ASGI composition in
       `api.py` or `asgi_app.py`.
-- [ ] Pin dependencies (`streamlit-stx[app]>=1.4.0`, Streamlit version,
+- [ ] Pin dependencies (`streamlit-stx[app]>=1.5.0`, Streamlit version,
       database drivers) and run `stx info` in the build.
 - [ ] Configure real auth (OIDC `st.login()` for the UI; JWT/OAuth2 for API
       routes) with secrets from environment/mounted files — never commit them.

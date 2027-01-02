@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Info,
+  Monitor,
   Moon,
   Palette,
   RotateCcw,
@@ -93,11 +94,13 @@ export function ThemePickerKit() {
   const { props, events } = useStx()
   const trigger = useTrigger()
   const portal = usePortalContainer()
-  const { theme, setTheme } = useTheme()
+  const { theme, preference, setTheme } = useTheme()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [source, setSource] = useState<"all" | "daisyui" | "curated">("all")
   const current = THEME_MAP[theme] ?? THEMES[0]
+  const isSystem = preference === "system"
+  const showSystemOption = query.trim() === "" && source === "all"
 
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -125,11 +128,13 @@ export function ThemePickerKit() {
           <button
             type="button"
             data-stx-theme-picker-trigger
-            aria-label={`Theme: ${current.label}. Change theme`}
+            aria-label={`Theme: ${isSystem ? `System (${current.label})` : current.label}. Change theme`}
             className="stx-focus-ring inline-flex h-9 cursor-pointer items-center gap-2 rounded-[var(--radius-field)] border border-input bg-background px-3 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-accent/50 data-[state=open]:ring-2 data-[state=open]:ring-ring/40"
           >
             <Palette className="size-4 text-primary" />
-            <span className={cn("truncate", props.compact && "hidden sm:inline")}>{current.label}</span>
+            <span className={cn("truncate", props.compact && "hidden sm:inline")}>
+              {isSystem ? "System" : current.label}
+            </span>
             <span
               className="hidden size-2 rounded-full sm:inline-block"
               style={{ background: current.preview.primary }}
@@ -185,6 +190,44 @@ export function ThemePickerKit() {
               ))}
             </div>
             <div className="stx-scroll max-h-[min(26rem,60vh)] overflow-y-auto p-2">
+              {showSystemOption ? (
+                <div className="mb-2">
+                  <div className="px-1 pb-1.5 pt-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Appearance
+                  </div>
+                  <button
+                    type="button"
+                    data-stx-theme-option="system"
+                    aria-pressed={isSystem}
+                    title="Follow your operating system's light or dark appearance."
+                    onClick={() => pick("system")}
+                    className={cn(
+                      "stx-focus-ring flex w-full cursor-pointer items-center gap-3 rounded-[calc(var(--radius)-2px)] border p-2 text-left transition-colors",
+                      isSystem
+                        ? "border-primary bg-primary/[0.06] ring-1 ring-primary/30"
+                        : "border-border bg-card hover:border-primary/50",
+                    )}
+                  >
+                    <span
+                      className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md border text-foreground"
+                      style={{
+                        borderColor: "var(--border)",
+                        background:
+                          "linear-gradient(135deg, #f8fafc 0 50%, #1e293b 50% 100%)",
+                      }}
+                    >
+                      <Monitor className="size-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xs font-medium">System</span>
+                      <span className="block truncate text-[11px] text-muted-foreground">
+                        Follows your OS appearance live (currently {current.label.toLowerCase()})
+                      </span>
+                    </span>
+                    {isSystem ? <Check className="size-4 shrink-0 text-primary" /> : null}
+                  </button>
+                </div>
+              ) : null}
               {groups.length === 0 ? (
                 <div className="px-3 py-8 text-center text-sm text-muted-foreground">
                   No themes match “{query}”.
@@ -200,7 +243,7 @@ export function ThemePickerKit() {
                         <ThemeOption
                           key={themeItem.name}
                           theme={themeItem}
-                          active={themeItem.name === theme}
+                          active={!isSystem && themeItem.name === theme}
                           onPick={pick}
                         />
                       ))}
@@ -211,7 +254,7 @@ export function ThemePickerKit() {
             </div>
             <div className="flex items-center justify-between border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
               <span>Switching themes is client-side — no rerun.</span>
-              <span className="font-mono">{current.name}</span>
+              <span className="font-mono">{isSystem ? `system · ${current.name}` : current.name}</span>
             </div>
           </PopoverPrimitive.Content>
         </PopoverPrimitive.Portal>
@@ -227,7 +270,7 @@ export function ThemePickerKit() {
 export function ThemeToggleKit() {
   const { props, events, kind } = useStx()
   const trigger = useTrigger()
-  const { theme, setTheme } = useTheme()
+  const { theme, preference, setTheme } = useTheme()
   const current = THEME_MAP[theme] ?? THEMES[0]
   const enabled = kind !== "theme_toggle_disabled"
   const isDark = current.mode === "dark"
@@ -235,6 +278,13 @@ export function ThemeToggleKit() {
 
   const toggle = () => {
     if (!enabled) return
+    if (preference === "system") {
+      // From System, toggle to the explicit opposite of what the OS resolves to.
+      const next = isDark ? "light" : "dark"
+      setTheme(next)
+      if (events.includes("change")) trigger("change", next)
+      return
+    }
     try {
       const lightKey = `${storageKey}:last-light`
       const darkKey = `${storageKey}:last-dark`

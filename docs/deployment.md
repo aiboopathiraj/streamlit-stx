@@ -34,7 +34,7 @@ Dependencies:
 
 ```txt
 streamlit>=1.60,<1.70
-streamlit-stx[app]>=1.4.0
+streamlit-stx[app]>=1.5.0
 ```
 
 Pin exact versions in production and rebuild on a schedule for security

@@ -7,10 +7,49 @@ releases may change APIs.
 
 ## [Unreleased]
 
-### Documentation
+## [1.5.0] — 2027-01-02
 
-- Added a "Maximum-reuse migration: MVP to TypeScript SPA" section to
-  `docs/product-scale-fastapi.md` and a matching summary in
+Adds a live **System** theme mode and synchronises native Streamlit chrome
+with the active `stx` theme. Explicit dark/light themes now force both `stx`
+components and Streamlit's own chrome over the OS setting; `"system"` follows
+the OS light/dark preference live. Existing 1.4.0 apps work unchanged.
+
+### Added
+
+- **System theme selector**: the reserved selector `"system"` is accepted by
+  `stx.setup(theme="system")`, `window.stx.setTheme("system")`, the picker and
+  the toggle, and stored verbatim in `localStorage`/`sessionStorage` and
+  `window.stx.getTheme()`. It is not added to the 66-theme registry; rendering
+  resolves it live to the bundled `"light"` or `"dark"` theme from the OS
+  `prefers-color-scheme` media query (`data-stx-theme` gets the resolved name).
+- **Native Streamlit chrome synchronisation**: for an explicit `stx` theme
+  (any of the 66), the runtime and `ThemeProvider` force Streamlit's own
+  sidebar, headings and native widgets to that theme's light/dark mode
+  regardless of the OS setting. If the browser previously pinned native
+  `Light`/`Dark` via Streamlit's main menu, the runtime resets it to
+  System/Auto invisibly through Streamlit's own menu item; it also re-asserts
+  the explicit mode when the real OS appearance changes. In `"system"` mode no
+  override is installed and native chrome follows the OS itself. All of this
+  happens client-side with zero Streamlit reruns.
+- **Picker and toggle**: `stx.theme_picker()` adds a **System** row under
+  "Appearance" when the search box is empty and the All tab is active (with
+  the current resolved mode shown and the footer noting
+  `system · <resolved>`). The picker still advertises 66 themes; with System
+  visible there are 67 option buttons. The search placeholder stays
+  "Search 66 themes…". In System mode the System row is marked active rather
+  than the resolved palette. `stx.theme_toggle()` in System mode switches to
+  the explicit opposite of the resolved OS mode without writing the
+  `:last-light` / `:last-dark` markers. `on_change` receives `"system"` when
+  System is picked.
+- **`themeModes` generated map** (`src/stx/frontend/src/generated/themeModes.ts`)
+  emitted by `scripts/generate_themes.py` so the runtime knows each palette's
+  light/dark mode for native synchronisation.
+- **Documentation**: `docs/theming.md` documents System mode, explicit-theme
+  native forcing, the hidden native reset, and the static `[theme]` config
+  limitation. README, capabilities, compatibility, architecture, development,
+  testing, TypeScript, deployment and Cloud docs updated for 1.5.0.
+- **Migration path docs**: added a "Maximum-reuse migration: MVP to TypeScript
+  SPA" section to `docs/product-scale-fastapi.md` and a matching summary in
   `docs/typescript.md`: keep FastAPI + PyO3 Rust and the API contract intact,
   share theme tokens and React component internals, cut over route by route,
   and keep Streamlit + `stx` as the internal/admin console. Clarifies that
@@ -20,6 +59,51 @@ releases may change APIs.
   `compatibility`, `components`, `deployment`, `development`, `fastapi-auth`,
   `migrating-extra-streamlit-components`, `mounting-and-multipage`, `testing`,
   `theming`, `third-party-notices`).
+- **Tests**: Python `stx.setup(theme="system")` validation/delivery tests,
+  frontend Vitest suites for native matchMedia override and menu reset
+  (`lib/nativeTheme.test.ts`), System resolution/context/OS changes
+  (`lib/theme.test.tsx`), picker System row/search/toggle semantics and
+  runtime `"system"` handling, plus three Chromium E2E scenarios asserting
+  explicit dark/light forcing under the opposite OS, resetting a pinned native
+  selection, staying forced across OS changes, live System following for both
+  `stx` and native chrome, and picker/toggle behaviour with 0 reruns.
+
+### Changed
+
+- Version `1.5.0` across `pyproject.toml`, `src/stx/pyproject.toml`,
+  `src/stx/__init__.py`, frontend `package.json`, `runtime.ts`
+  (`window.stx.version === "1.5.0"`), `window-stx.d.ts` example and the E2E
+  health assertion.
+- `ThemeProvider` context is now `{ theme, preference, setTheme }` where
+  `theme` is the resolved bundled theme name and `preference` is the raw
+  selection (possibly `"system"`). Root `data-stx-theme` uses the resolved
+  theme; picker active state uses the preference.
+- Rebuilt frontend assets: `kit-F0Q90yzu.js` (859,377 B raw / 210,675 B
+  gzip-9), `style-Ca9j8qQD.css` (309,752 B raw / 36,413 B gzip-9) and
+  `runtime-DsrySKjN.js` (6,970 B raw / 2,434 B gzip-9). The runtime grew from
+  ≈ 1.3 kB to ≈ 7 kB to carry the native theme synchronisation logic.
+- `window-stx.d.ts` / `stx-client.ts` docs describe `"system"` and the
+  preference returned by `getTheme()`; no type surface was removed.
+- Verification recorded for 1.5.0: 262 pytest passed, `mypy src/stx` clean,
+  230 Vitest tests across 12 files, 25/25 Chromium E2E scenarios, Cookbook
+  rebuilt for the 1.5.0 edition.
+
+### Limitations
+
+- Native chrome forcing relies on Streamlit 1.69.0's `afterprint` /
+  `prefers-color-scheme` listener and main-menu `data-testid` names; it was
+  verified on Streamlit 1.69.0 in Chromium. Other Streamlit versions may need
+  the reset selector updated; forcing still works whenever native starts in
+  System/Auto.
+- A static `.streamlit/config.toml` with a single `[theme]` block
+  (`base = "light"` or `"dark"`) pins native chrome and hides Streamlit's theme
+  radio, so the runtime cannot override it. Leave `[theme]` unset or use dual
+  `[theme.light]` / `[theme.dark]` blocks for live sync.
+- The hidden reset runs on mount, so a previously pinned native Light/Dark
+  selection may paint briefly before correction.
+- No public custom-theme registration API; themes remain build-time. No npm
+  package is published. Other Python/Streamlit versions, Firefox, mobile
+  browsers, Linux and Windows were not run for 1.5.0.
 
 ## [1.4.0] — 2027-01-01
 
@@ -637,7 +721,8 @@ First beta release; published to PyPI and installable from GitHub / source.
 - No public custom-theme registration API, native chrome does not follow
   client-side switching, no `prefers-color-scheme` auto-switching.
 
-[Unreleased]: https://github.com/aiboopathiraj/streamlit-stx/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/aiboopathiraj/streamlit-stx/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.5.0
 [1.4.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.4.0
 [1.3.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.3.0
 [1.2.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.2.0

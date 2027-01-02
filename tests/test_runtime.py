@@ -35,6 +35,40 @@ def test_setup_validation() -> None:
         stx.setup(storage_key=42)  # type: ignore[arg-type]
 
 
+def test_setup_accepts_the_reserved_system_selector() -> None:
+    result = stx.setup(theme=" System ")
+    assert result["theme"] == "system"
+    assert result["effective_default"] == "system"
+    # "system" is a reserved selector, not an entry in the 66-theme registry.
+    assert not stx.is_theme("system")
+    assert len(stx.list_themes()) == 66
+
+
+def test_setup_system_selector_reaches_runtime_and_components() -> None:
+    from conftest import bidi_payloads
+
+    at = AppTest.from_string(
+        """
+import stx
+
+stx.setup(theme="SYSTEM", persist=False, storage_key="sys-theme")
+stx.button("Go", key="go")
+"""
+    )
+    at.run()
+    assert not at.exception
+    assert bidi_payloads(at, "streamlit-stx.runtime") == [
+        {"theme": "system", "force": False, "persist": False, "storageKey": "sys-theme"}
+    ]
+    kit = bidi_payloads(at, "streamlit-stx.kit")
+    assert len(kit) == 1
+    assert kit[0]["theme"] == {
+        "defaultTheme": "system",
+        "persist": False,
+        "storageKey": "sys-theme",
+    }
+
+
 def test_setup_and_state_in_app() -> None:
     at = AppTest.from_string(
         """
