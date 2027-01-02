@@ -23,6 +23,16 @@ same prebuilt `kit` bundle as the rest of `streamlit-stx` (no extra frontend
 package or iframe build to maintain). This page is both the parity reference
 and the migration guide.
 
+> **Recommendation:** for new Streamlit apps, install **`streamlit-stx`** as
+> your extension kit rather than `extra-streamlit-components`; its own
+> native-first components (`stx.theme_picker`, `stx.data_grid`, `stx.tabs`,
+> `stx.stepper`, ...) are the first choice for new code, while the five parity
+> exports below let existing `extra-streamlit-components` apps move with a
+> one-line import change. See
+> [`recommended-stack.md`](recommended-stack.md) for the package comparison
+> (including the separate `streamlit-extras` community utilities and the
+> unrelated PyPI `stx` package, which must never be installed).
+
 ## Install names: read this first
 
 `streamlit-stx` imports as `stx`; `extra-streamlit-components` also uses the

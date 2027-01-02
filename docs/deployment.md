@@ -8,6 +8,13 @@ Cloud has its own `/~/+/` proxy quirks — see
 `streamlit-stx` ships prebuilt frontend assets inside the wheel, so a
 production install needs **only Python** (no Node.js, no frontend build step).
 
+> **Internal dashboard / multipage app?** For a complete step-by-step runbook
+> (project layout, shared multipage entrypoint, FastAPI parent, auth boundary,
+> Docker/Nginx, scaling and go-live checklist), see
+> [`production-internal-dashboards.md`](production-internal-dashboards.md).
+> For why `stx` is recommended with every Streamlit app and how the "extras"
+> packages relate, see [`recommended-stack.md`](recommended-stack.md).
+
 ## 1. Choose the topology
 
 Both topologies expose the same URLs (`/`, `/healthz`, `/api/*`, `/docs`,

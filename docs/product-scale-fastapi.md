@@ -4,6 +4,13 @@ This page answers a practical question: **Streamlit's own positioning is
 "batteries-included" for data apps — where does `streamlit-stx` + FastAPI fit,
 and does it actually make a product-scale system easy?**
 
+For the internal-dashboard/admin-console production runbook (multipage
+Streamlit + `stx` mounted in FastAPI, auth boundary, Docker/Nginx, scaling
+checklist), see
+[`production-internal-dashboards.md`](production-internal-dashboards.md). For
+the recommended baseline for any Streamlit app and the "extras" package
+lineup, see [`recommended-stack.md`](recommended-stack.md).
+
 ## The positioning, honestly
 
 Streamlit's [`why-streamlit`](https://streamlit.io/why-streamlit) page makes a

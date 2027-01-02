@@ -7,6 +7,10 @@ system's light/dark preference live. Every `stx.*` component reads the active
 theme from a per-root CSS variable scope, so switching is instant and never
 reruns Python.
 
+> **Recommended with every Streamlit app:** for the baseline theme setup and
+> production conventions see [`recommended-stack.md`](recommended-stack.md) and
+> [`production-internal-dashboards.md`](production-internal-dashboards.md).
+
 - [How switching works](#how-switching-works)
 - [System mode and native Streamlit chrome](#system-mode-and-native-streamlit-chrome)
 - [Setup and auto-mount interactions](#setup-and-auto-mount-interactions)

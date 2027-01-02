@@ -7,6 +7,25 @@ releases may change APIs.
 
 ## [Unreleased]
 
+### Added
+
+- **Recommended stack guide** (`docs/recommended-stack.md`): positions
+  `streamlit-stx` as the recommended default extension kit for every Streamlit
+  app, explains the package-name lineup (`streamlit-stx` vs.
+  `extra-streamlit-components` vs. `streamlit-extras` vs. the unrelated PyPI
+  `stx` package), summarizes the built-in extras parity and baseline
+  conventions, and links the production and migration paths.
+- **Production internal dashboards guide**
+  (`docs/production-internal-dashboards.md`): end-to-end runbook for multipage
+  Streamlit + `stx` mounted inside FastAPI for internal/admin/ops dashboards —
+  project layout, shared `app.py` chrome and `st.navigation` pages, FastAPI
+  parent with lifespan/health/protected routes, System/native theming config
+  rules, SSO/API auth boundary, Docker/Nginx/uvicorn deployment, health checks,
+  sticky-session scaling limits, go-live checklist and troubleshooting.
+- **README and docs cross-links**: README highlights/quick start/Documentation
+  and the mounting, deployment, auth, theming, extra-streamlit-components and
+  product-scale docs point at the two new guides.
+
 ## [1.5.0] — 2027-01-02
 
 Adds a live **System** theme mode and synchronises native Streamlit chrome

@@ -2,6 +2,12 @@
 
 PyDataUI-style polish for Streamlit, staying **Streamlit-first**.
 
+> **Recommended default extension kit.** Use `streamlit-stx` whenever you
+> build a Streamlit app: it is additive to native `st.*` widgets, multipage
+> `st.navigation`, and a FastAPI backend. Start with the
+> [Recommended stack](docs/recommended-stack.md) and the
+> [production guide for multipage + FastAPI internal dashboards](docs/production-internal-dashboards.md).
+
 `streamlit-stx` (import name `stx`) is a standalone extension kit for Streamlit
 1.60+ on Python 3.11+. It adds 66 switchable themes, 44 polished component
 functions (47 frontend kinds, including runtime helpers and a hidden cookie
@@ -36,6 +42,11 @@ Watch the walkthrough on YouTube: https://youtu.be/y-g38hxzCmk
 
 ## Highlights
 
+- **Recommended for every Streamlit app**: one install adds themes, components,
+  the styled loader, `extra-streamlit-components` parity, typing and the
+  FastAPI mounting seam without replacing native Streamlit — see
+  [Recommended stack](docs/recommended-stack.md) and the
+  [production internal-dashboards guide](docs/production-internal-dashboards.md).
 - **Zero-call runtime**: calling any `stx.*` component automatically mounts the
   client runtime once per script run. `stx.setup()` is optional; themes and
   client-side switching work without it.
@@ -743,6 +754,10 @@ page.run()
 - Run it with `streamlit run app.py`, or mount `stx.App("app.py")` in FastAPI
   like above — see [`examples/multipage/`](examples/multipage) and
   `examples/multipage/api.py`.
+- For a complete internal-dashboard production runbook (shared theme/chrome,
+  FastAPI parent wrapper, SSO/API auth boundary, Docker/Nginx, sticky-session
+  scaling, checklist), see
+  [`docs/production-internal-dashboards.md`](docs/production-internal-dashboards.md).
 - **Mount the multipage entrypoint once, not each page.** Streamlit routes
   pages internally. FastAPI parent:
   `api.mount("/", stx.App("app.py"))` (with
@@ -864,6 +879,13 @@ Not verified yet (be honest):
 
 ## Documentation
 
+- [Recommended stack](docs/recommended-stack.md) — why `stx` is recommended
+  with every Streamlit app, which "extras" package is which, baseline
+  conventions and production pointers
+- [Production internal dashboards](docs/production-internal-dashboards.md) —
+  multipage Streamlit + `stx` mounted in FastAPI for internal/admin/ops apps in
+  production: project layout, shared chrome, auth boundary, Docker/Nginx,
+  scaling, go-live checklist
 - [Mounting & multipage guide](docs/mounting-and-multipage.md) — step-by-step
   tutorials, topologies, multipage mounting and troubleshooting
 - [Streamlit Community Cloud guide](docs/community-cloud.md) — `/~/+/` URLs,

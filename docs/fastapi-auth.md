@@ -15,8 +15,11 @@ This guide covers the production pattern:
   work locally, self-hosted, and on Community Cloud.
 
 For proxy/URL background see [community-cloud.md](community-cloud.md) and
-[mounting-and-multipage.md](mounting-and-multipage.md). For the framework
-boundary see [capabilities-and-limitations.md](capabilities-and-limitations.md).
+[mounting-and-multipage.md](mounting-and-multipage.md). For a full production
+setup of a multipage internal dashboard with FastAPI, see
+[production-internal-dashboards.md](production-internal-dashboards.md). For
+the framework boundary see
+[capabilities-and-limitations.md](capabilities-and-limitations.md).
 
 Auth is an API contract, not a Streamlit feature: the same OIDC/JWT bearer flow
 can protect FastAPI for both the Streamlit MVP and a future standalone

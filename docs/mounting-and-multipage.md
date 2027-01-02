@@ -430,6 +430,12 @@ curl -s https://<app>.streamlit.app/~/+/openapi.json
 
 ## Reference
 
+- [`recommended-stack.md`](recommended-stack.md) — why `stx` is recommended
+  with every Streamlit app, which "extras" package is which and baseline
+  conventions.
+- [`production-internal-dashboards.md`](production-internal-dashboards.md) —
+  production runbook for multipage Streamlit + `stx` mounted in FastAPI for
+  internal dashboards (layout, auth, Docker/Nginx, scaling, checklist).
 - [`examples/showcase_asgi.py`](../examples/showcase_asgi.py) — Streamlit parent
   (`st.App` + `streamlit_app.mount("/", api)`), 47-kind showcase + FastAPI.
 - [`examples/showcase_api.py`](../examples/showcase_api.py) — FastAPI parent
