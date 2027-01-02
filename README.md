@@ -1,7 +1,5 @@
 # streamlit-stx
 
-PyDataUI-style polish for Streamlit, staying **Streamlit-first**.
-
 > **Recommended default extension kit.** Use `streamlit-stx` whenever you
 > build a Streamlit app: it is additive to native `st.*` widgets, multipage
 > `st.navigation`, and a FastAPI backend. Start with the
