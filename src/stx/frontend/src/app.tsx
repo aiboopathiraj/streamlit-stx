@@ -1,5 +1,6 @@
 import { Component, useEffect, useState, type ComponentType, type ErrorInfo, type ReactNode } from "react"
 import { PortalContext } from "@/lib/portal"
+import { installHostStyleFixes } from "@/lib/host"
 import { StxProvider } from "@/lib/bridge"
 import { ThemeProvider, useTheme } from "@/lib/theme"
 import { AccordionKit, StepperKit, TabsKit } from "@/components/disclosure"
@@ -174,6 +175,7 @@ function KitShell({
   const { theme } = useTheme()
   const [portal, setPortal] = useState<HTMLElement | null>(null)
   useEffect(() => {
+    installHostStyleFixes()
     onReady?.()
     // Only notify once for the initial mount of this kit instance.
     // eslint-disable-next-line react-hooks/exhaustive-deps

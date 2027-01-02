@@ -134,10 +134,12 @@ Use Playwright against a running Streamlit/ASGI app when asserting:
 
 The repository's `tests/e2e/run.mjs` starts fixtures on free ports, launches
 Playwright Chromium, and runs 26 scenarios (including the styled loading-screen
-and `extra-streamlit-components` compatibility checks, `border=False` card
-chrome across the 11 card-like components/themes, explicit-theme native
-chrome forcing under the opposite OS, native Light/Dark reset, System mode
-following OS changes live, and picker/toggle System semantics). Run it with:
+and `extra-streamlit-components` compatibility checks, painted `border=True`
+border/shadow and `border=False` card chrome across the 11 card-like
+components/themes, overlay-open layout checks (select, dialog, command palette
+keep `.stApp` non-zero with `body` static), explicit-theme native chrome
+forcing under the opposite OS, native Light/Dark reset, System mode following
+OS changes live, and picker/toggle System semantics). Run it with:
 
 ```bash
 cd src/stx/frontend && pnpm install   # once; provides playwright-core + axe-core

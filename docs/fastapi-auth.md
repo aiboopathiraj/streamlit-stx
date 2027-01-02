@@ -32,7 +32,7 @@ Install the API extra and a JWT library (PyJWT is only an example; any JWT
 library or opaque session store works):
 
 ```bash
-pip install "streamlit-stx[app]>=1.5.1" pyjwt
+pip install "streamlit-stx[app]>=1.5.2" pyjwt
 ```
 
 `api.py`:

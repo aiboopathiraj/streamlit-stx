@@ -38,7 +38,7 @@ arguments on most components are:
 | `width` | `"stretch"` | CSS width for the component root, e.g. `"content"`, `"320px"`, `"50%"`. |
 | `height` | `"content"` | CSS height; use a fixed height for scrollable DataGrids if needed. |
 
-**Border (1.5.1).** Card-like components (`card`, `metric_card`, `bento_grid`,
+**Border (1.5.1; fixed in 1.5.2 for shadow-DOM hosts).** Card-like components (`card`, `metric_card`, `bento_grid`,
 `bento_card`, `alert`, `empty_state`, `data_grid`, `json_viewer`, `accordion`,
 `thinking_block`, `filter_bar`) accept `border: bool = True`. The default keeps
 the themed card chrome; `border=False` removes the outer border and shadow

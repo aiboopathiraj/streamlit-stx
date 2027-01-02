@@ -167,12 +167,14 @@ async function w() {
 		r.remove();
 	}
 }
+// src/lib/host.ts
+var T = "stx-host-scroll-fix", 
 // src/runtime.ts
-var T = "stx-theme", E = "1.5.1", D = {
-	storageKey: T,
+E = "stx-theme", D = "1.5.2", O = {
+	storageKey: E,
 	persist: !0
-}, O = null;
-function k(t) {
+}, k = null;
+function A(t) {
 	(function(t) {
 		let n = t === "system" ? "system" : e[t] ?? "light";
 		if (typeof document > "u" || document.querySelector(".stApp") === null || !p() || (function() {
@@ -200,60 +202,64 @@ function k(t) {
 		return u = a.catch(() => void 0), a;
 	})(t ?? "light");
 }
-function A(e) {
+function j(e) {
 	try {
 		return e?.persist === !1 ? window.sessionStorage : window.localStorage;
 	} catch {
 		return null;
 	}
 }
-function j(e, t) {
+function M(e, t) {
 	try {
-		return A(e)?.getItem(t) ?? null;
+		return j(e)?.getItem(t) ?? null;
 	} catch {
 		return null;
 	}
 }
-function M(e, t, n) {
+function N(e, t, n) {
 	try {
-		A(e)?.setItem(t, n);
+		j(e)?.setItem(t, n);
 	} catch {}
 }
-function N(e) {
+function P(e) {
 	window.dispatchEvent(new CustomEvent("stx:theme-change", { detail: { theme: e } }));
 }
-var P = (e) => {
-	window.stx && window.stx.version === E || (window.stx = {
-		version: E,
+var F = (e) => {
+	(function() {
+		if (typeof document > "u" || document.getElementById(T)) return;
+		let e = document.createElement("style");
+		e.id = T, e.textContent = "html body[data-scroll-locked]{position:static !important;}", document.head.appendChild(e);
+	})(), window.stx && window.stx.version === D || (window.stx = {
+		version: D,
 		getTheme: () => {
 			try {
-				return A(D)?.getItem(D.storageKey) ?? null;
+				return j(O)?.getItem(O.storageKey) ?? null;
 			} catch {
 				return null;
 			}
 		},
 		setTheme: (e, t) => {
 			let n = String(e), r = n.trim().toLowerCase() === "system" ? "system" : n;
-			O = r, M(D, D.storageKey, r), t?.force && M(D, `${D.storageKey}:setup`, r), N(r), k(r);
+			k = r, N(O, O.storageKey, r), t?.force && N(O, `${O.storageKey}:setup`, r), P(r), A(r);
 		}
 	});
 	let t = (e.data ?? {}) || {};
-	D = {
-		storageKey: t.storageKey || T,
+	O = {
+		storageKey: t.storageKey || E,
 		persist: t.persist !== !1
 	};
-	let n = D.storageKey, r = `${n}:setup`, i = typeof t.theme == "string" && t.theme ? t.theme : null;
+	let n = O.storageKey, r = `${n}:setup`, i = typeof t.theme == "string" && t.theme ? t.theme : null;
 	if (i) {
-		let e = j(t, r);
-		if (t.force || e !== i) M(t, r, i), M(t, n, i), O = i, N(i);
+		let e = M(t, r);
+		if (t.force || e !== i) N(t, r, i), N(t, n, i), k = i, P(i);
 		else {
-			let e = j(t, n);
-			e ? (O = e, N(e)) : (M(t, n, i), O = i, N(i));
+			let e = M(t, n);
+			e ? (k = e, P(e)) : (N(t, n, i), k = i, P(i));
 		}
 	} else {
-		let e = j(t, n);
-		e ? (O = e, N(e)) : O = "light";
+		let e = M(t, n);
+		e ? (k = e, P(e)) : k = "light";
 	}
-	return k(O), () => void 0;
+	return A(k), () => void 0;
 };
-export { P as default };
+export { F as default };

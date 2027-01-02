@@ -7,6 +7,56 @@ releases may change APIs.
 
 ## [Unreleased]
 
+## [1.5.2] — 2027-01-02
+
+Fixes two regressions reported against 1.5.1 in Streamlit's shadow-DOM / Bidi
+component host environment: card-like borders and shadows silently
+disappeared, and opening a `select` (or another modal Radix overlay) collapsed
+the Streamlit page to a blank screen. Existing 1.5.1 apps work without code
+changes.
+
+### Fixed
+
+- **Borders and shadows inside Streamlit's shadow DOM (Bidi host)**:
+  Chromium ignores `@property` declarations from shadow-root stylesheets, and
+  Tailwind CSS 4.3.5's `@supports`-gated fallback for its `--tw-*` variables
+  no longer matches current Chromium once `margin-trim` is supported. This
+  left `--tw-border-style` and `--tw-shadow` unset, so `.border` computed to
+  `border-width: 0; border-style: none` and `.shadow-*` to `none` even with
+  `border=True`. The kit stylesheet now declares Tailwind's default `--tw-*`
+  variables unconditionally in the lowest-priority `properties` layer, so
+  `border=True` paints the themed 1px border and shadow across all 66 themes
+  and System mode, while `border=False` remains transparent and shadow-free.
+- **Blank page when opening `select` / modal overlays**: Radix modal layers
+  (`select`, `dialog`, `alert_dialog`, `sheet`, `command_palette` and other
+  scroll-locking overlays) use `react-remove-scroll`, which injects
+  `body[data-scroll-locked] { position: relative !important }` into the host
+  document. Streamlit positions `.stApp` against the initial containing block
+  and its body has zero height, so making `body` relative collapsed `.stApp`
+  to 0px and left a blank white page while the shadow-root dropdown stayed
+  visible. The runtime and kit now install one host-document rule
+  (`html body[data-scroll-locked] { position: static !important }`) that
+  outranks the lock's rule, keeping the scroll/pointer lock and app layout
+  intact so options remain visible and selectable.
+- **Regression coverage**: the E2E border scenario now asserts a painted
+  border width/style and visible shadow for `border=True` (not just a color
+  difference), and the select, dialog and command-palette scenarios assert
+  `.stApp` keeps a non-zero height and `body` stays static while each overlay
+  is open.
+
+### Changed
+
+- Version `1.5.2` across `pyproject.toml`, `src/stx/pyproject.toml`,
+  `src/stx/__init__.py`, frontend `package.json`, `runtime.ts`
+  (`window.stx.version === "1.5.2"`), `window-stx.d.ts` example,
+  `runtime.test.ts` and the E2E health assertion.
+- Rebuilt frontend assets; see the recorded sizes in the 1.5.2 benchmark run.
+- Verification recorded for 1.5.2: 263 pytest passed, `mypy src/stx` and
+  `ruff` clean, 240 Vitest tests across 13 files, 26/26 Chromium E2E scenarios
+  (including the strengthened border and overlay-layout assertions), clean-venv
+  wheel and sdist installs, 26/26 E2E scenarios against the installed wheel,
+  and the Cookbook rebuilt for the 1.5.2 edition.
+
 ## [1.5.1] — 2027-01-02
 
 Adds Streamlit-style `border=True|False` customization to the card-like
@@ -790,7 +840,8 @@ First beta release; published to PyPI and installable from GitHub / source.
 - No public custom-theme registration API, native chrome does not follow
   client-side switching, no `prefers-color-scheme` auto-switching.
 
-[Unreleased]: https://github.com/aiboopathiraj/streamlit-stx/compare/v1.5.1...HEAD
+[Unreleased]: https://github.com/aiboopathiraj/streamlit-stx/compare/v1.5.2...HEAD
+[1.5.2]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.5.2
 [1.5.1]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.5.1
 [1.5.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.5.0
 [1.4.0]: https://github.com/aiboopathiraj/streamlit-stx/releases/tag/v1.4.0

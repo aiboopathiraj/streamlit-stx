@@ -91,7 +91,7 @@ deployment and operations.
 
 Streamlit supports TypeScript **custom components** — the whole
 `streamlit-stx` frontend is React + TypeScript built on Components V2 — and
-1.5.1 ships ambient `window.stx` declarations and browser helpers for that
+1.5.2 ships ambient `window.stx` declarations and browser helpers for that
 work (`stx typings`; see [`typescript.md`](typescript.md)), plus the live
 System theme selector and native chrome sync for the typed UI, and card-like
 `border=False` customization. A component
@@ -264,7 +264,7 @@ product/
   api.py                 # FastAPI routes + auth + api.mount("/", stx.App("app.py"))
   auth.py                # JWT/OAuth2 dependencies (your policy)
   db.py                  # your database/cache layer
-  requirements.txt       # streamlit-stx[app]>=1.5.1, streamlit, your DB drivers
+  requirements.txt       # streamlit-stx[app]>=1.5.2, streamlit, your DB drivers
 ```
 
 ```python
@@ -338,7 +338,7 @@ for implementation details.
 
 - [ ] Keep page scripts in `app.py` / `app_pages/`; keep ASGI composition in
       `api.py` or `asgi_app.py`.
-- [ ] Pin dependencies (`streamlit-stx[app]>=1.5.1`, Streamlit version,
+- [ ] Pin dependencies (`streamlit-stx[app]>=1.5.2`, Streamlit version,
       database drivers) and run `stx info` in the build.
 - [ ] Configure real auth (OIDC `st.login()` for the UI; JWT/OAuth2 for API
       routes) with secrets from environment/mounted files — never commit them.

@@ -5,6 +5,7 @@ import type {
   FrontendRendererArgs,
 } from "@streamlit/component-v2-lib"
 import { syncNativeTheme } from "./lib/nativeTheme"
+import { installHostStyleFixes } from "./lib/host"
 
 /**
  * Tiny client runtime mounted by `stx.setup()`.
@@ -26,7 +27,7 @@ type RuntimeData = {
 }
 
 const DEFAULT_STORAGE_KEY = "stx-theme"
-const VERSION = "1.5.1"
+const VERSION = "1.5.2"
 
 let current: { storageKey: string; persist: boolean } = {
   storageKey: DEFAULT_STORAGE_KEY,
@@ -69,6 +70,7 @@ function dispatchTheme(theme: string): void {
 }
 
 function installGlobal(): void {
+  installHostStyleFixes()
   if (window.stx && window.stx.version === VERSION) return
   const api: StxGlobal = {
     version: VERSION,

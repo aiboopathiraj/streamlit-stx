@@ -17,7 +17,7 @@ Everything needed to set up, test, change and package `streamlit-stx`.
 
 ## Prerequisites
 
-- Python 3.11+ (3.13.5 was used for 1.5.1).
+- Python 3.11+ (3.13.5 was used for 1.5.2).
 - Node.js 24 + pnpm 11 — **only** if you change the frontend. Users never need
   Node: compiled assets live in `src/stx/frontend/dist/` and ship in the wheel.
 - Google Chrome / Chromium — only for the Playwright E2E suite.
@@ -65,7 +65,7 @@ Frontend (from `src/stx/frontend`):
 
 ```bash
 pnpm typecheck    # tsc --noEmit (strict), includes types/window-stx.typecheck.ts
-pnpm test         # vitest run: 12 files, 239 tests
+pnpm test         # vitest run: 13 files, 240 tests
 pnpm build        # builds kit + runtime bundles, copies type files into dist/
 ```
 
@@ -299,7 +299,7 @@ What it starts:
 - `python -m uvicorn examples.multipage.api:api` on a third free port
   (the multipage example mounted beside FastAPI routes).
 
-`tests/e2e/run.mjs` checks `/healthz` reports version `1.5.1`.
+`tests/e2e/run.mjs` checks `/healthz` reports version `1.5.2`.
 
 Environment variables:
 
@@ -314,8 +314,10 @@ under `src/stx/frontend/node_modules`, so run `pnpm install` there first. It
 saves screenshots and server logs to `tests/e2e/artifacts/` (git-ignored) and
 exits non-zero if any scenario fails. The 26 scenarios cover all 47 frontend
 kinds, the styled inline HTML+CSS boot loader with separately delayed CSS/JS,
-`border=False` chrome removal across the 11 card-like components/themes
-(including the `bento_grid` per-item override),
+`border=True` painted border/shadow and `border=False` chrome removal across
+the 11 card-like components/themes (including the `bento_grid` per-item
+override), overlay-open layout checks (select, dialog, command palette keep
+`.stApp` non-zero with `body` static),
 the `extra-streamlit-components` compatibility components (Router, TabBar,
 StepperBar, CookieManager, BouncingImage),
 explicit dark/light themes forcing native Streamlit chrome under the opposite
@@ -352,7 +354,7 @@ numbers into the script or invent figures.
 ```bash
 .venv/bin/python cookbook/verify_recipes.py   # AppTest + live FastAPI check of every recipe
 .venv/bin/python cookbook/build_cookbook.py   # writes cookbook/rendered/cookbook.html + figures
-node cookbook/render_pdf.mjs                  # prints cookbook/rendered/cookbook.html to cookbook.pdf (36 A4 pages)
+node cookbook/render_pdf.mjs --out cookbook/cookbook.pdf  # prints rendered HTML to cookbook/cookbook.pdf (36 A4 pages)
 ```
 
 - `cookbook/recipes/` holds the runnable recipes; `verify_recipes.py` compiles
@@ -397,18 +399,18 @@ node tests/e2e/run.mjs
 .venv/bin/python -m twine check dist/*
 
 # 3. inspect the wheel contents
-unzip -l dist/streamlit_stx-1.5.1-py3-none-any.whl
+unzip -l dist/streamlit_stx-1.5.2-py3-none-any.whl
 # expect: stx/frontend/dist/{kit-*.js,runtime-*.js,style-*.css},
 #         stx/frontend/dist/{window-stx.d.ts,stx-client.ts},
 #         stx/py.typed, stx/types.py, stx/themes.json, stx/pyproject.toml,
 #         stx/*.py (incl. _compat.py), streamlit_stx.py,
-#         streamlit_stx-1.5.1.dist-info/*
+#         streamlit_stx-1.5.2.dist-info/*
 #         and a separate pyproject.toml entry for V2 plugin discovery;
 #         no tests/ or examples/
 
 # 4. smoke-test the wheel in a throwaway venv (not the dev venv)
 python3 -m venv /tmp/stx-wheel-venv
-/tmp/stx-wheel-venv/bin/pip install dist/streamlit_stx-1.5.1-py3-none-any.whl
+/tmp/stx-wheel-venv/bin/pip install dist/streamlit_stx-1.5.2-py3-none-any.whl
 /tmp/stx-wheel-venv/bin/python -c "import stx, streamlit_stx; print(stx.__version__, stx.theme_count(), len(stx.__all__))"
 /tmp/stx-wheel-venv/bin/stx info
 /tmp/stx-wheel-venv/bin/stx typings --out /tmp/stx-wheel-types
@@ -426,15 +428,15 @@ Use the API token from the environment (`TWINE_PASSWORD`, username
 `__token__`) or `~/.pypirc`:
 
 ```bash
-.venv/bin/python -m twine upload dist/streamlit_stx-1.5.1-py3-none-any.whl dist/streamlit_stx-1.5.1.tar.gz \
+.venv/bin/python -m twine upload dist/streamlit_stx-1.5.2-py3-none-any.whl dist/streamlit_stx-1.5.2.tar.gz \
   --username __token__
-pip install "streamlit-stx==1.5.1"   # then smoke-test in a clean venv
+pip install "streamlit-stx==1.5.2"   # then smoke-test in a clean venv
 ```
 
 Also verify the sdist installs and renders without Node (the sdist ships
 `dist/` too). `streamlit-stx` 0.1.0, 0.1.1, 0.1.2, 0.1.3, 1.0.0, 1.1.0, 1.1.1,
-1.1.2, 1.1.3, 1.2.0, 1.3.0, 1.4.0, 1.5.0 and 1.5.1 are published on PyPI; plain
-`pip install streamlit-stx` resolves the latest release (1.5.1). GitHub installs
+1.1.2, 1.1.3, 1.2.0, 1.3.0, 1.4.0, 1.5.0, 1.5.1 and 1.5.2 are published on
+PyPI; plain `pip install streamlit-stx` resolves the latest release (1.5.2). GitHub installs
 (`pip install "git+https://github.com/aiboopathiraj/streamlit-stx.git"`) work
 too.
 
@@ -442,14 +444,15 @@ too.
 
 This repository intentionally includes no CI/CD workflow. Run the checks
 above locally before every push and release. Results recorded while releasing
-1.5.1 on macOS 12.7.6 (x86_64), Node 24.22.3, pnpm 11.0.9:
+1.5.2 on macOS 12.7.6 (x86_64), Node 24.22.3, pnpm 11.0.9:
 
 - **Python 3.13.5 / Streamlit 1.69.0**: `ruff check src tests scripts examples
   cookbook` clean; `mypy src/stx` clean; `pytest -q` → 263 passed; frontend
-  `pnpm typecheck` clean, `pnpm test` → 239 passed across 12 files, `pnpm
+  `pnpm typecheck` clean, `pnpm test` → 240 passed across 13 files, `pnpm
   build` succeeds; `node tests/e2e/run.mjs` → 26/26 scenarios (all 47 frontend
-  kinds, including border customization, native chrome forcing and System
-  mode); `cookbook/verify_recipes.py` passes; Cookbook rebuilt and verified at
+  kinds, including painted border/shadow and overlay layout checks, native
+  chrome forcing and System mode); `cookbook/verify_recipes.py` passes;
+  Cookbook rebuilt and verified at
   36 A4 pages with embedded fonts; `python -m build` + `twine check` passed.
 - **Clean venvs (Python 3.12.13 / Streamlit 1.69.0)**: wheel and sdist installs
   pass `stx info`, `stx typings`, theme/export counts and `AppTest` rendering;
@@ -460,7 +463,7 @@ above locally before every push and release. Results recorded while releasing
   tests, because upstream `st.App` lacks callables before 1.69); both
   `streamlit run examples/showcase_asgi.py` and `streamlit run
   examples/showcase_api.py` served all endpoints 200 with zero log errors.
-  **Not re-run for 1.5.1.**
+  **Not re-run for 1.5.2.**
 - **Older Safari / WebKit**: last run on 1.1.2 — Playwright WebKit 17.4
   (1.45.3, with `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1`) rendered the
   full 44-kind showcase and committed a button click (1 rerun, no
@@ -469,13 +472,13 @@ above locally before every push and release. Results recorded while releasing
   topologies (`stx.App` in FastAPI via `api.mount("/", streamlit_app)`;
   reverse plain `st.App` + `stx.standard_middleware()` via
   `streamlit_app.mount("/", api)`) on Streamlit 1.60.0, 1.67.0 and 1.69.0
-  with the injected polyfill. **Not re-run for 1.5.1.**
+  with the injected polyfill. **Not re-run for 1.5.2.**
 - **Packaging**: wheel, sdist and PyPI installs smoke-tested in clean Python
   3.13.5 / Streamlit 1.69.0 venvs (`stx info`, `AppTest` auto-mount for
   `stepper`/`tabs`, `stx typings`, `py.typed`/declaration presence, E2E
   against the wheel).
 - **Not run locally**: Python 3.12/3.14, Linux, Windows, Firefox, mobile
-  browsers and Streamlit versions other than 1.69.0 for 1.5.1 (1.60.0/1.67.0
+  browsers and Streamlit versions other than 1.69.0 for 1.5.2 (1.60.0/1.67.0
   last verified on 1.1.2). Native chrome forcing was verified on Streamlit
   1.69.0 only; a static single `[theme]` config pins native chrome.
 

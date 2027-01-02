@@ -14,12 +14,12 @@ versions and under load. Re-run it to get numbers for your environment:
 
 | | |
 | --- | --- |
-| Date (UTC) | 2027-01-02T08:15:12Z |
+| Date (UTC) | 2027-01-02T09:22:27Z |
 | OS / platform | macOS 12.7.6, `macOS-10.16-x86_64-i386-64bit-Mach-O` |
 | CPU | Intel(R) Core(TM) i7-4770HQ CPU @ 2.20GHz (x86_64) |
 | Python | 3.13.5 |
 | Streamlit | 1.69.0 |
-| streamlit-stx | 1.5.1 |
+| streamlit-stx | 1.5.2 |
 | Run with | `.venv/bin/python scripts/benchmark.py` |
 
 ### Import time
@@ -28,17 +28,17 @@ Fresh interpreter per sample (`python -c "import ..."`), 5 samples; milliseconds
 
 | Import | Median | Min | Max |
 | --- | ---: | ---: | ---: |
-| `import streamlit` only | 372.14 ms | 366.17 ms | 378.90 ms |
-| `import stx` | 624.39 ms | 611.69 ms | 640.66 ms |
+| `import streamlit` only | 479.46 ms | 461.18 ms | 570.48 ms |
+| `import stx` | 755.63 ms | 743.49 ms | 898.71 ms |
 
 `import stx` imports Streamlit first. In this run the incremental cost was
-about 252 ms because `stx` 1.2.0+ eagerly imports **FastAPI** when it is
+about 276 ms because `stx` 1.2.0+ eagerly imports **FastAPI** when it is
 installed to patch `FastAPI.mount` for automatic `CloudProxyMiddleware`
 wiring; `stx` itself has no dependencies other than Streamlit and does not
 attempt the FastAPI import when FastAPI is absent. Absolute numbers move with
 machine load (the 1.3.0 run measured 1425.46 vs 928.73 ms on a loaded
 machine; the 1.4.0 run measured 634.07 vs 389.07 ms; the 1.5.0 run measured
-690.62 vs 412.18 ms; this 1.5.1 run measured 624.39 vs 372.14 ms), so compare
+690.62 vs 412.18 ms; the 1.5.1 run measured 624.39 vs 372.14 ms; this 1.5.2 run measured 755.63 vs 479.46 ms), so compare
 the within-run difference, not absolute milliseconds across runs. Earlier
 runs without that patch measured 425.79 ms vs 416.67 ms (0.1.3) and 452.86 ms
 vs 413.55 ms (1.1.2). Re-run the script for your environment; run it without
@@ -53,9 +53,9 @@ sample).
 
 | Call | µs / call |
 | --- | ---: |
-| `stx.list_themes()` (all 66) | 66.4 µs |
-| `stx.get_theme(name)` (round-robin over 66) | 44.5 µs |
-| `stx.streamlit_theme_toml(name)` (round-robin over 66) | 175.8 µs |
+| `stx.list_themes()` (all 66) | 76.6 µs |
+| `stx.get_theme(name)` (round-robin over 66) | 52.4 µs |
+| `stx.streamlit_theme_toml(name)` (round-robin over 66) | 211.3 µs |
 
 ### Script run wall time (AppTest)
 
@@ -66,27 +66,27 @@ browser paint or interaction latency.
 
 | Script | Median | Min | Max |
 | --- | ---: | ---: | ---: |
-| Empty page (`st.write` only) | 188.25 ms | 186.35 ms | 272.99 ms |
-| 1 `stx` component (auto-mount + 1 kit payload) | 194.53 ms | 188.05 ms | 648.12 ms |
-| 10 `stx` components (auto-mount + 10 kit payloads) | 199.39 ms | 196.80 ms | 203.38 ms |
-| 10 `stx` components, `STX_AUTO_MOUNT=0` | 197.14 ms | 195.87 ms | 204.50 ms |
-| 10 native `st.button` widgets (baseline) | 190.02 ms | 188.32 ms | 191.66 ms |
+| Empty page (`st.write` only) | 222.25 ms | 218.21 ms | 326.95 ms |
+| 1 `stx` component (auto-mount + 1 kit payload) | 259.67 ms | 249.80 ms | 909.14 ms |
+| 10 `stx` components (auto-mount + 10 kit payloads) | 256.89 ms | 238.87 ms | 361.08 ms |
+| 10 `stx` components, `STX_AUTO_MOUNT=0` | 340.64 ms | 244.61 ms | 461.39 ms |
+| 10 native `st.button` widgets (baseline) | 266.90 ms | 239.62 ms | 384.69 ms |
 
 Interpretation, carefully:
 
-- Streamlit's own AppTest overhead dominates (empty page ≈ 188 ms). The
+- Streamlit's own AppTest overhead dominates (empty page ≈ 222 ms). The
   incremental Python cost of mounting ten `stx` components instead of an
-  empty page is about 11 ms on this machine (199.39 vs 188.25 ms; ten native
-  `st.button` widgets were 190.02 ms). Run-to-run noise is comparable to
+  empty page is about 35 ms on this machine (256.89 vs 222.25 ms; ten native
+  `st.button` widgets were 266.90 ms). Run-to-run noise is comparable to
   these differences, so do not read small deltas as real costs.
-- The **648.12 ms max** on the 1-component case is the recurring first-run
+- The **909.14 ms max** on the 1-component case is the recurring first-run
   cold-cache outlier (module/asset loading, JIT/page allocation noise on this
   2013-era CPU); the median is stable and the 10-component case — which
   includes the same auto-mount — shows no such max.
-- With `STX_AUTO_MOUNT=0`, the median is essentially the same (197.14 vs
-  199.39 ms); the difference is noise, not a cost from enabling auto-mount.
-  This benchmark does **not** show a measurable cost for auto-mounting the
-  runtime component in AppTest.
+- With `STX_AUTO_MOUNT=0`, the median was 340.64 vs 256.89 ms, but the minimum
+  values were 244.61 vs 238.87 ms and run-to-run noise on this machine reaches
+  tens of milliseconds (max 461.39 ms); the benchmark does **not** show a
+  measurable cost for auto-mounting the runtime component in AppTest.
 
 ### Prebuilt frontend assets
 
@@ -94,16 +94,16 @@ Raw bytes and gzip-9 compressed bytes of the files shipped in the wheel:
 
 | Asset | File | Raw | gzip-9 |
 | --- | --- | ---: | ---: |
-| CSS | `style-knmj3FoZ.css` | 309,986 B | 36,434 B |
-| Kit JS | `kit-DaAiy2OQ.js` | 860,994 B | 211,111 B |
-| Runtime JS | `runtime-DP89s8J9.js` | 6,970 B | 2,434 B |
-| **Total** | | **1,177,950 B** | **249,979 B** |
+| CSS | `style-DQFW8jQ8.css` | 313,152 B | 36,804 B |
+| Kit JS | `kit-WUAHgQWW.js` | 861,294 B | 211,256 B |
+| Runtime JS | `runtime-DpgzYloK.js` | 7,268 B | 2,537 B |
+| **Total** | | **1,181,714 B** | **250,597 B** |
 
 The kit bundle includes React 19, Radix primitives, TanStack Table, a
 tree-shaken Lucide subset, all 47 frontend kinds and the generated theme
 mode map. The runtime bundle has no dependencies and no CSS; in 1.5.0 it
 grew from ≈ 1.3 kB to ≈ 7 kB to carry the System theme handling and native
-Streamlit chrome synchronisation, and remains ≈ 7 kB in 1.5.1. File hashes
+Streamlit chrome synchronisation, and remains ≈ 7 kB in 1.5.2. File hashes
 change when the frontend source changes; sizes are for this build. (The
 Python-side browser-compat polyfill is
 about 4.9 kB of inline text injected into the HTML shell by `stx.App` or

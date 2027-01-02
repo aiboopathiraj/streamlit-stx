@@ -124,6 +124,26 @@ async function scenario(name, fn) {
   }
 }
 
+  const assertOverlayAppVisible = async (page, label) => {
+    const layout = await page.evaluate(() => {
+      const app = document.querySelector('[data-testid="stApp"]')
+      const bodyStyle = getComputedStyle(document.body)
+      return {
+        appHeight: app ? app.getBoundingClientRect().height : 0,
+        bodyPosition: bodyStyle.position,
+        scrollLocked: document.body.hasAttribute("data-scroll-locked"),
+      }
+    })
+    expect(
+      layout.appHeight > 400,
+      `${label}: Streamlit app collapsed behind overlay (height=${layout.appHeight}, bodyPosition=${layout.bodyPosition})`,
+    )
+    expect(
+      layout.bodyPosition !== "relative",
+      `${label}: body became position:relative while the overlay was open`,
+    )
+  }
+
 async function waitUntil(fn, desc, timeout = 15000, interval = 120) {
   const started = Date.now()
   let lastError = null
@@ -448,7 +468,13 @@ try {
         const target = (parent ? el.parentElement : el)
         if (!target) throw new Error("border target missing")
         const style = getComputedStyle(target)
-        return { border: style.borderTopColor, shadow: style.boxShadow, bg: style.backgroundColor }
+        return {
+          border: style.borderTopColor,
+          borderWidth: style.borderTopWidth,
+          borderStyle: style.borderTopStyle,
+          shadow: style.boxShadow,
+          bg: style.backgroundColor,
+        }
       }, useParent)
     const pairs = [
       ["card", '[data-stx-key="_stx_card_border_card"] [data-stx-card]', '[data-stx-key="_stx_card_border_card_flat"] [data-stx-card]', false],
@@ -463,14 +489,31 @@ try {
       ["thinking_block", '[data-stx-key="_stx_thinking_block_border_thinking"] [data-stx-thinking-block]', '[data-stx-key="_stx_thinking_block_border_thinking_flat"] [data-stx-thinking-block]', false],
       ["filter_bar", '[data-stx-key="_stx_filter_bar_border_filter"] [data-stx-filterbar]', '[data-stx-key="_stx_filter_bar_border_filter_flat"] [data-stx-filterbar]', false],
     ]
+    const shadowed = new Set(["card", "metric_card", "bento_grid", "bento_card", "data_grid", "filter_bar"])
+    const hasVisibleShadow = (shadow) =>
+      shadow !== "none" &&
+      shadow.replace(/rgba\(0, 0, 0, 0\) 0px 0px 0px 0px/g, "").replace(/[,\s]/g, "") !== ""
     for (const [name, borderedSel, flatSel, parent] of pairs) {
       const bordered = await readChrome(borderedSel, parent)
       const flat = await readChrome(flatSel, parent)
       expect(
+        bordered.borderWidth !== "0px" && bordered.borderStyle !== "none",
+        `${name}: border=True must paint a real border (width=${bordered.borderWidth}, style=${bordered.borderStyle}, color=${bordered.border})`,
+      )
+      if (shadowed.has(name)) {
+        expect(
+          hasVisibleShadow(bordered.shadow),
+          `${name}: border=True should keep its card shadow (got ${bordered.shadow})`,
+        )
+      }
+      expect(
         flat.border === "rgba(0, 0, 0, 0)" && bordered.border !== flat.border,
         `${name}: border=False should be transparent (bordered=${bordered.border}, flat=${flat.border})`,
       )
-      expect(flat.shadow === "none", `${name}: border=False should remove shadow (got ${flat.shadow})`)
+      expect(
+        !hasVisibleShadow(flat.shadow),
+        `${name}: border=False should remove shadow (got ${flat.shadow})`,
+      )
     }
     const metricFlat = await readChrome('[data-stx-key="_stx_metric_card_border_metric_flat"] [data-stx-metric-card]')
     expect(metricFlat.bg === "rgba(0, 0, 0, 0)", `metric_card border=False should be transparent (got ${metricFlat.bg})`)
@@ -831,6 +874,7 @@ try {
     const before = await readState(page)
     await page.locator("[data-stx-command-trigger]").click()
     await page.locator("[data-stx-command-input]").waitFor({ state: "visible", timeout: 5000 })
+    await assertOverlayAppVisible(page, "command palette")
     await page.locator("[data-stx-command-input]").fill("report")
     await waitUntil(
       async () => (await page.locator("[data-stx-command-item]").count()) === 1,
@@ -849,6 +893,7 @@ try {
     const before = await readState(page)
     await page.locator('[data-stx-key="_stx_dialog_dlg"] [data-stx-dialog-trigger]').click()
     await page.locator("[data-stx-dialog-content]").waitFor({ state: "visible", timeout: 5000 })
+    await assertOverlayAppVisible(page, "dialog")
     expect((await page.locator("[data-stx-dialog-content]").textContent()).includes("Publish release?"), "dialog title missing")
     await sleep(500)
     expect(sameState(before, await readState(page)), "opening the dialog triggered a rerun")
@@ -889,6 +934,7 @@ try {
     await page.locator('[data-stx-key="_stx_select_fruit"] [data-stx-select-trigger]').click()
     const fruitOption = page.locator('[role="option"]').filter({ hasText: /banana/ })
     await fruitOption.waitFor({ state: "visible", timeout: 5000 })
+    await assertOverlayAppVisible(page, "select menu")
     await fruitOption.click()
     await waitState(page, (s) => s.fruit === "banana" && s.runs === before.runs + 1, "fruit=banana with runs+1")
     expect(
@@ -1266,7 +1312,7 @@ try {
     expect(health.status === 200, `health status ${health.status}`)
     const body = await health.json()
     expect(body.status === "ok" && body.service === "streamlit-stx", `unexpected health body: ${JSON.stringify(body)}`)
-    expect(body.version === "1.5.1" && typeof body.streamlit === "string" && typeof body.uptime_seconds === "number", `unexpected health fields: ${JSON.stringify(body)}`)
+    expect(body.version === "1.5.2" && typeof body.streamlit === "string" && typeof body.uptime_seconds === "number", `unexpected health fields: ${JSON.stringify(body)}`)
     expect(health.headers.get("content-type")?.includes("application/json"), "health content-type not JSON")
     expect(health.headers.get("cache-control") === "no-store", `cache-control=${health.headers.get("cache-control")}`)
     expect(health.headers.get("x-content-type-options") === "nosniff", "missing nosniff on health")

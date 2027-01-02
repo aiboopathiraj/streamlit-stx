@@ -384,7 +384,7 @@ Local run:
 
 ```bash
 python -m venv .venv && . .venv/bin/activate
-pip install "streamlit-stx[app]>=1.5.1"
+pip install "streamlit-stx[app]>=1.5.2"
 export API_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
 uvicorn api:api --host 127.0.0.1 --port 8501
 ```
@@ -463,7 +463,7 @@ Dependencies (`requirements.txt`):
 
 ```txt
 streamlit>=1.60,<1.70
-streamlit-stx[app]>=1.5.1
+streamlit-stx[app]>=1.5.2
 ```
 
 Pin exact versions in production and rebuild on a schedule for security
@@ -562,7 +562,7 @@ collector; never log tokens, secrets or full query strings containing
 - [ ] `stx.setup(theme="system", storage_key="...")` is in `app.py`; no single
       static `[theme]` block pins native chrome.
 - [ ] `requirements.txt` pins `streamlit>=1.60,<1.70` and
-      `streamlit-stx[app]>=1.5.1`; `stx info` passes in the build.
+      `streamlit-stx[app]>=1.5.2`; `stx info` passes in the build.
 - [ ] Real authentication/authorization is enforced at the internal proxy/SSO
       and on every `/api/*` route; `/docs` exposure matches policy.
 - [ ] Secrets come from runtime env/mounted files; nothing committed or in the
@@ -586,7 +586,7 @@ collector; never log tokens, secrets or full query strings containing
 | Page URLs return FastAPI 404 or Streamlit HTML | Register FastAPI routes before `api.mount("/", streamlit_app)`; do not mount pages individually; use `app_pages/` and one `st.Page` per file with unique `url_path`. |
 | `streamlit run api.py` renders the wrapper strangely | Use `uvicorn api:api` for production. `streamlit run` is for plain page scripts (`streamlit run app.py` for UI-only dev). |
 | `missing ScriptRunContext` warnings in production logs | A `st.*` / `stx.*` call ran at import time in `api.py` or another ASGI module; move it into `app.py` / `app_pages/`. |
-| `/api/*` or `/docs` missing | Install the extra: `pip install "streamlit-stx[app]>=1.5.1"`. |
+| `/api/*` or `/docs` missing | Install the extra: `pip install "streamlit-stx[app]>=1.5.2"`. |
 | FastAPI startup/shutdown hooks do not run | Use `FastAPI(..., lifespan=streamlit_app.lifespan())`; a mounted child's lifespan is not run by Starlette. |
 | `stx.App(callable)` raises `TypeError` | Callable entrypoints need Streamlit ≥ 1.69; pass `"app.py"` on 1.60–1.68. |
 | Native chrome ignores explicit/System themes | Remove a single static `[theme]` block from `.streamlit/config.toml`; leave it unset or use dual `[theme.light]`/`[theme.dark]`. |

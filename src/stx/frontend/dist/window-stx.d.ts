@@ -30,7 +30,7 @@ type StxThemeChangeDetail = {
 }
 
 type StxGlobal = {
-  /** Package version of the mounted runtime (for example `"1.5.1"`). */
+  /** Package version of the mounted runtime (for example `"1.5.2"`). */
   readonly version: string
   /**
    * Return the currently stored preference (`"nord"` or `"system"`), or

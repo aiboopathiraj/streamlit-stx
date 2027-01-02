@@ -1,6 +1,6 @@
 [project]
 name = "streamlit-stx"
-version = "1.5.1"
+version = "1.5.2"
 
 [[tool.streamlit.component.components]]
 name = "kit"

@@ -37,9 +37,9 @@ presentation layer along the
 ## Recommended baseline for a new app
 
 ```bash
-pip install "streamlit-stx>=1.5.1"
+pip install "streamlit-stx>=1.5.2"
 # only when you mount FastAPI or use stx.App / .mount():
-pip install "streamlit-stx[app]>=1.5.1"
+pip install "streamlit-stx[app]>=1.5.2"
 ```
 
 ```python
@@ -81,7 +81,7 @@ Conventions worth following in every app:
 - Keep page scripts (`app.py`, `app_pages/`) separate from ASGI wrappers
   (`api.py` / `asgi_app.py`). Do not call `st.*` / `stx.*` at import time in an
   ASGI wrapper.
-- Pin `streamlit` and `streamlit-stx[app]>=1.5.1` in
+- Pin `streamlit` and `streamlit-stx[app]>=1.5.2` in
   `requirements.txt`/lockfile, and run `stx info` in the build to catch the
   unrelated PyPI `stx` package.
 - Prefer native `st.navigation`/`st.Page`, `stx.theme_picker`,
@@ -145,7 +145,7 @@ The lower-level mounting tutorials are in
 ## Verification and limits
 
 The repository's local suites cover Python wrappers (`AppTest`), Vitest frontend
-tests, Chromium E2E (26 scenarios on 1.5.1), multi-page example switching and
+tests, Chromium E2E (26 scenarios on 1.5.2), multi-page example switching and
 FastAPI mounting topologies. They do **not** load-test your production stack,
 review your SSO policy, or replace your own browser/accessibility/load testing.
 See [`compatibility.md`](compatibility.md),
